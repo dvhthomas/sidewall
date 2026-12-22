@@ -1,6 +1,6 @@
 # Spec 002: Guided Tire & Rim Hunt, My Bikes Garage, and Show-Mechanic Card
 
-- **Status**: `APPROVED`
+- **Status**: `SHIPPED`
 - **Date**: 2026-12-22
 - **Target Platforms**: Android (Pixel) / `:core-tire` (KMP-ready)
 
