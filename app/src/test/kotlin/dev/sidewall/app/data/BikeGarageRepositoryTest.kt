@@ -152,4 +152,14 @@ class BikeGarageRepositoryTest {
         assertNotNull(repo.getBike(saved.id))
         assertTrue(repo.deleteBike(saved.id))
     }
+
+    @Test
+    fun `keeps a copy of a corrupt garage file instead of silently overwriting it`() {
+        File(tempDir, "garage.json").writeText("{corrupt json!!!")
+        val repo = LocalBikeGarageRepository(tempDir) { nowMs }
+        assertTrue(repo.listBikes().isEmpty())
+        val backup = File(tempDir, "garage.json.corrupt")
+        assertTrue(backup.isFile)
+        assertEquals("{corrupt json!!!", backup.readText())
+    }
 }

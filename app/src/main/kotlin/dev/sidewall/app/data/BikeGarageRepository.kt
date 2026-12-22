@@ -200,6 +200,8 @@ class LocalBikeGarageRepository(
         return runCatching {
             json.decodeFromString(BikeGarageSnapshot.serializer(), garageFile.readText())
         }.getOrElse {
+            // Keep the unreadable file so the next save cannot silently destroy the rider's bikes.
+            runCatching { garageFile.copyTo(File(rootDir, "garage.json.corrupt"), overwrite = true) }
             BikeGarageSnapshot()
         }
     }
