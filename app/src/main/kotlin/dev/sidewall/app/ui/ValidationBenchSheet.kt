@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -105,7 +106,7 @@ fun ValidationBenchSheet(
 
             LazyColumn(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.height(420.dp)
+                modifier = Modifier.heightIn(max = 420.dp)
             ) {
                 items(fixtures, key = { it.id }) { fixture ->
                     val row = rowsById[fixture.id]
@@ -138,7 +139,7 @@ fun ValidationBenchSheet(
                                     Icon(
                                         if (row.passed) Icons.Rounded.CheckCircle else Icons.Rounded.Error,
                                         contentDescription = null,
-                                        tint = if (row.passed) Color(0xFF2E7D32) else Color(0xFFC62828),
+                                        tint = if (row.passed) Color(0xFF7CE89B) else Color(0xFFFFB4AB),
                                         modifier = Modifier.size(20.dp)
                                     )
                                 }
@@ -155,7 +156,7 @@ fun ValidationBenchSheet(
                                 Text(
                                     text = "Got: ${row.actualIso ?: "No size"} (${row.latencyMs}ms) • \"${row.rawText}\"",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = if (row.passed) Color(0xFF2E7D32) else Color(0xFFC62828)
+                                    color = if (row.passed) Color(0xFF7CE89B) else Color(0xFFFFB4AB)
                                 )
                             }
                         }

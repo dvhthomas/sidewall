@@ -2,14 +2,17 @@ package dev.sidewall.app.ui
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Matrix
+import android.os.SystemClock
 import android.view.MotionEvent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.FocusMeteringAction
+import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.ImageProxy
@@ -24,6 +27,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.displayCutoutPadding
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -35,8 +40,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.DirectionsBike
+import androidx.compose.material.icons.automirrored.rounded.HelpOutline
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CameraAlt
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.FlashOff
 import androidx.compose.material.icons.rounded.FlashOn
 import androidx.compose.material.icons.rounded.Keyboard
@@ -59,6 +67,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -67,29 +76,43 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import dev.sidewall.app.ai.ReaderEngine
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicLong
 
 @Composable
 fun CameraScreen(
     selectedEngine: ReaderEngine,
     isScanning: Boolean,
+    liveScanHint: LiveScanHint,
+    errorMessage: String?,
     sampleCount: Int,
+    bikeCount: Int,
     onCaptureBitmap: (Bitmap) -> Unit,
+    onInspectLiveFrame: (Bitmap) -> Unit,
+    onAcceptLiveLock: (String) -> Unit,
     onPickGallery: () -> Unit,
     onOpenSamples: () -> Unit,
     onOpenEngineSettings: () -> Unit,
-    onOpenManualEntry: () -> Unit
+    onOpenManualEntry: () -> Unit,
+    onOpenGarage: () -> Unit,
+    onOpenFieldGuide: () -> Unit,
+    onDismissError: () -> Unit
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
+    val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
 
     var hasCameraPermission by remember {
         mutableStateOf(
@@ -108,8 +131,8 @@ fun CameraScreen(
     }
 
     var camera by remember { mutableStateOf<Camera?>(null) }
-    var torchOn by remember { mutableStateOf(false) }
-    var zoomRatio by remember { mutableFloatStateOf(0f) }
+    var torchOn by rememberSaveable { mutableStateOf(false) }
+    var zoomRatio by rememberSaveable { mutableFloatStateOf(0f) }
     var captureError by remember { mutableStateOf<String?>(null) }
 
     val imageCapture = remember {
@@ -118,8 +141,42 @@ fun CameraScreen(
             .build()
     }
     val captureExecutor = remember { Executors.newSingleThreadExecutor() }
+    val analysisExecutor = remember { Executors.newSingleThreadExecutor() }
+    val lastLiveTickMs = remember { AtomicLong(0L) }
+
+    val imageAnalysis = remember {
+        ImageAnalysis.Builder()
+            .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+            .build()
+            .also { analysis ->
+                analysis.setAnalyzer(analysisExecutor) { imageProxy ->
+                    try {
+                        val now = SystemClock.elapsedRealtime()
+                        if (now - lastLiveTickMs.get() >= 900L) {
+                            lastLiveTickMs.set(now)
+                            val bmp = imageProxyToOrientedBitmap(imageProxy)
+                            onInspectLiveFrame(bmp)
+                        }
+                    } catch (_: Throwable) {
+                        // Best-effort live viewfinder hint
+                    } finally {
+                        imageProxy.close()
+                    }
+                }
+            }
+    }
+
     DisposableEffect(Unit) {
-        onDispose { captureExecutor.shutdown() }
+        onDispose {
+            captureExecutor.shutdown()
+            analysisExecutor.shutdown()
+        }
+    }
+
+    val reticleColor = when (liveScanHint) {
+        is LiveScanHint.SizeLocked -> Color(0xFF7CE89B)
+        LiveScanHint.TextSpotted -> Color(0xFF7FD4FF)
+        LiveScanHint.Idle -> Color(0xFFE6FF5C)
     }
 
     Box(
@@ -146,7 +203,8 @@ fun CameraScreen(
                                 lifecycleOwner,
                                 CameraSelector.DEFAULT_BACK_CAMERA,
                                 preview,
-                                imageCapture
+                                imageCapture,
+                                imageAnalysis
                             )
                         }
                     }, ContextCompat.getMainExecutor(ctx))
@@ -163,14 +221,13 @@ fun CameraScreen(
                 }
             )
 
-            // Sidewall alignment strip overlay
+            // Sidewall alignment strip overlay (lights up blue on text, green on size lock)
             Canvas(modifier = Modifier.fillMaxSize()) {
-                val guideW = size.width * 0.90f
-                val guideH = size.height * 0.24f
-                val left = (size.width - guideW) / 2f
+                val guideW = if (isLandscape) size.width * 0.72f else size.width * 0.90f
+                val guideH = if (isLandscape) size.height * 0.36f else size.height * 0.24f
+                val left = if (isLandscape) size.width * 0.06f else (size.width - guideW) / 2f
                 val top = (size.height - guideH) / 2f
 
-                // Dim outside regions lightly
                 drawRect(Color(0x66000000), topLeft = Offset.Zero, size = Size(size.width, top))
                 drawRect(
                     Color(0x66000000),
@@ -178,11 +235,11 @@ fun CameraScreen(
                     size = Size(size.width, size.height - (top + guideH))
                 )
                 drawRoundRect(
-                    color = Color(0xFFE6FF5C),
+                    color = reticleColor,
                     topLeft = Offset(left, top),
                     size = Size(guideW, guideH),
                     cornerRadius = CornerRadius(24f, 24f),
-                    style = Stroke(width = 4f)
+                    style = Stroke(width = 5f)
                 )
             }
         } else {
@@ -212,122 +269,236 @@ fun CameraScreen(
             }
         }
 
-        // Top bar: title, engine chip, torch toggle
-        Row(
+        // Re-apply saved torch/zoom after rotation rebinds camera
+        LaunchedEffect(camera, torchOn, zoomRatio) {
+            camera?.cameraControl?.enableTorch(torchOn)
+            camera?.cameraControl?.setLinearZoom(zoomRatio)
+        }
+
+        val onTakePhoto: () -> Unit = {
+            if (!hasCameraPermission) {
+                permissionLauncher.launch(Manifest.permission.CAMERA)
+            } else {
+                captureError = null
+                onDismissError()
+                imageCapture.takePicture(
+                    captureExecutor,
+                    object : ImageCapture.OnImageCapturedCallback() {
+                        override fun onCaptureSuccess(image: ImageProxy) {
+                            val bmp = try {
+                                imageProxyToOrientedBitmap(image)
+                            } finally {
+                                image.close()
+                            }
+                            onCaptureBitmap(bmp)
+                        }
+
+                        override fun onError(exception: ImageCaptureException) {
+                            captureError = exception.message
+                        }
+                    }
+                )
+            }
+        }
+
+        // Clean, non-overflowing top bar: My Bikes + labeled "Where to look?" + compact tools
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .statusBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+                .then(if (isLandscape) Modifier.displayCutoutPadding() else Modifier)
+                .padding(horizontal = 12.dp, vertical = 10.dp)
+                .padding(end = if (isLandscape) 104.dp else 0.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Surface(
-                onClick = onOpenEngineSettings,
-                shape = RoundedCornerShape(20.dp),
-                color = Color(0xBB181A1F)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f, fill = false)
                 ) {
-                    Icon(
-                        Icons.Rounded.AutoAwesome,
-                        contentDescription = null,
-                        tint = Color(0xFFE6FF5C),
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        text = selectedEngine.shortLabel,
-                        color = Color.White,
-                        style = MaterialTheme.typography.labelLarge
-                    )
+                    Surface(
+                        onClick = onOpenGarage,
+                        shape = RoundedCornerShape(20.dp),
+                        color = Color(0xCC181A1F)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                Icons.AutoMirrored.Rounded.DirectionsBike,
+                                contentDescription = null,
+                                tint = Color(0xFF7FD4FF),
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(Modifier.width(5.dp))
+                            Text(
+                                text = if (bikeCount > 0) "Bikes ($bikeCount)" else "My Bikes",
+                                color = Color.White,
+                                style = MaterialTheme.typography.labelLarge,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+
+                    Surface(
+                        onClick = onOpenFieldGuide,
+                        shape = RoundedCornerShape(20.dp),
+                        color = Color(0xCC181A1F)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                Icons.AutoMirrored.Rounded.HelpOutline,
+                                contentDescription = null,
+                                tint = Color(0xFFE6FF5C),
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(Modifier.width(5.dp))
+                            Text(
+                                text = "Where to look?",
+                                color = Color(0xFFE6FF5C),
+                                style = MaterialTheme.typography.labelLarge,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    FilledTonalIconButton(
+                        onClick = onOpenEngineSettings,
+                        colors = IconButtonDefaults.filledTonalIconButtonColors(
+                            containerColor = Color(0xCC181A1F),
+                            contentColor = Color(0xFFE6FF5C)
+                        )
+                    ) {
+                        Icon(
+                            Icons.Rounded.AutoAwesome,
+                            contentDescription = "AI Engine (${selectedEngine.shortLabel})"
+                        )
+                    }
+
+                    FilledTonalIconButton(
+                        onClick = onOpenManualEntry,
+                        colors = IconButtonDefaults.filledTonalIconButtonColors(
+                            containerColor = Color(0xCC181A1F),
+                            contentColor = Color.White
+                        )
+                    ) {
+                        Icon(Icons.Rounded.Keyboard, contentDescription = "Type size manually")
+                    }
+
+                    FilledTonalIconButton(
+                        onClick = {
+                            torchOn = !torchOn
+                            camera?.cameraControl?.enableTorch(torchOn)
+                        },
+                        colors = IconButtonDefaults.filledTonalIconButtonColors(
+                            containerColor = if (torchOn) Color(0xFFE6FF5C) else Color(0xCC181A1F),
+                            contentColor = if (torchOn) Color.Black else Color.White
+                        )
+                    ) {
+                        Icon(
+                            if (torchOn) Icons.Rounded.FlashOn else Icons.Rounded.FlashOff,
+                            contentDescription = if (torchOn) "Turn off flashlight" else "Turn on flashlight"
+                        )
+                    }
                 }
             }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilledTonalIconButton(
-                    onClick = onOpenManualEntry,
-                    colors = IconButtonDefaults.filledTonalIconButtonColors(
-                        containerColor = Color(0xBB181A1F),
-                        contentColor = Color.White
-                    )
-                ) {
-                    Icon(Icons.Rounded.Keyboard, contentDescription = "Type size manually")
-                }
+            // Live viewfinder feedback pill (card/ID scanner style)
+            if (hasCameraPermission) {
+                when (liveScanHint) {
+                    is LiveScanHint.SizeLocked -> {
+                        Surface(
+                            onClick = { onAcceptLiveLock(liveScanHint.rawText) },
+                            shape = RoundedCornerShape(14.dp),
+                            color = Color(0xEE1B3A24),
+                            modifier = Modifier.align(Alignment.CenterHorizontally)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    Icons.Rounded.CheckCircle,
+                                    contentDescription = null,
+                                    tint = Color(0xFF7CE89B),
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    text = "Spotted ${liveScanHint.displayLabel} — tap to open or snap photo",
+                                    color = Color.White,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                    }
 
-                FilledTonalIconButton(
+                    LiveScanHint.TextSpotted -> {
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = Color(0xDD173142),
+                            modifier = Modifier.align(Alignment.CenterHorizontally)
+                        ) {
+                            Text(
+                                text = "Text spotted — hold steady or spin wheel slightly",
+                                color = Color(0xFFD2F0FF),
+                                style = MaterialTheme.typography.labelMedium,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                            )
+                        }
+                    }
+
+                    LiveScanHint.Idle -> Unit
+                }
+            }
+
+            // Visible error banner if gallery/scan failed
+            val visibleError = errorMessage ?: captureError
+            if (visibleError != null) {
+                Surface(
                     onClick = {
-                        torchOn = !torchOn
-                        camera?.cameraControl?.enableTorch(torchOn)
+                        captureError = null
+                        onDismissError()
                     },
-                    colors = IconButtonDefaults.filledTonalIconButtonColors(
-                        containerColor = if (torchOn) Color(0xFFE6FF5C) else Color(0xBB181A1F),
-                        contentColor = if (torchOn) Color.Black else Color.White
-                    )
+                    shape = RoundedCornerShape(12.dp),
+                    color = Color(0xEE4A1D1D),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Icon(
-                        if (torchOn) Icons.Rounded.FlashOn else Icons.Rounded.FlashOff,
-                        contentDescription = "Toggle flashlight"
+                    Text(
+                        text = "$visibleError (tap to dismiss)",
+                        color = Color(0xFFFFB4AB),
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
                     )
                 }
             }
         }
 
-        // Bottom controls: raking-light tip, zoom slider, gallery / shutter / samples
-        Column(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .background(Color(0xCC0E1014))
-                .navigationBarsPadding()
-                .padding(horizontal = 20.dp, vertical = 16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Text(
-                text = if (torchOn) {
-                    "Tilt phone slightly so light rakes sideways across raised black lettering."
-                } else {
-                    "Align tire sidewall inside the yellow box. Tap to focus • Turn on flash for black-on-black rubber."
-                },
-                color = Color(0xFFE0E4EC),
-                style = MaterialTheme.typography.bodySmall,
-                textAlign = TextAlign.Center
-            )
-
-            captureError?.let {
-                Spacer(Modifier.height(4.dp))
-                Text(it, color = Color(0xFFFF8A80), style = MaterialTheme.typography.labelSmall)
-            }
-
-            if (hasCameraPermission) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text("1×", color = Color.White, style = MaterialTheme.typography.labelSmall)
-                    Slider(
-                        value = zoomRatio,
-                        onValueChange = { value ->
-                            zoomRatio = value
-                            camera?.cameraControl?.setLinearZoom(value)
-                        },
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(horizontal = 8.dp)
-                    )
-                    Text("Zoom", color = Color.White, style = MaterialTheme.typography.labelSmall)
-                }
-            }
-
-            Spacer(Modifier.height(8.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.CenterVertically
+        if (isLandscape) {
+            Column(
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .fillMaxHeight()
+                    .width(104.dp)
+                    .background(Color(0xCC0E1014))
+                    .navigationBarsPadding()
+                    .padding(vertical = 16.dp, horizontal = 10.dp),
+                verticalArrangement = Arrangement.SpaceEvenly,
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     FilledTonalIconButton(
@@ -337,61 +508,12 @@ fun CameraScreen(
                             contentColor = Color.White
                         )
                     ) {
-                        Icon(Icons.Rounded.PhotoLibrary, contentDescription = "Pick photo")
+                        Icon(Icons.Rounded.PhotoLibrary, contentDescription = "Pick photo from gallery")
                     }
                     Text("Gallery", color = Color(0xFFB8C0CC), style = MaterialTheme.typography.labelSmall)
                 }
 
-                // Shutter button
-                Box(
-                    modifier = Modifier
-                        .size(76.dp)
-                        .border(3.dp, Color(0xFFE6FF5C), CircleShape)
-                        .padding(6.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    if (isScanning) {
-                        CircularProgressIndicator(
-                            color = Color(0xFFE6FF5C),
-                            modifier = Modifier.size(36.dp),
-                            strokeWidth = 3.dp
-                        )
-                    } else {
-                        IconButton(
-                            onClick = {
-                                if (!hasCameraPermission) {
-                                    permissionLauncher.launch(Manifest.permission.CAMERA)
-                                    return@IconButton
-                                }
-                                captureError = null
-                                imageCapture.takePicture(
-                                    captureExecutor,
-                                    object : ImageCapture.OnImageCapturedCallback() {
-                                        override fun onCaptureSuccess(image: ImageProxy) {
-                                            val bmp = imageProxyToOrientedBitmap(image)
-                                            image.close()
-                                            onCaptureBitmap(bmp)
-                                        }
-
-                                        override fun onError(exception: ImageCaptureException) {
-                                            captureError = exception.message
-                                        }
-                                    }
-                                )
-                            },
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .background(Color.White, CircleShape)
-                        ) {
-                            Icon(
-                                Icons.Rounded.CameraAlt,
-                                contentDescription = "Scan tire sidewall",
-                                tint = Color.Black,
-                                modifier = Modifier.size(30.dp)
-                            )
-                        }
-                    }
-                }
+                ShutterButton(isScanning = isScanning, onClick = onTakePhoto)
 
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     FilledTonalIconButton(
@@ -406,6 +528,119 @@ fun CameraScreen(
                     Text("Test ($sampleCount)", color = Color(0xFFB8C0CC), style = MaterialTheme.typography.labelSmall)
                 }
             }
+        } else {
+            Column(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .background(Color(0xCC0E1014))
+                    .navigationBarsPadding()
+                    .padding(horizontal = 20.dp, vertical = 14.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(
+                    text = if (torchOn) {
+                        "Tilt phone slightly so light rakes sideways across raised black lettering."
+                    } else {
+                        "Hold near tire text inside the yellow box • Tap to focus • Turn on flash for dark rubber."
+                    },
+                    color = Color(0xFFE0E4EC),
+                    style = MaterialTheme.typography.bodySmall,
+                    textAlign = TextAlign.Center
+                )
+
+                if (hasCameraPermission) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("1×", color = Color.White, style = MaterialTheme.typography.labelSmall)
+                        Slider(
+                            value = zoomRatio,
+                            onValueChange = { value ->
+                                zoomRatio = value
+                                camera?.cameraControl?.setLinearZoom(value)
+                            },
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(horizontal = 8.dp)
+                                .semantics { contentDescription = "Camera zoom" }
+                        )
+                        Text("Zoom", color = Color.White, style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+
+                Spacer(Modifier.height(8.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        FilledTonalIconButton(
+                            onClick = onPickGallery,
+                            colors = IconButtonDefaults.filledTonalIconButtonColors(
+                                containerColor = Color(0xFF232730),
+                                contentColor = Color.White
+                            )
+                        ) {
+                            Icon(Icons.Rounded.PhotoLibrary, contentDescription = "Pick photo from gallery")
+                        }
+                        Text("Gallery", color = Color(0xFFB8C0CC), style = MaterialTheme.typography.labelSmall)
+                    }
+
+                    ShutterButton(isScanning = isScanning, onClick = onTakePhoto)
+
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        FilledTonalIconButton(
+                            onClick = onOpenSamples,
+                            colors = IconButtonDefaults.filledTonalIconButtonColors(
+                                containerColor = Color(0xFF232730),
+                                contentColor = Color(0xFFE6FF5C)
+                            )
+                        ) {
+                            Icon(Icons.Rounded.Science, contentDescription = "Canonical test photos")
+                        }
+                        Text("Test ($sampleCount)", color = Color(0xFFB8C0CC), style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ShutterButton(isScanning: Boolean, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .size(76.dp)
+            .border(3.dp, Color(0xFFE6FF5C), CircleShape)
+            .padding(6.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        if (isScanning) {
+            CircularProgressIndicator(
+                color = Color(0xFFE6FF5C),
+                modifier = Modifier.size(36.dp),
+                strokeWidth = 3.dp
+            )
+        } else {
+            IconButton(
+                onClick = onClick,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.White, CircleShape)
+            ) {
+                Icon(
+                    Icons.Rounded.CameraAlt,
+                    contentDescription = "Scan tire sidewall",
+                    tint = Color.Black,
+                    modifier = Modifier.size(30.dp)
+                )
+            }
         }
     }
 }
@@ -415,5 +650,7 @@ private fun imageProxyToOrientedBitmap(image: ImageProxy): Bitmap {
     val rotation = image.imageInfo.rotationDegrees
     if (rotation == 0) return raw
     val matrix = Matrix().apply { postRotate(rotation.toFloat()) }
-    return Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, matrix, true)
+    val rotated = Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, matrix, true)
+    if (rotated !== raw) raw.recycle()
+    return rotated
 }

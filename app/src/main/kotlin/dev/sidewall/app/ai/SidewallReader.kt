@@ -43,19 +43,20 @@ interface SidewallReader {
 
 object SidewallPrompts {
     const val TRANSCRIBE_SIDEWALL = """
-You are reading a close-up photo of a bicycle tire sidewall.
+You are reading a close-up photo of a bicycle tire sidewall or wheel rim.
 You are given the original photo and a contrast-enhanced version to help read faint raised black-on-black molded rubber lettering.
 
-Task: Transcribe ONLY the exact size markings and tire pressure markings literally visible on the tire sidewall.
+Task: Transcribe ONLY the exact size markings, rim stamps, and tire pressure markings literally visible in the photo.
 Look specifically for:
-- ETRTO / ISO numbers like "28-622", "47-559", "52-559", "40-635", "37-590"
-- French sizes like "700x28C", "700x35C", "650x38B", "650B", "700x38B"
-- Imperial sizes like "26 x 1.90", "26 x 2.00", "26 x 1 3/8", "27 x 1 1/4", "28 x 1.75", "28 x 1 1/2", "29 x 2.2", "27.5 x 2.25", "28\"x33"
+- ETRTO / ISO tire numbers like "28-622", "47-559", "52-559", "40-635", "37-590"
+- French sizes like "700x28C", "700x35C", "650x38B", "650B", "700x38B", or non-standard forms like "700c 28mm", "650B 47"
+- Imperial or slang sizes like "26 x 1.90", "26 x 2.00", "26 x 1 3/8", "27 x 1 1/4", "28 x 1 1/2", "29er 2.25", "27.5 x 2.25", "28\"x33"
+- Wheel rim stamps if tire text is absent: e.g. "622x19C", "ETRTO 559-21", "584x25"
 - Pressure like "45-70 PSI", "3.0-5.0 BAR", "29 PSI"
 
 Rules:
-1. Output ONLY the literal markings you actually see, separated by newlines.
-2. Do NOT guess, convert, explain, or invent a size if no tire size is visible.
-3. If no tire size marking is visible in the photo, output: NO_SIZE_VISIBLE (plus any pressure marking if visible).
+1. Output ONLY the literal markings you actually see (even if partially worn or non-standard), separated by newlines.
+2. Do NOT guess, convert, explain, or invent a size if no tire or rim size is visible.
+3. If no tire or rim size marking is visible in the photo, output: NO_SIZE_VISIBLE (plus any pressure marking if visible).
 """
 }

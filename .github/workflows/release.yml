@@ -32,7 +32,7 @@ jobs:
       - name: Run tests and invariants
         run: ./scripts/test.sh
 
-      - name: Build release APK
+      - name: Build release APK & Play AAB bundle
         env:
           APP_VERSION_NAME: ${{ inputs.version || github.ref_name }}
           APP_VERSION_CODE: ${{ github.run_number }}
@@ -42,10 +42,10 @@ jobs:
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: ./scripts/build-release.sh
 
-      - name: Upload release APK artifact
+      - name: Upload release artifacts (APK + AAB)
         uses: actions/upload-artifact@v4
         with:
-          name: sidewall-release-apk
+          name: sidewall-release-artifacts
           path: build/release/*
 
       - name: Publish GitHub Release (on tag push)
@@ -54,3 +54,13 @@ jobs:
         with:
           generate_release_notes: true
           files: build/release/*
+
+      - name: Upload AAB to Google Play Internal Testing (when Play secret is configured)
+        if: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON != '' }}
+        uses: r0adkll/upload-google-play@v1
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: dev.sidewall.app
+          releaseFiles: build/release/*.aab
+          track: internal
+          status: completed

@@ -44,6 +44,13 @@ object TireStandards {
             typicalBikes = "Classic English 3-speeds (Raleigh), Japanese mamachari, vintage commuters"
         ),
         BeadSeatStandard(
+            bsdMm = 587,
+            commonName = "700D (Vintage GT Hybrid)",
+            frenchFamily = "700D",
+            imperialFamily = "700D (rare GT 587 mm)",
+            typicalBikes = "Early 1990s GT hybrid bikes (slightly larger than 650B/584 mm)"
+        ),
+        BeadSeatStandard(
             bsdMm = 584,
             commonName = "650B / 27.5\" (26 × 1½)",
             frenchFamily = "650B",
@@ -79,11 +86,32 @@ object TireStandards {
             typicalBikes = "Wheelchairs, vintage British juvenile bikes"
         ),
         BeadSeatStandard(
+            bsdMm = 520,
+            commonName = "24 × 1 / 24 × 1⅛ (Road / Terry)",
+            frenchFamily = null,
+            imperialFamily = "24 × 1\" / 24 × 1⅛\" (520 mm)",
+            typicalBikes = "24\" racing, junior road, Terry front wheels (smaller than 540 mm!)"
+        ),
+        BeadSeatStandard(
             bsdMm = 507,
             commonName = "24\" Standard (MTB / Kids)",
             frenchFamily = null,
             imperialFamily = "24\" (decimal width)",
             typicalBikes = "24\" youth mountain bikes, BMX cruisers"
+        ),
+        BeadSeatStandard(
+            bsdMm = 490,
+            commonName = "22 × 1⅜ (550A)",
+            frenchFamily = "550A",
+            imperialFamily = "22 × 1⅜\"",
+            typicalBikes = "European juvenile bikes and some wheelchairs"
+        ),
+        BeadSeatStandard(
+            bsdMm = 457,
+            commonName = "22\" Standard (Decimal)",
+            frenchFamily = null,
+            imperialFamily = "22 × 1.75\" / 22\" (decimal width)",
+            typicalBikes = "22\" BMX and youth bikes"
         ),
         BeadSeatStandard(
             bsdMm = 451,
@@ -100,6 +128,13 @@ object TireStandards {
             typicalBikes = "BMX, folding bikes (Dahon/Tern), cargo bikes, 20\" fat e-bikes"
         ),
         BeadSeatStandard(
+            bsdMm = 369,
+            commonName = "17 × 1¼ (Moulton)",
+            frenchFamily = null,
+            imperialFamily = "17 × 1¼\"",
+            typicalBikes = "Alex Moulton small-wheel bicycles"
+        ),
+        BeadSeatStandard(
             bsdMm = 355,
             commonName = "18\" Standard",
             frenchFamily = null,
@@ -112,6 +147,13 @@ object TireStandards {
             frenchFamily = null,
             imperialFamily = "16 × 1⅜\"",
             typicalBikes = "Brompton folding bikes, Moulton (larger than kids 305!)"
+        ),
+        BeadSeatStandard(
+            bsdMm = 317,
+            commonName = "16 × 1¾ (Schwinn S-7)",
+            frenchFamily = null,
+            imperialFamily = "16 × 1¾\" (Schwinn S-7)",
+            typicalBikes = "Vintage Schwinn 16\" juvenile bikes (larger than standard 305 mm!)"
         ),
         BeadSeatStandard(
             bsdMm = 305,
@@ -147,10 +189,12 @@ object TireStandards {
         val french: String? = when (bsdMm) {
             622 -> "700×${widthMm}C"
             635 -> "700×${widthMm}B"
+            587 -> "700×${widthMm}D"
             584 -> "650×${widthMm}B"
             590 -> "650×${widthMm}A"
             571 -> "650×${widthMm}C"
             540 -> "600×${widthMm}A"
+            490 -> "550×${widthMm}A"
             451 -> "500×${widthMm}A"
             else -> null
         }
@@ -170,16 +214,22 @@ object TireStandards {
             }
             597 -> "26 × 1¼\" (or Schwinn S-6 26 × 1⅜\")"
             590 -> "26 × 1⅜\" (standard EA3)"
+            587 -> "700D (587 mm GT hybrid)"
             584 -> "27.5 × $roundedInches\" (650B)"
             571 -> if (widthMm >= 40) "26 × 1¾\" (Schwinn S-7)" else "650C (~26 × $roundedInches\")"
             559 -> "26 × $roundedInches\""
             547 -> "24 × 1¼\" (Schwinn S-5)"
             540 -> "24 × 1⅜\""
+            520 -> "24 × 1\" / 24 × 1⅛\" (520 mm)"
             507 -> "24 × $roundedInches\""
+            490 -> "22 × 1⅜\" (550A)"
+            457 -> "22 × $roundedInches\""
             451 -> "20 × 1⅜\" (or 20 × 1⅛\")"
             406 -> "20 × $roundedInches\""
+            369 -> "17 × 1¼\" (Moulton)"
             355 -> "18 × $roundedInches\""
             349 -> "16 × 1⅜\" (Brompton)"
+            317 -> "16 × 1¾\" (Schwinn S-7)"
             305 -> "16 × $roundedInches\""
             254 -> "14 × $roundedInches\""
             203 -> "12½ × $roundedInches\""
@@ -194,13 +244,28 @@ object TireStandards {
         )
     }
 
+    internal fun frenchToBsd(nominal: Int, letter: String): Int? = when ("$nominal${letter.uppercase()}") {
+        "700C" -> 622
+        "700B" -> 635
+        "700D" -> 587
+        "650A" -> 590
+        "650B" -> 584
+        "650C" -> 571
+        "600A" -> 540
+        "550A" -> 490
+        "500A" -> 451
+        else -> null
+    }
+
     private fun formatInchesWidth(inches: Double): String {
-        val rounded = (inches * 20.0).roundToInt() / 20.0
-        val text = "%.2f".format(java.util.Locale.US, rounded)
+        val hundredths = ((inches * 20.0).roundToInt()) * 5
+        val whole = hundredths / 100
+        val frac = hundredths % 100
         return when {
-            text.endsWith("0") && !text.endsWith(".00") -> text.dropLast(1)
-            text.endsWith(".00") -> text.dropLast(1) // keep e.g. 2.0
-            else -> text
+            frac == 0 -> "$whole.0"
+            frac % 10 == 0 -> "$whole.${frac / 10}"
+            frac < 10 -> "$whole.0$frac"
+            else -> "$whole.$frac"
         }
     }
 

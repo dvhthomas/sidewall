@@ -13,6 +13,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * On-device multimodal reader powered by Gemini Nano via Android AICore (Pixel 9 / 10 / 11+
@@ -23,7 +24,9 @@ class GeminiNanoReader : SidewallReader {
 
     override val engine: ReaderEngine = ReaderEngine.GEMINI_NANO
 
-    private val client by lazy { Generation.getClient() }
+    private val clientLazy = lazy { Generation.getClient() }
+    private val client get() = clientLazy.value
+    private val closed = AtomicBoolean(false)
 
     override suspend fun status(): EngineStatus = withContext(Dispatchers.IO) {
         try {
@@ -98,6 +101,8 @@ class GeminiNanoReader : SidewallReader {
         }
 
     override fun close() {
-        runCatching { client.close() }
+        if (closed.compareAndSet(false, true) && clientLazy.isInitialized()) {
+            runCatching { clientLazy.value.close() }
+        }
     }
 }

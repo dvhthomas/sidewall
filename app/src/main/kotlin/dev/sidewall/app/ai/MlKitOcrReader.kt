@@ -9,6 +9,7 @@ import dev.sidewall.app.vision.ImageEnhancer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Instant, zero-download bundled on-device OCR reader using ML Kit Text Recognition v2.
@@ -20,9 +21,11 @@ class MlKitOcrReader : SidewallReader {
 
     override val engine: ReaderEngine = ReaderEngine.MLKIT_OCR
 
-    private val recognizer by lazy {
+    private val recognizerLazy = lazy {
         TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
     }
+    private val recognizer get() = recognizerLazy.value
+    private val closed = AtomicBoolean(false)
 
     override suspend fun status(): EngineStatus = EngineStatus(
         engine = engine,
@@ -52,6 +55,16 @@ class MlKitOcrReader : SidewallReader {
             )
         }
 
+    /**
+     * Lightweight single-pass OCR used strictly in RAM by the live viewfinder hint bar.
+     */
+    suspend fun quickReadStrip(stripBitmap: Bitmap): String = withContext(Dispatchers.IO) {
+        if (closed.get()) return@withContext ""
+        val lines = LinkedHashSet<String>()
+        runCatching { runPass(stripBitmap, lines) }
+        lines.joinToString("\n")
+    }
+
     private suspend fun runPass(bitmap: Bitmap, out: MutableSet<String>) {
         val result = recognizer.process(InputImage.fromBitmap(bitmap, 0)).await()
         for (block in result.textBlocks) {
@@ -65,6 +78,8 @@ class MlKitOcrReader : SidewallReader {
     }
 
     override fun close() {
-        runCatching { recognizer.close() }
+        if (closed.compareAndSet(false, true) && recognizerLazy.isInitialized()) {
+            runCatching { recognizerLazy.value.close() }
+        }
     }
 }

@@ -1,6 +1,7 @@
 package dev.sidewall.app.ui
 
 import android.app.Application
+import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
@@ -12,11 +13,25 @@ import dev.sidewall.app.ai.EngineStatus
 import dev.sidewall.app.ai.ReadResult
 import dev.sidewall.app.ai.ReaderEngine
 import dev.sidewall.app.ai.SidewallReaderCoordinator
+import dev.sidewall.app.data.BikeGarageStore
+import dev.sidewall.app.data.LocalBikeGarageRepository
 import dev.sidewall.app.data.SampleFixtureRepository
+import dev.sidewall.app.data.TrainingSampleExporter
 import dev.sidewall.app.vision.ImageEnhancer
+import dev.sidewall.core.BikePhotoKind
+import dev.sidewall.core.BikePhotoRecord
+import dev.sidewall.core.BikeProfile
 import dev.sidewall.core.CanonicalFixture
+import dev.sidewall.core.HeuristicTireTextInterpreter
+import dev.sidewall.core.MechanicCardFormatter
+import dev.sidewall.core.MechanicCardModel
+import dev.sidewall.core.RimAnalysis
+import dev.sidewall.core.RimMarkingParser
 import dev.sidewall.core.SidewallAnalysis
-import dev.sidewall.core.SidewallParser
+import dev.sidewall.core.TireTextInterpreter
+import dev.sidewall.core.ValveType
+import dev.sidewall.core.WheelPosition
+import dev.sidewall.core.WheelSpecRecord
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -24,8 +39,10 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
+import java.util.concurrent.atomic.AtomicBoolean
 
 data class FixtureBenchmarkRow(
     val fixture: CanonicalFixture,
@@ -36,34 +53,58 @@ data class FixtureBenchmarkRow(
     val engineUsed: ReaderEngine
 )
 
+sealed interface LiveScanHint {
+    data object Idle : LiveScanHint
+    data object TextSpotted : LiveScanHint
+    data class SizeLocked(val displayLabel: String, val rawText: String) : LiveScanHint
+}
+
 data class SidewallUiState(
     val selectedEngine: ReaderEngine = ReaderEngine.AUTO,
     val engineStatuses: List<EngineStatus> = emptyList(),
     val downloadBanner: String? = null,
     val isScanning: Boolean = false,
+    val liveScanHint: LiveScanHint = LiveScanHint.Idle,
     val capturedBitmap: Bitmap? = null,
     val enhancedBitmap: Bitmap? = null,
+    val valveBitmap: Bitmap? = null,
+    val selectedValveType: ValveType = ValveType.UNKNOWN,
     val showEnhancedPreview: Boolean = false,
     val analysis: SidewallAnalysis? = null,
+    val rimAnalysis: RimAnalysis? = null,
     val lastReadResult: ReadResult? = null,
     val manualText: String = "",
     val activeFixture: CanonicalFixture? = null,
     val sampleFixtures: List<CanonicalFixture> = emptyList(),
     val benchmarkRows: List<FixtureBenchmarkRow> = emptyList(),
     val isBenchmarking: Boolean = false,
+    val bikes: List<BikeProfile> = emptyList(),
+    val bikePhotoFiles: Map<String, File> = emptyMap(),
+    val showGarage: Boolean = false,
+    val activeMechanicCard: MechanicCardModel? = null,
+    val mechanicPhotos: List<MechanicPhotoItem> = emptyList(),
+    val pendingShareIntent: Intent? = null,
+    val statusToast: String? = null,
     val errorMessage: String? = null
 )
 
 class SidewallViewModel(application: Application) : AndroidViewModel(application) {
 
-    private val coordinator = SidewallReaderCoordinator(application)
+    private val interpreter: TireTextInterpreter = HeuristicTireTextInterpreter()
+    private val coordinator = SidewallReaderCoordinator(application, interpreter)
     private val sampleRepo = SampleFixtureRepository(application)
+    private val garageRepo: BikeGarageStore = LocalBikeGarageRepository(File(application.filesDir, "garage"))
 
     private val _uiState = MutableStateFlow(SidewallUiState())
     val uiState: StateFlow<SidewallUiState> = _uiState.asStateFlow()
 
+    // Rotation-safe target for attaching gallery photos to a bike in Garage
+    private var pendingPhotoTarget: Pair<String, BikePhotoKind>? = null
+    private val liveFrameBusy = AtomicBoolean(false)
+
     init {
         refreshStatuses()
+        refreshBikes()
         viewModelScope.launch {
             runCatching { sampleRepo.loadFixtures() }
                 .onSuccess { list -> _uiState.update { it.copy(sampleFixtures = list) } }
@@ -77,12 +118,86 @@ class SidewallViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    fun refreshBikes() {
+        viewModelScope.launch {
+            val (bikes, photoMap) = withContext(Dispatchers.IO) {
+                val list = garageRepo.listBikes()
+                val files = buildMap<String, File> {
+                    for (bike in list) {
+                        for (photo in bike.photos) {
+                            garageRepo.resolvePhotoFile(photo)?.let { put(photo.id, it) }
+                        }
+                    }
+                }
+                list to files
+            }
+            _uiState.update { it.copy(bikes = bikes, bikePhotoFiles = photoMap) }
+        }
+    }
+
     fun selectEngine(engine: ReaderEngine) {
         _uiState.update { it.copy(selectedEngine = engine) }
     }
 
+    fun selectValveType(valveType: ValveType) {
+        _uiState.update { it.copy(selectedValveType = valveType) }
+    }
+
+    fun setPendingPhotoTarget(bikeId: String, kind: BikePhotoKind) {
+        pendingPhotoTarget = bikeId to kind
+    }
+
+    fun onBikePhotoPicked(uri: Uri?) {
+        val target = pendingPhotoTarget
+        pendingPhotoTarget = null
+        if (uri != null && target != null) {
+            attachGalleryPhotoToBike(target.first, target.second, uri)
+        }
+    }
+
+    fun attachValveBitmap(bitmap: Bitmap) {
+        viewModelScope.launch {
+            val scaled = withContext(Dispatchers.Default) { ImageEnhancer.scaleDownForAnalysis(bitmap) }
+            _uiState.update { it.copy(valveBitmap = scaled, statusToast = "Valve stem photo attached") }
+        }
+    }
+
+    fun attachValveGalleryUri(uri: Uri) {
+        viewModelScope.launch {
+            try {
+                val bmp = withContext(Dispatchers.IO) { decodeOrientedBitmap(uri) }
+                    ?: error("Could not decode valve photo")
+                val scaled = withContext(Dispatchers.Default) { ImageEnhancer.scaleDownForAnalysis(bmp) }
+                _uiState.update { it.copy(valveBitmap = scaled, statusToast = "Valve stem photo attached") }
+            } catch (t: Throwable) {
+                _uiState.update { it.copy(statusToast = "Could not open valve photo: ${t.message}") }
+            }
+        }
+    }
+
     fun toggleEnhancedPreview() {
         _uiState.update { it.copy(showEnhancedPreview = !it.showEnhancedPreview) }
+    }
+
+    fun openGarage() {
+        refreshBikes()
+        _uiState.update { it.copy(showGarage = true, activeMechanicCard = null, statusToast = null, errorMessage = null) }
+    }
+
+    fun closeGarage() {
+        _uiState.update { it.copy(showGarage = false, statusToast = null) }
+    }
+
+    fun closeMechanicCard() {
+        _uiState.update { it.copy(activeMechanicCard = null, mechanicPhotos = emptyList()) }
+    }
+
+    fun consumeShareIntent() {
+        _uiState.update { it.copy(pendingShareIntent = null) }
+    }
+
+    fun clearError() {
+        _uiState.update { it.copy(errorMessage = null) }
     }
 
     fun clearResult() {
@@ -90,17 +205,78 @@ class SidewallViewModel(application: Application) : AndroidViewModel(application
             it.copy(
                 capturedBitmap = null,
                 enhancedBitmap = null,
+                valveBitmap = null,
+                selectedValveType = ValveType.UNKNOWN,
                 analysis = null,
+                rimAnalysis = null,
                 lastReadResult = null,
                 activeFixture = null,
+                activeMechanicCard = null,
+                mechanicPhotos = emptyList(),
+                liveScanHint = LiveScanHint.Idle,
+                statusToast = null,
                 errorMessage = null
             )
         }
     }
 
+    /**
+     * Live RAM-only camera frame hint (like a credit-card or ID scanner): inspects a downscaled
+     * center strip in memory and updates the viewfinder indicator without saving anything to disk.
+     */
+    fun inspectLivePreviewFrame(frameBitmap: Bitmap) {
+        if (_uiState.value.isScanning || _uiState.value.analysis != null || _uiState.value.showGarage) {
+            frameBitmap.recycle()
+            return
+        }
+        if (!liveFrameBusy.compareAndSet(false, true)) {
+            frameBitmap.recycle()
+            return
+        }
+        viewModelScope.launch {
+            try {
+                val hint = withContext(Dispatchers.Default) {
+                    try {
+                        val strip = ImageEnhancer.cropSidewallStrip(frameBitmap, heightFraction = 0.42f)
+                        val rawText = coordinator.mlKitOcr.quickReadStrip(strip)
+                        if (strip !== frameBitmap) strip.recycle()
+                        if (rawText.isBlank()) {
+                            LiveScanHint.Idle
+                        } else {
+                            val tire = interpreter.interpret(rawText).primaryTire
+                            if (tire != null) {
+                                LiveScanHint.SizeLocked(tire.etrtoCode, rawText)
+                            } else {
+                                val rim = RimMarkingParser.analyze(rawText).rimSpec
+                                if (rim != null) {
+                                    LiveScanHint.SizeLocked(rim.etrtoRimCode, rawText)
+                                } else {
+                                    LiveScanHint.TextSpotted
+                                }
+                            }
+                        }
+                    } finally {
+                        frameBitmap.recycle()
+                    }
+                }
+                _uiState.update { it.copy(liveScanHint = hint) }
+            } catch (_: Throwable) {
+                // Live preview hints are best-effort; silently keep camera responsive
+            } finally {
+                liveFrameBusy.set(false)
+            }
+        }
+    }
+
+    fun openLiveLockedSize(rawText: String) {
+        analyzeManualInput(rawText)
+    }
+
     fun analyzeCameraBitmap(bitmap: Bitmap, cropStrip: Boolean = true) {
         viewModelScope.launch {
-            _uiState.update { it.copy(isScanning = true, errorMessage = null, activeFixture = null) }
+            _uiState.update {
+                it.copy(isScanning = true, errorMessage = null, statusToast = null, activeFixture = null, rimAnalysis = null)
+            }
             try {
                 val prepared = withContext(Dispatchers.Default) {
                     val scaled = ImageEnhancer.scaleDownForAnalysis(bitmap)
@@ -115,7 +291,9 @@ class SidewallViewModel(application: Application) : AndroidViewModel(application
 
     fun analyzeGalleryUri(uri: Uri) {
         viewModelScope.launch {
-            _uiState.update { it.copy(isScanning = true, errorMessage = null, activeFixture = null) }
+            _uiState.update {
+                it.copy(isScanning = true, errorMessage = null, statusToast = null, activeFixture = null, rimAnalysis = null)
+            }
             try {
                 val bitmap = withContext(Dispatchers.IO) { decodeOrientedBitmap(uri) }
                     ?: error("Could not decode selected photo")
@@ -131,7 +309,9 @@ class SidewallViewModel(application: Application) : AndroidViewModel(application
 
     fun analyzeSampleFixture(fixture: CanonicalFixture) {
         viewModelScope.launch {
-            _uiState.update { it.copy(isScanning = true, errorMessage = null, activeFixture = fixture) }
+            _uiState.update {
+                it.copy(isScanning = true, errorMessage = null, statusToast = null, activeFixture = fixture, rimAnalysis = null)
+            }
             try {
                 val bitmap = sampleRepo.loadBitmap(fixture)
                 val scaled = withContext(Dispatchers.Default) {
@@ -154,13 +334,214 @@ class SidewallViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun analyzeManualInput(text: String) {
-        val analysis = SidewallParser.analyze(text)
+        val analysis = interpreter.interpret(text)
+        val rimFallback = if (!analysis.hasTireSize) RimMarkingParser.analyze(text).takeIf { it.hasRimSize } else null
         _uiState.update {
             it.copy(
                 manualText = text,
                 analysis = analysis,
+                rimAnalysis = rimFallback,
+                showGarage = false,
+                statusToast = null,
                 errorMessage = null
             )
+        }
+    }
+
+    fun analyzeRimInput(text: String) {
+        val rim = RimMarkingParser.analyze(text)
+        val emptySidewall = SidewallAnalysis(
+            rawInput = text,
+            primaryTire = null,
+            alternateTires = emptyList(),
+            pressure = null,
+            tubeRecommendations = emptyList(),
+            warnings = emptyList(),
+            parsedMarkings = emptyList()
+        )
+        _uiState.update {
+            it.copy(
+                manualText = text,
+                analysis = emptySidewall,
+                rimAnalysis = rim,
+                showGarage = false,
+                statusToast = null,
+                errorMessage = null
+            )
+        }
+    }
+
+    fun openMechanicFromCurrentResult() {
+        val state = _uiState.value
+        val valve = state.selectedValveType
+        val card = when {
+            state.analysis?.hasTireSize == true -> {
+                MechanicCardFormatter.fromSidewallAnalysis(state.analysis, valveType = valve)
+            }
+            state.rimAnalysis?.hasRimSize == true -> {
+                MechanicCardFormatter.fromRimAnalysis(state.rimAnalysis, valveType = valve)
+            }
+            state.analysis != null -> {
+                MechanicCardFormatter.fromSidewallAnalysis(state.analysis, valveType = valve)
+            }
+            else -> return
+        }
+        val photos = buildList {
+            state.capturedBitmap?.let { bmp ->
+                add(MechanicPhotoItem(label = if (state.rimAnalysis?.hasRimSize == true) "Wheel Rim" else "Tire Sidewall", bitmap = bmp))
+            }
+            state.valveBitmap?.let { bmp ->
+                add(MechanicPhotoItem(label = "Valve Stem", bitmap = bmp))
+            }
+        }
+        _uiState.update { it.copy(activeMechanicCard = card, mechanicPhotos = photos) }
+    }
+
+    fun openMechanicFromBike(bike: BikeProfile, wheel: WheelSpecRecord) {
+        val card = MechanicCardFormatter.fromBikeWheel(bike, wheel)
+        viewModelScope.launch {
+            val photos = withContext(Dispatchers.IO) {
+                bike.photos.mapNotNull { photo ->
+                    val file = garageRepo.resolvePhotoFile(photo)
+                    if (file != null) MechanicPhotoItem(label = photo.kind.displayName, file = file) else null
+                }
+            }
+            _uiState.update { it.copy(activeMechanicCard = card, mechanicPhotos = photos) }
+        }
+    }
+
+    fun saveCurrentResultToBike(
+        bikeId: String?,
+        bikeName: String,
+        position: WheelPosition,
+        valve: ValveType,
+        photoKind: BikePhotoKind
+    ) {
+        val state = _uiState.value
+        val tire = state.analysis?.primaryTire
+        val rim = state.rimAnalysis?.rimSpec
+        val wheel = when {
+            tire != null -> WheelSpecRecord(
+                position = position,
+                etrtoWidthMm = tire.widthMm,
+                bsdMm = tire.bsdMm,
+                widthConfirmed = !tire.isEstimatedWidth,
+                sourceMarking = tire.sourceMarking,
+                valveType = valve,
+                pressureSummary = MechanicCardFormatter.formatPressure(state.analysis.pressure)
+            )
+            rim != null -> WheelSpecRecord(
+                position = position,
+                etrtoWidthMm = null,
+                bsdMm = rim.beadSeatDiameterMm,
+                innerRimWidthMm = rim.innerRimWidthMm,
+                widthConfirmed = false,
+                sourceMarking = rim.sourceMarking,
+                valveType = valve
+            )
+            else -> return
+        }
+
+        val bitmap = state.capturedBitmap
+        val valveBitmap = state.valveBitmap
+        val rawText = state.analysis?.rawInput ?: state.rimAnalysis?.rawInput.orEmpty()
+        viewModelScope.launch {
+            val saved = withContext(Dispatchers.IO) {
+                val jpegBytes = bitmap?.let { bmp ->
+                    ByteArrayOutputStream().use { out ->
+                        bmp.compress(Bitmap.CompressFormat.JPEG, 90, out)
+                        out.toByteArray()
+                    }
+                }
+                var profile = garageRepo.saveBikeWheel(
+                    bikeId = bikeId,
+                    bikeName = bikeName,
+                    wheel = wheel,
+                    photoBytes = jpegBytes,
+                    photoKind = photoKind,
+                    parsedRawText = rawText
+                )
+                if (valveBitmap != null) {
+                    val valveBytes = ByteArrayOutputStream().use { out ->
+                        valveBitmap.compress(Bitmap.CompressFormat.JPEG, 90, out)
+                        out.toByteArray()
+                    }
+                    profile = garageRepo.attachPhoto(
+                        bikeId = profile.id,
+                        kind = BikePhotoKind.VALVE,
+                        photoBytes = valveBytes,
+                        caption = valve.displayName
+                    ) ?: profile
+                }
+                profile
+            }
+            refreshBikes()
+            _uiState.update { it.copy(statusToast = "Saved to ${saved.name}") }
+        }
+    }
+
+    fun attachGalleryPhotoToBike(bikeId: String, kind: BikePhotoKind, uri: Uri) {
+        viewModelScope.launch {
+            try {
+                val updated = withContext(Dispatchers.IO) {
+                    val bmp = decodeOrientedBitmap(uri) ?: error("Could not decode photo")
+                    val scaled = ImageEnhancer.scaleDownForAnalysis(bmp)
+                    val bytes = ByteArrayOutputStream().use { out ->
+                        scaled.compress(Bitmap.CompressFormat.JPEG, 90, out)
+                        out.toByteArray()
+                    }
+                    garageRepo.attachPhoto(bikeId = bikeId, kind = kind, photoBytes = bytes)
+                }
+                if (updated != null) {
+                    refreshBikes()
+                    _uiState.update { it.copy(statusToast = "Added ${kind.displayName} photo to ${updated.name}") }
+                }
+            } catch (t: Throwable) {
+                _uiState.update { it.copy(statusToast = "Could not attach photo: ${t.message}") }
+            }
+        }
+    }
+
+    fun renameBike(bikeId: String, newName: String) {
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { garageRepo.renameBike(bikeId, newName) }
+            refreshBikes()
+        }
+    }
+
+    fun deleteBike(bikeId: String) {
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { garageRepo.deleteBike(bikeId) }
+            refreshBikes()
+            _uiState.update { it.copy(statusToast = "Deleted bike from My Bikes") }
+        }
+    }
+
+    /**
+     * Prepares the EXIF/GPS-stripped sample archive off the Main thread and emits a one-shot
+     * share intent for the Activity to launch.
+     */
+    fun requestSampleExport(bike: BikeProfile, photo: BikePhotoRecord) {
+        viewModelScope.launch {
+            val intent = withContext(Dispatchers.IO) {
+                val file = garageRepo.resolvePhotoFile(photo) ?: return@withContext null
+                val primaryWheel = bike.wheels.firstOrNull()
+                TrainingSampleExporter.buildShareIntent(
+                    context = getApplication(),
+                    rawImageFile = file,
+                    photoKind = photo.kind,
+                    etrtoCode = primaryWheel?.etrtoCode,
+                    bsdMm = primaryWheel?.bsdMm,
+                    widthConfirmed = primaryWheel?.widthConfirmed ?: false,
+                    rawText = photo.parsedRawText.ifBlank { primaryWheel?.sourceMarking.orEmpty() },
+                    valveType = primaryWheel?.valveType ?: ValveType.UNKNOWN
+                )
+            }
+            if (intent != null) {
+                _uiState.update { it.copy(pendingShareIntent = intent) }
+            } else {
+                _uiState.update { it.copy(statusToast = "Could not prepare photo export") }
+            }
         }
     }
 
@@ -183,12 +564,23 @@ class SidewallViewModel(application: Application) : AndroidViewModel(application
             try {
                 val destName = withContext(Dispatchers.IO) {
                     val modelsDir = coordinator.liteRtLm.modelsDir()
+                    val tmp = File(modelsDir, "custom_sidewall_vlm.litertlm.tmp")
                     val target = File(modelsDir, "custom_sidewall_vlm.litertlm")
-                    getApplication<Application>().contentResolver.openInputStream(uri)?.use { input ->
-                        FileOutputStream(target).use { output ->
-                            input.copyTo(output)
+                    try {
+                        getApplication<Application>().contentResolver.openInputStream(uri)?.use { input ->
+                            FileOutputStream(tmp).use { output ->
+                                val copied = input.copyTo(output)
+                                if (copied <= 0L) error("Selected file is empty")
+                            }
+                        } ?: error("Could not read selected model file")
+                        if (!tmp.renameTo(target)) {
+                            tmp.copyTo(target, overwrite = true)
+                            tmp.delete()
                         }
-                    } ?: error("Could not read selected model file")
+                    } catch (t: Throwable) {
+                        tmp.delete()
+                        throw t
+                    }
                     target.name
                 }
                 _uiState.update { it.copy(downloadBanner = "Imported $destName into local storage") }
@@ -199,10 +591,6 @@ class SidewallViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    /**
-     * Runs all 14 canonical fixtures through the currently selected local AI engine on-device
-     * to validate real-world accuracy & latency right on the Pixel.
-     */
     fun runAllCanonicalFixtures() {
         val fixtures = _uiState.value.sampleFixtures
         if (fixtures.isEmpty() || _uiState.value.isBenchmarking) return
@@ -264,12 +652,18 @@ class SidewallViewModel(application: Application) : AndroidViewModel(application
             enhancedBitmap = enhanced,
             preferredEngine = _uiState.value.selectedEngine
         )
+        val rimFallback = if (!outcome.analysis.hasTireSize) {
+            RimMarkingParser.analyze(outcome.readResult.rawText).takeIf { it.hasRimSize }
+        } else {
+            null
+        }
         _uiState.update {
             it.copy(
                 isScanning = false,
                 capturedBitmap = preparedBitmap,
                 enhancedBitmap = outcome.enhancedBitmap,
                 analysis = outcome.analysis,
+                rimAnalysis = rimFallback,
                 lastReadResult = outcome.readResult,
                 manualText = outcome.readResult.rawText,
                 activeFixture = fixture
@@ -277,16 +671,38 @@ class SidewallViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    /**
+     * Two-pass bounded bitmap decoder for untrusted gallery URIs: reads EXIF orientation from a
+     * stream and computes a power-of-2 [inSampleSize] before allocating pixel memory, preventing
+     * OOM / decompression-bomb crashes on high-megapixel or crafted images.
+     */
     private fun decodeOrientedBitmap(uri: Uri): Bitmap? {
         val resolver = getApplication<Application>().contentResolver
-        val bytes = resolver.openInputStream(uri)?.use { it.readBytes() } ?: return null
-        val raw = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return null
         val orientation = runCatching {
-            ExifInterface(bytes.inputStream()).getAttributeInt(
-                ExifInterface.TAG_ORIENTATION,
-                ExifInterface.ORIENTATION_NORMAL
+            resolver.openInputStream(uri)?.use { stream ->
+                ExifInterface(stream).getAttributeInt(
+                    ExifInterface.TAG_ORIENTATION,
+                    ExifInterface.ORIENTATION_NORMAL
+                )
+            }
+        }.getOrNull() ?: ExifInterface.ORIENTATION_NORMAL
+
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        resolver.openInputStream(uri)?.use { stream ->
+            BitmapFactory.decodeStream(stream, null, bounds)
+        } ?: return null
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+
+        val decodeOpts = BitmapFactory.Options().apply {
+            inSampleSize = TrainingSampleExporter.computeInSampleSize(
+                bounds.outWidth,
+                bounds.outHeight,
+                maxEdgePx = 1600
             )
-        }.getOrDefault(ExifInterface.ORIENTATION_NORMAL)
+        }
+        val raw = resolver.openInputStream(uri)?.use { stream ->
+            BitmapFactory.decodeStream(stream, null, decodeOpts)
+        } ?: return null
 
         val degrees = when (orientation) {
             ExifInterface.ORIENTATION_ROTATE_90 -> 90f
@@ -296,7 +712,9 @@ class SidewallViewModel(application: Application) : AndroidViewModel(application
         }
         if (degrees == 0f) return raw
         val matrix = Matrix().apply { postRotate(degrees) }
-        return Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, matrix, true)
+        val rotated = Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, matrix, true)
+        if (rotated !== raw) raw.recycle()
+        return rotated
     }
 
     override fun onCleared() {

@@ -1,0 +1,155 @@
+package dev.sidewall.app.data
+
+import dev.sidewall.core.BikePhotoKind
+import dev.sidewall.core.BikePhotoRecord
+import dev.sidewall.core.ValveType
+import dev.sidewall.core.WheelPosition
+import dev.sidewall.core.WheelSpecRecord
+import java.io.File
+import java.nio.file.Files
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class BikeGarageRepositoryTest {
+
+    private lateinit var tempDir: File
+    private var nowMs = 1_700_000_000_000L
+
+    @BeforeTest
+    fun setUp() {
+        tempDir = Files.createTempDirectory("sidewall-garage-test").toFile()
+    }
+
+    @AfterTest
+    fun tearDown() {
+        tempDir.deleteRecursively()
+    }
+
+    @Test
+    fun `saves named bikes with front_rear wheels and photos and persists UUIDs across reload`() {
+        val repo1 = LocalBikeGarageRepository(tempDir) { nowMs }
+        val saved = repo1.saveBikeWheel(
+            bikeId = null,
+            bikeName = "Peter's bike",
+            wheel = WheelSpecRecord(
+                position = WheelPosition.BOTH,
+                etrtoWidthMm = 37,
+                bsdMm = 622,
+                sourceMarking = "37-622",
+                valveType = ValveType.PRESTA
+            ),
+            photoBytes = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xD9.toByte()),
+            photoKind = BikePhotoKind.SIDEWALL,
+            parsedRawText = "37-622 700x35C"
+        )
+
+        nowMs += 5_000L
+        val withTubePhoto = repo1.attachPhoto(
+            bikeId = saved.id,
+            kind = BikePhotoKind.TUBE_BOX,
+            photoBytes = byteArrayOf(1, 2, 3, 4),
+            caption = "Spare tube box",
+            parsedRawText = "700x35-43c"
+        )
+        assertNotNull(withTubePhoto)
+        assertEquals(2, withTubePhoto.photos.size)
+        assertEquals(saved.id, withTubePhoto.id)
+        assertEquals(saved.createdAtEpochMs, withTubePhoto.createdAtEpochMs)
+        assertTrue(withTubePhoto.updatedAtEpochMs > saved.updatedAtEpochMs)
+
+        // Fresh repository instance simulates app restart
+        val repo2 = LocalBikeGarageRepository(tempDir) { nowMs }
+        val loaded = assertNotNull(repo2.getBike(saved.id))
+        assertEquals("Peter's bike", loaded.name)
+        assertEquals(1, loaded.wheels.size)
+        assertEquals(2, loaded.photos.size)
+        assertNotNull(repo2.resolvePhotoFile(loaded.photos.first()))
+    }
+
+    @Test
+    fun `supports separate front and rear wheels, rename, and clean delete of photos`() {
+        val repo = LocalBikeGarageRepository(tempDir) { nowMs }
+        val bike = repo.saveBikeWheel(
+            bikeId = null,
+            bikeName = "My green bike",
+            wheel = WheelSpecRecord(
+                position = WheelPosition.FRONT,
+                etrtoWidthMm = 54,
+                bsdMm = 622,
+                sourceMarking = "54-622",
+                valveType = ValveType.PRESTA
+            ),
+            photoBytes = byteArrayOf(9, 8, 7),
+            photoKind = BikePhotoKind.SIDEWALL
+        )
+        nowMs += 1_000L
+        val updated = repo.saveBikeWheel(
+            bikeId = bike.id,
+            bikeName = "My green bike",
+            wheel = WheelSpecRecord(
+                position = WheelPosition.REAR,
+                etrtoWidthMm = 50,
+                bsdMm = 622,
+                sourceMarking = "50-622",
+                valveType = ValveType.PRESTA
+            )
+        )
+        assertEquals(2, updated.wheels.size)
+
+        val renamed = assertNotNull(repo.renameBike(bike.id, "Green Gravel Bike"))
+        assertEquals("Green Gravel Bike", renamed.name)
+
+        val photoFile = assertNotNull(repo.resolvePhotoFile(renamed.photos.first()))
+        assertTrue(photoFile.isFile)
+        assertTrue(repo.deleteBike(bike.id))
+        assertFalse(photoFile.exists())
+        assertNull(repo.getBike(bike.id))
+    }
+
+    @Test
+    fun `recovers cleanly from corrupt garage json and blocks path traversal on photo lookup`() {
+        File(tempDir, "garage.json").writeText("{corrupt json!!!")
+        val repo = LocalBikeGarageRepository(tempDir) { nowMs }
+        assertTrue(repo.listBikes().isEmpty())
+
+        val evilPhoto = BikePhotoRecord(
+            id = "evil",
+            kind = BikePhotoKind.SIDEWALL,
+            relativeFileName = "../garage.json",
+            capturedAtEpochMs = nowMs
+        )
+        assertNull(repo.resolvePhotoFile(evilPhoto))
+    }
+
+    @Test
+    fun `survives photo file deleted externally from disk gracefully`() {
+        val repo = LocalBikeGarageRepository(tempDir) { nowMs }
+        val saved = repo.saveBikeWheel(
+            bikeId = null,
+            bikeName = "Commuter",
+            wheel = WheelSpecRecord(
+                position = WheelPosition.BOTH,
+                etrtoWidthMm = 37,
+                bsdMm = 622,
+                sourceMarking = "37-622",
+                valveType = ValveType.PRESTA
+            ),
+            photoBytes = byteArrayOf(1, 2, 3, 4),
+            photoKind = BikePhotoKind.SIDEWALL
+        )
+        val photoFile = assertNotNull(repo.resolvePhotoFile(saved.photos.first()))
+        assertTrue(photoFile.delete())
+
+        // Resolving missing file returns null; listing, loading, and deleting still succeed cleanly
+        assertNull(repo.resolvePhotoFile(saved.photos.first()))
+        assertEquals(1, repo.listBikes().size)
+        assertNotNull(repo.getBike(saved.id))
+        assertTrue(repo.deleteBike(saved.id))
+    }
+}

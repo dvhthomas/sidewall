@@ -1,0 +1,173 @@
+package dev.sidewall.core
+
+import kotlinx.serialization.json.Json
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class GarageAndMechanicCardTest {
+
+    @Test
+    fun `formats Show Mechanic card from tire scan with shopping query and valve`() {
+        val analysis = SidewallParser.analyze("37-622 700x35C 50-85 PSI")
+        val card = MechanicCardFormatter.fromSidewallAnalysis(
+            analysis = analysis,
+            valveType = ValveType.PRESTA,
+            bikeName = "Peter's bike"
+        )
+        assertEquals("Peter's bike", card.title)
+        assertEquals("37-622", card.primaryHeadline)
+        assertTrue(card.secondaryLabel.contains("700"))
+        assertTrue(card.widthConfirmed)
+        assertEquals("Presta (SV)", card.valveLabel)
+        assertTrue(card.tubeBoxLabels.isNotEmpty())
+        assertTrue(card.shoppingSearchQuery.contains("37-622"))
+        assertTrue(card.shoppingSearchQuery.contains("Presta"))
+        assertTrue(card.replacementTireGuidance.contains("622"))
+    }
+
+    @Test
+    fun `formats Show Mechanic card from wheel rim fallback with unconfirmed width warning`() {
+        val rimAnalysis = RimMarkingParser.analyze("ETRTO 622x19C")
+        val card = MechanicCardFormatter.fromRimAnalysis(
+            rimAnalysis = rimAnalysis,
+            valveType = ValveType.SCHRADER,
+            bikeName = "My green bike"
+        )
+        assertEquals("My green bike", card.title)
+        assertTrue(card.primaryHeadline.contains("622"))
+        assertFalse(card.widthConfirmed)
+        assertTrue(card.warnings.any { it.title.contains("width", ignoreCase = true) })
+        assertTrue(card.replacementTireGuidance.contains("28"))
+        assertTrue(card.shoppingSearchQuery.contains("622"))
+        assertTrue(card.shoppingSearchQuery.contains("Schrader"))
+    }
+
+    @Test
+    fun `formats Show Mechanic card from saved BikeProfile wheel record`() {
+        val wheel = WheelSpecRecord(
+            position = WheelPosition.REAR,
+            etrtoWidthMm = 47,
+            bsdMm = 559,
+            widthConfirmed = true,
+            sourceMarking = "47-559",
+            valveType = ValveType.SCHRADER,
+            pressureSummary = "45–70 PSI"
+        )
+        val bike = BikeProfile(
+            id = "bike-1",
+            name = "Kid's Trail Bike",
+            wheels = listOf(wheel),
+            createdAtEpochMs = 1000L,
+            updatedAtEpochMs = 2000L
+        )
+        val card = MechanicCardFormatter.fromBikeWheel(bike, wheel)
+        assertEquals("Kid's Trail Bike — Rear Wheel", card.title)
+        assertEquals("47-559", card.primaryHeadline)
+        assertTrue(card.tubeBoxLabels.any { it.contains("26") })
+        assertTrue(card.shopChecklistLines.any { it.contains("45–70 PSI") })
+    }
+
+    @Test
+    fun `sanitizes unsafe filenames against path traversal`() {
+        assertEquals("peters_bike", GarageNaming.sanitizeFileComponent("Peter's bike"))
+        assertEquals("safe_name", GarageNaming.sanitizeFileComponent("../../safe/name"))
+        assertEquals("bike", GarageNaming.sanitizeFileComponent("   ///...  "))
+    }
+
+    @Test
+    fun `serializes sync-ready BikeGarageSnapshot and privacy-safe TrainingSampleSidecar`() {
+        val snapshot = BikeGarageSnapshot(
+            schemaVersion = 1,
+            bikes = listOf(
+                BikeProfile(
+                    id = "uuid-123",
+                    name = "Peter's bike",
+                    wheels = listOf(
+                        WheelSpecRecord(
+                            position = WheelPosition.BOTH,
+                            etrtoWidthMm = 37,
+                            bsdMm = 622,
+                            sourceMarking = "37-622",
+                            valveType = ValveType.PRESTA
+                        )
+                    ),
+                    photos = listOf(
+                        BikePhotoRecord(
+                            id = "photo-1",
+                            kind = BikePhotoKind.SIDEWALL,
+                            relativeFileName = "photo-1.jpg",
+                            capturedAtEpochMs = 1700000000000L,
+                            parsedRawText = "37-622"
+                        )
+                    ),
+                    createdAtEpochMs = 1700000000000L,
+                    updatedAtEpochMs = 1700000005000L
+                )
+            )
+        )
+        val encoded = Json.encodeToString(BikeGarageSnapshot.serializer(), snapshot)
+        val decoded = Json.decodeFromString(BikeGarageSnapshot.serializer(), encoded)
+        assertEquals(snapshot, decoded)
+
+        val sidecar = TrainingSampleSidecar(
+            photoKind = BikePhotoKind.TUBE_BOX,
+            etrtoCode = "37-622",
+            bsdMm = 622,
+            widthConfirmed = true,
+            rawText = "700x35-43c",
+            valveType = ValveType.PRESTA,
+            exportedAtEpochMs = 1700000009000L
+        )
+        assertNull(sidecar.bikeLabel)
+    }
+
+    @Test
+    fun `handles unparsed sidewall, unparsed rim, and rim-only saved bike wheel cleanly`() {
+        val emptySidewall = MechanicCardFormatter.fromSidewallAnalysis(
+            SidewallParser.analyze("CONTINENTAL MAX 80 PSI"),
+            ValveType.UNKNOWN
+        )
+        assertEquals("Tire & Tube Card", emptySidewall.title)
+        assertFalse(emptySidewall.widthConfirmed)
+        assertTrue(emptySidewall.pressureLabel?.contains("80 PSI") == true)
+
+        val emptyRim = MechanicCardFormatter.fromRimAnalysis(RimMarkingParser.analyze("NO RIM HERE"))
+        assertEquals("Wheel Rim Card", emptyRim.title)
+        assertFalse(emptyRim.widthConfirmed)
+
+        val rimBike = BikeProfile(
+            id = "bike-rim",
+            name = "Commuter",
+            wheels = listOf(
+                WheelSpecRecord(
+                    position = WheelPosition.BOTH,
+                    etrtoWidthMm = null,
+                    bsdMm = 622,
+                    innerRimWidthMm = 19,
+                    widthConfirmed = false,
+                    sourceMarking = "622x19C",
+                    valveType = ValveType.PRESTA
+                )
+            ),
+            createdAtEpochMs = 1L,
+            updatedAtEpochMs = 2L
+        )
+        val rimCard = MechanicCardFormatter.fromBikeWheel(rimBike, rimBike.wheels.first())
+        assertEquals("Commuter", rimCard.title)
+        assertFalse(rimCard.widthConfirmed)
+        assertTrue(rimCard.primaryHeadline.contains("622"))
+    }
+
+    @Test
+    fun `provides structured FieldGuidance tips including wet finger, other tire, and rim fallback`() {
+        val tips = FieldGuidance.huntTips
+        assertTrue(tips.size >= 4)
+        assertTrue(tips.any { it.detail.contains("wet finger", ignoreCase = true) })
+        assertTrue(tips.any { it.detail.contains("other tire", ignoreCase = true) })
+        assertTrue(tips.any { it.detail.contains("rim", ignoreCase = true) })
+        assertEquals(2, FieldGuidance.visualExamples.size)
+    }
+}
