@@ -224,9 +224,14 @@ class LocalBikeGarageRepository(
         val tmp = File(rootDir, "garage.json.tmp")
         tmp.writeText(json.encodeToString(BikeGarageSnapshot.serializer(), snapshot))
         try {
-            Files.move(tmp.toPath(), garageFile.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
-        } catch (_: AtomicMoveNotSupportedException) {
-            Files.move(tmp.toPath(), garageFile.toPath(), StandardCopyOption.REPLACE_EXISTING)
+            try {
+                Files.move(tmp.toPath(), garageFile.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+            } catch (_: AtomicMoveNotSupportedException) {
+                Files.move(tmp.toPath(), garageFile.toPath(), StandardCopyOption.REPLACE_EXISTING)
+            }
+        } catch (t: Exception) {
+            tmp.delete()
+            throw t
         }
     }
 }
