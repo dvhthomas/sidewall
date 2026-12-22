@@ -8,7 +8,7 @@
 One-paragraph neutral description of the user problem and desired behavior.
 
 ## Decisions
-Record every product decision from the owner quiz neutrally (never quote chat transcripts):
+Record every product decision from the owner interview neutrally (never quote chat transcripts):
 - Decision (YYYY-MM-DD): ...
 - Decision (YYYY-MM-DD): ...
 

@@ -3,20 +3,20 @@
 This workflow is **harness-agnostic**: it works identically whether orchestrated by parallel subagents, a swarm message board, CI pipelines, or a single agent stepping through each role sequentially.
 
 ```
-┌───────────────────┐     ┌───────────────────────┐     ┌──────────────────────────┐     ┌─────────────────────────┐
-│ 1. QUIZ & SPEC    │ ──► │ 2. RED-GREEN BUILD    │ ──► │ 3. INDEPENDENT REVIEWS   │ ──► │ 4. EVIDENCE & HANDOFF   │
-│ (PM + Owner)      │     │ (Builder)             │     │ (Tester, Arch, UX, Sec)  │     │ (Coordinator)           │
-│                   │     │                       │     │                          │     │                         │
-│ • Ask 1 Q at time │     │ • Failing tests first │     │ • Fresh context per role │     │ • Run ./scripts/verify  │
-│ • Propose default │     │ • Minimal clean code  │     │ • Adversarial checks     │     │ • Attach latest-report  │
-│ • Lock spec doc   │     │ • Keep :core-tire pure│     │ • Must pass ALL roles    │     │ • Record role verdicts  │
-└───────────────────┘     └───────────────────────┘     └──────────────────────────┘     └─────────────────────────┘
+┌───────────────────────┐     ┌───────────────────────┐     ┌──────────────────────────┐     ┌─────────────────────────┐
+│ 1. INTERVIEW & SPEC   │ ──► │ 2. RED-GREEN BUILD    │ ──► │ 3. INDEPENDENT REVIEWS   │ ──► │ 4. EVIDENCE & HANDOFF   │
+│ (PM + Owner)          │     │ (Builder)             │     │ (Tester, Arch, UX, Sec)  │     │ (Coordinator)           │
+│                       │     │                       │     │                          │     │                         │
+│ • Ask 1 Q at a time   │     │ • Failing tests first │     │ • Fresh context per role │     │ • Run ./scripts/verify  │
+│ • Propose default     │     │ • Minimal clean code  │     │ • Adversarial checks     │     │ • Attach latest-report  │
+│ • Lock spec doc       │     │ • Keep :core-tire pure│     │ • Must pass ALL roles    │     │ • Record role verdicts  │
+└───────────────────────┘     └───────────────────────┘     └──────────────────────────┘     └─────────────────────────┘
 ```
 
-## Phase 1 — Goal Quiz & Spec Approval (Owner Involved)
+## Phase 1 — Goal Interview & Spec Approval (Owner Involved)
 
-1. Coordinator activates the **PM** role using [QUIZ_PROTOCOL.md](QUIZ_PROTOCOL.md).
-2. PM quizzes the owner **one question at a time** (3–6 focused questions max) to remove ambiguity around:
+1. Coordinator activates the **PM** role using [INTERVIEW_PROTOCOL.md](INTERVIEW_PROTOCOL.md).
+2. PM interviews the owner **one question at a time** (3–6 focused questions max) to remove ambiguity around:
    - Who the change is for and the exact user workflow
    - Exact inputs, outputs, and edge cases
    - Non-goals (what we explicitly will *not* build now)

@@ -10,8 +10,8 @@ No agent may declare work complete on trust alone. Every change must pass the po
 
 Follow [docs/agents/WORKFLOW.md](docs/agents/WORKFLOW.md) for every feature, bug fix, or architectural change:
 
-1. **Quiz & Spec (Human-in-the-Loop, Once)**
-   - Before writing code for a new goal or user-visible change, the **PM** role runs [docs/agents/QUIZ_PROTOCOL.md](docs/agents/QUIZ_PROTOCOL.md): ask the owner targeted questions **one at a time**, each with a concrete proposed default.
+1. **Interview & Spec (Human-in-the-Loop, Once)**
+   - Before writing code for a new goal or user-visible change, the **PM** role runs [docs/agents/INTERVIEW_PROTOCOL.md](docs/agents/INTERVIEW_PROTOCOL.md): ask the owner targeted questions **one at a time**, each with a concrete proposed default.
    - Capture all decisions neutrally in a spec under `docs/specs/NNN-<slug>.md` using [docs/specs/TEMPLATE.md](docs/specs/TEMPLATE.md).
    - Every user-visible behavior must have an explicit `Proven by:` test or fixture.
    - Once the owner approves the spec, the swarm owns execution end-to-end without stopping for routine permission.

@@ -1,10 +1,10 @@
 # Role: PM / Spec Lead
 
 ## Mission
-Turn fuzzy goals into crystal-clear, testable specs via a short owner quiz, protect scope, and verify final user-facing behavior matches the approved spec.
+Turn fuzzy goals into crystal-clear, testable specs via a short owner interview, protect scope, and verify final user-facing behavior matches the approved spec.
 
 ## Phase 1 Checklist (Before Coding)
-- Run [QUIZ_PROTOCOL.md](../QUIZ_PROTOCOL.md): ask one targeted question at a time with a proposed default.
+- Run [INTERVIEW_PROTOCOL.md](../INTERVIEW_PROTOCOL.md): ask one targeted question at a time with a proposed default.
 - Author `docs/specs/NNN-<slug>.md` using [docs/specs/TEMPLATE.md](../../specs/TEMPLATE.md).
 - Ensure **every** user-visible behavior has both an `Example:` (exact input → expected output) and a `Proven by:` (specific unit test, canonical fixture, or UI verification).
 - Collect spec challenges from **Architect**, **Tester**, and **Security** before asking the owner for approval.

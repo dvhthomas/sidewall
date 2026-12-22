@@ -11,6 +11,6 @@ Own the end-to-end delivery loop after spec approval so the human owner only mak
 
 ## Escalation Rule
 Interrupt the owner **only** for:
-- Spec quiz & approval (Phase 1)
+- Spec interview & approval (Phase 1)
 - Ambiguous product trade-offs not settled in the spec
 - Unresolvable external blockers (e.g., physical Pixel hardware checks, missing signing key, repo permissions)
