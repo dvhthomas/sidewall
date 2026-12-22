@@ -1,100 +1,71 @@
 # Sidewall
 
-An on-device AI bicycle tire sidewall reader and inner tube compatibility finder for Android (Pixel-first, built in Kotlin with a platform-independent `:core-tire` module ready for future Kotlin Multiplatform / iOS support).
+**Point your phone at any bike tire sidewall and instantly know what tire you have and what inner tube to buy.**
 
-Point your phone at printed or faint raised black-on-black molded rubber markings on any bike tire to decode:
+Bicycle tire sizing is famously messy: the same wheel can be labeled in ISO/ETRTO (`37-622`), French (`700×35C`), or Imperial (`28 × 1⅝ × 1⅜`), while nearly identical-looking numbers mean completely incompatible rims (`26 × 1.75` is ISO `559 mm`, `26 × 1⅜` is `590 mm` or vintage Schwinn `597 mm`, and `28 × 1½` is `635 mm` Roadster—*not* `700C`). On top of that, most sidewalls have tiny, low-contrast black-on-black raised rubber lettering that's painful to squint at in a dim garage or bike-shop aisle.
 
-- Canonical **ISO / ETRTO** size (e.g., `28-622`, `47-559`, `40-635`, `37-590`)
-- Equivalent **French** (`700×28C`, `650B`, `650C`, `650A`, `700B`) and **Imperial** (`26 × 1.90`, `26 × 1⅜`, `27 × 1¼`, `28 × 1½`, `27.5 × 2.25`, `29 × 2.2`, `28"×33`) names
-- Exact **inner tube box sizes** to buy at a bike shop (including cross-compatible aliases like `29er ↔ 700C`, `27.5" ↔ 650B`, and `27" ↔ 700C`)
-- Explicit **sizing-trap warnings** (`26 × 1⅜` ISO 590 vs. vintage Schwinn 597; `28 × 1½` ISO 635 Roadster ≠ 700C; `20 × 1⅜` ISO 451 ≠ BMX 406; `16 × 1⅜` ISO 349 Brompton ≠ kids 305)
-- **Sidewall pressure rating** (PSI / BAR) and a **Presta / Schrader / Dunlop valve guide**
+> **New here?** See the **[Operations Manual](docs/OPERATIONS.md)** for setup, testing, release APK signing, Pixel/emulator installation, and agent workflows.
 
 ---
 
-## Architecture
+## What the App Does
+
+1. **Camera Designed for Embossed Rubber**
+   - Live CameraX viewfinder with a horizontal sidewall alignment strip, tap-to-focus, zoom slider, and a **flashlight toggle** with raking-light guidance (angling light sideways casts shadows across raised black-on-black letters).
+   - Built-in **tiled CLAHE + unsharp mask contrast filter** (`ImageEnhancer`) boosts faint molded rubber before reading—and lets you toggle **Original ↔ CLAHE Enhanced** on screen to verify what the reader saw.
+   - Also supports picking a photo from your gallery, typing a marking manually, or fixing a single OCR typo with one tap.
+
+2. **100% On-Device Vision Reading (Zero Cloud, Zero `INTERNET` Permission)**
+   - Your photos never leave your phone—`AndroidManifest.xml` declares **no `INTERNET` permission** at all.
+   - Pluggable local readers: **Pixel Gemini Nano** (built-in via Android AICore), **LiteRT-LM** (for user-imported local `.litertlm` models like Gemma 4 E2B / Gemma 3n), and **bundled 3-pass ML Kit OCR** (works offline out of the box on any Android 8+ phone or emulator).
+
+3. **Deterministic Bike-Mechanic Sizing & Inner Tube Matcher (`:core-tire`)**
+   - AI only transcribes literal text off the rubber; all sizing math runs deterministically in a pure-Kotlin (KMP-ready) engine so the app never hallucinates a tube size:
+     - **Canonical ISO / ETRTO** width & bead-seat diameter (`28-622`, `47-559`, `40-635`, `37-590`, etc.)
+     - **All equivalent labels**: French (`700C`, `700B`, `650B`, `650C`, `650A`, `600A`, `500A`), Imperial decimal & fractional, European 3-part fractional, and Euro cyclocross (`28"×33`)
+     - **Compatible bike-shop inner tube boxes** (including cross-fits like `29er ↔ 700C`, `27.5" ↔ 650B`, and `27" ↔ 700C`)
+     - **High-contrast sizing-trap warnings** (`26 × 1⅜` 590 vs. Schwinn 597, `28 × 1½` 635 ≠ 700C, `20 × 1⅜` 451 ≠ BMX 406, `16 × 1⅜` 349 Brompton ≠ kids 305)
+     - **Pressure rating** (PSI & BAR) and a **Presta / Schrader / Dunlop valve guide** (with rim-hole sizes and aero stem length tips)
+
+4. **Built-In Canonical Validation Bench (14 Real Tire Photos)**
+   - Bundles 14 real open-licensed Wikimedia Commons tire photos (from crisp printed `700×28C` to dirty black-on-black `26 X 1.90` & `52-559` plus false-positive `29 PSI` and mold-code traps). Tap **Test (14) → Run All** inside the app to benchmark local engines on your phone or emulator.
+
+---
+
+## Documentation & Operations
+
+- **[Operations Manual](docs/OPERATIONS.md)** — Complete step-by-step guide: local setup, testing, release APK signing, GitHub Releases, Pixel & emulator installation, on-device AI models, and adding test photos.
+- **[Agent Operating Manual](AGENTS.md)** — Agent-agnostic workflow: owner interview → approved spec → red-green TDD build → clean-room blind reviewer sessions → machine-verified evidence report.
+- **[Baseline Spec 001](docs/specs/001-mvp-sidewall-reader.md)** — MVP acceptance criteria and invariants.
+- **[Fixture Attributions](fixtures/sidewall/ATTRIBUTIONS.md)** — Licenses and Wikimedia Commons credits for all 14 canonical tire photos.
+
+---
+
+## Quick Start
+
+```bash
+./scripts/setup-hooks.sh    # One-time after clone: wire pre-commit verification gate
+./scripts/test.sh           # Unit + 14 canonical fixture tests + JaCoCo coverage gate + invariants
+./scripts/build.sh          # Android Lint + installable debug APK
+./scripts/build-release.sh  # Signed release APK (uses GitHub Secrets or gitignored keystore.properties)
+./scripts/verify.sh         # Full verification + generates build/evidence/latest-report.{md,json}
+```
+
+---
+
+## Project Layout
 
 ```
 sidewall/
-├── core-tire/              # Pure Kotlin (zero Android deps — KMP-ready)
-│   ├── TireModels.kt       # Domain types + CanonicalFixture schema
-│   ├── TireStandards.kt    # ISO 5775 / ETRTO bead-seat table + valve guide
-│   ├── SidewallParser.kt   # Multi-standard parser, OCR cleanup, trap/mold-code rejection
-│   └── InnerTubeMatcher.kt # Real-world bike shop tube matcher
-├── app/                    # Android app (Jetpack Compose, Material 3, CameraX)
-│   ├── vision/
-│   │   └── ImageEnhancer.kt          # Tiled CLAHE + unsharp mask for embossed black rubber
-│   ├── ai/
-│   │   ├── SidewallReader.kt         # Pluggable 100%-local vision reader contract
-│   │   ├── GeminiNanoReader.kt       # Pixel built-in Gemini Nano via ML Kit GenAI Prompt API (AICore)
-│   │   ├── LiteRtLmReader.kt         # Local .litertlm multimodal VLM (Gemma 4 E2B / Gemma 3n)
-│   │   ├── MlKitOcrReader.kt         # Instant bundled 3-pass ML Kit OCR fallback
-│   │   └── SidewallReaderCoordinator.kt
-│   ├── data/
-│   │   └── SampleFixtureRepository.kt # Loads canonical test suite from assets/samples/
-│   └── ui/
-│       ├── CameraScreen.kt           # Viewfinder strip guide, zoom, tap-to-focus, torch raking-light tip
-│       ├── ResultScreen.kt           # Tire/tube breakdown, CLAHE toggle, typo editor, valve guide
-│       ├── ValidationBenchSheet.kt   # Run all 14 canonical photos on-device & view scorecard
-│       └── EngineSettingsSheet.kt    # Switch engines, download Gemini Nano, or import .litertlm
-└── fixtures/sidewall/      # 14 canonical open-licensed tire photos + manifest.json + ATTRIBUTIONS.md
+├── core-tire/              # Pure Kotlin (zero Android deps — KMP-ready for future iOS)
+├── app/                    # Android app (Jetpack Compose, Material 3, CameraX, on-device AI)
+├── fixtures/sidewall/      # 14 canonical open-licensed tire photos + manifest.json + ATTRIBUTIONS.md
+├── scripts/                # Cross-platform test, build, release, verification, & review-packet scripts
+└── docs/
+    ├── OPERATIONS.md       # Complete setup, release, install, and maintenance runbook
+    ├── specs/              # Versioned feature specs with Example / Proven-by criteria
+    └── agents/             # Agent-agnostic interview, workflow, clean-room isolation, & role charters
 ```
-
-### Why AI + Deterministic Rules?
-On-device vision models only transcribe characters off the rubber (`28-622`, `26 x 1 3/8`, `45-70 PSI`). All bead-seat diameter math, French/Imperial conversions, ambiguity warnings, and inner tube matching run deterministically in `:core-tire` so the app never hallucinates a tube size.
-
----
-
-## Canonical Validation Suite (14 Real Photos)
-
-`fixtures/sidewall/` (also bundled in `app/src/main/assets/samples/`) contains 14 open-licensed Wikimedia Commons tire photos spanning:
-
-- **EASY**: High-contrast printed `28-622 / 700x28C` and `23-622 / 700x23C`, plus curved multi-notation `37-622 (28 x 1⅝ x 1⅜ - 700 x 35C)`, `40-635 (28 x 1½ - 700 x 38B)`, and `47-622 (28 x 1.75 - 700 x 45C)`
-- **MEDIUM**: Full-wheel outdoor `47-559 26x1.75` and angled cyclocross `28"x33`
-- **HARD / VERY HARD**: Embossed cream-on-cream `47-622 [28 x 1.75] 3.0-5.0 bar, 45-70 psi`, black-on-black `26 X 1.90 UB-64-2` (mold code trap), scuffed black-on-black `26 x 2.00` and `52-559`, and faint corner `40-622`
-- **NEGATIVE**: Embossed `ROTATION / MADE IN GERMANY` (no size) and `2.0 BAR (29 PSI)` (must NOT mistake `29 PSI` for a 29" wheel!)
-
-Open the app on your Pixel and tap **Test (14) → Run All** to benchmark **Auto**, **Gemini Nano**, **LiteRT-LM**, and **ML Kit OCR** directly on your phone.
-
----
-
-## Build, Test & Install on Your Pixel
-
-All commands are simple cross-platform scripts (the same one-liners run in GitHub Actions):
-
-```bash
-# One-time after clone: wire local pre-commit hook
-./scripts/setup-hooks.sh
-
-# Run all unit tests, canonical 14-photo fixture tests, JaCoCo coverage gate, and invariants
-./scripts/test.sh
-
-# Run Android Lint + build installable debug APK (app/build/outputs/apk/debug/app-debug.apk)
-./scripts/build.sh
-
-# Full verification + generate build/evidence/latest-report.{md,json}
-./scripts/verify.sh
-```
-
-### Building a Signed Release APK for Your Phone
-
-```bash
-# 1. One-time: create your personal gitignored release.keystore + keystore.properties
-./scripts/init-keystore.sh
-
-# 2. Build a signed, installable release APK -> build/release/sidewall-0.1.0-release.apk
-./scripts/build-release.sh
-
-# 3. Install on your Pixel over USB / Wireless Debugging (or copy the APK to your phone and tap it)
-adb install -r build/release/sidewall-0.1.0-release.apk
-```
-
-To build signed release APKs automatically on GitHub Releases whenever you push a `v*` tag, add the 4 `ANDROID_KEYSTORE_*` secrets printed by `./scripts/init-keystore.sh` in your repository settings.
-
-### Using Local VLM Models on Pixel
-- **Pixel 9 / 10 / 11+ (Gemini Nano via AICore)**: Works out of the box with zero extra APK size. Tap the engine pill at the top-left of the camera screen to check AICore status or trigger the one-time Gemini Nano download.
-- **LiteRT-LM (Gemma 4 E2B / Gemma 3n)**: Download a multimodal `.litertlm` file from Hugging Face (`litert-community`) onto your phone, then open the engine pill and tap **Import local .litertlm model file**.
-- **ML Kit OCR**: Bundled directly in the APK and runs immediately on any Android 8+ phone (3 passes: raw + CLAHE-enhanced + cropped strip).
 
 ---
 
