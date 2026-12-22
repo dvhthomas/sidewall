@@ -32,17 +32,19 @@ This workflow is **harness-agnostic**: it works identically whether orchestrated
 3. Builder implements the minimal, readable solution cleanly respecting `AGENTS.md` architecture rules.
 4. Builder runs `./scripts/verify.sh --fast` during iteration and `./scripts/verify.sh` when ready for review.
 
-## Phase 3 — Independent Multi-Role Verification (Parallel Swarm)
+## Phase 3 — Independent Multi-Role Verification (Clean-Room Blind Swarm)
 
-Launch **independent** reviewers (ideally in separate agent contexts that only see the spec, git diff, and codebase—never the builder's internal rationalizations):
+Follow [ISOLATION.md](ISOLATION.md). Before launching reviewers, Coordinator generates one sanitized packet per role (`./scripts/make-review-packet.sh <role> <spec-path> [base-ref]`).
 
-| Role | What They Independently Verify | Can Block? |
-|---|---|---|
-| **Tester / QA & ML Eval** | Coverage gaps, edge/adversarial cases, mutation/regression risks, canonical 14-photo fixture accuracy & negative traps | **Yes** |
-| **Architect** | Pure-Kotlin `:core-tire` KMP boundary, single state ownership, clean `SidewallReader` abstraction, no hidden side effects | **Yes** |
-| **Designer / UX** | One-handed Pixel ergonomics, low-light/outdoor readability, 48dp touch targets, TalkBack labels, clear trap warnings | **Yes** |
-| **Security & Privacy** | Zero `INTERNET` permission, safe URI/stream handling for `.litertlm` & gallery imports, no data leaks, dependency hygiene | **Yes** |
-| **PM / Spec Lead** | Every acceptance criterion in `docs/specs/NNN-*.md` has concrete evidence and matches agreed UX | **Yes** |
+Outsider-looking-in roles MUST run in **separate, clean-slate sessions** (no Builder chat history, no conversation `fork`, and blind to peer reviewers' verdicts):
+
+| Role | Session Mode | What They Independently Verify | Can Block? |
+|---|---|---|---|
+| **Tester / QA & ML Eval** | **Clean-Room Blind** | Coverage gaps, edge/adversarial cases, regex traps, canonical 14-photo fixture regressions | **Yes** |
+| **Security & Privacy** | **Clean-Room Blind** | Zero `INTERNET` permission, safe URI/stream handling for `.litertlm` & gallery imports, no data leaks, dependency hygiene | **Yes** |
+| **Architect & Code Quality** | **Clean-Room Blind** | Maintainability cold-read, pure-Kotlin `:core-tire` KMP boundary, single state ownership, clean `SidewallReader` & native lifecycles | **Yes** |
+| **Designer / UX** | **Clean-Room Blind** | First-time-rider clarity, one-handed Pixel ergonomics, 48dp touch targets, TalkBack labels, prominent trap warnings | **Yes** |
+| **PM / Spec Lead** | Spec-Continuous | Every acceptance criterion in `docs/specs/NNN-*.md` has concrete evidence and matches agreed UX | **Yes** |
 
 ### Dispute & Rework Loop
 - Any `REQUEST_CHANGES` verdict returns directly to **Builder** with concrete, file-and-line actionable findings (max 3 autonomous rework cycles).

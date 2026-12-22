@@ -23,14 +23,15 @@ Follow [docs/agents/WORKFLOW.md](docs/agents/WORKFLOW.md) for every feature, bug
      - `:app` owns CameraX, CLAHE image preprocessing (`ImageEnhancer`), pluggable on-device AI readers (`SidewallReader`), and Jetpack Compose UI.
    - Never bundle `.litertlm` weights inside the APK, and never add `android.permission.INTERNET` to `app/src/main/AndroidManifest.xml` (100% on-device offline privacy guarantee).
 
-3. **Independent Verification (Separation of Duties)**
-   - **Builders never grade their own homework.** Before closing a task or merging a PR, separate reviewer roles inspect the diff and run checks independently:
-     - [Tester / QA & ML Eval](docs/agents/roles/tester.md)
-     - [Architect](docs/agents/roles/architect.md)
-     - [Designer / UX](docs/agents/roles/designer.md)
-     - [Security & Privacy Researcher](docs/agents/roles/security.md)
-     - [PM / Spec Lead](docs/agents/roles/pm.md)
-   - If running in a single-agent harness without parallel subagents, play each reviewer role in a fresh pass with its checklist and explicitly log findings before proceeding.
+3. **Independent Verification (Clean-Room Blind Sessions)**
+   - **Builders never grade their own homework, and outsider reviewers never see Builder chat history.** Follow [docs/agents/ISOLATION.md](docs/agents/ISOLATION.md).
+   - Generate a sanitized review packet per role with `./scripts/make-review-packet.sh <role> <spec-path> [base-ref]` and spawn **separate, clean-slate sessions** (no conversation `fork`, blind to each other) for all outsider-looking-in roles:
+     - [Tester / QA & ML Eval](docs/agents/roles/tester.md) — **Clean-Room Blind Session**
+     - [Security & Privacy Researcher](docs/agents/roles/security.md) — **Clean-Room Blind Session**
+     - [Architect & Code Quality](docs/agents/roles/architect.md) — **Clean-Room Blind Session**
+     - [Designer / UX Reviewer](docs/agents/roles/designer.md) — **Clean-Room Blind Session**
+   - [PM / Spec Lead](docs/agents/roles/pm.md) keeps spec continuity from the owner interview and signs off acceptance criteria against the final output.
+   - If a harness cannot spawn separate sessions, it must disclose `DEGRADED (same session — not isolated)` in the evidence verdict table rather than claiming clean-room independence.
 
 4. **Machine-Verified Evidence Bundle (Hard Gate)**
    - Run `./scripts/verify.sh` and inspect `build/evidence/latest-report.md` (and `.json`).
@@ -58,17 +59,19 @@ Enforced automatically by `./scripts/verify.sh`, `.githooks/pre-commit`, and `.g
 ## Quick Commands
 
 ```bash
-./scripts/setup-hooks.sh   # One-time after clone: wire .githooks/
-./scripts/verify.sh        # Full verification + generate build/evidence/latest-report.{md,json}
-./scripts/verify.sh --fast # Inner-loop check (unit tests + JaCoCo + invariants, skips full APK)
+./scripts/setup-hooks.sh                                         # One-time after clone: wire .githooks/
+./scripts/verify.sh                                              # Full verification + build/evidence/latest-report.{md,json}
+./scripts/verify.sh --fast                                       # Inner-loop check (tests + JaCoCo + invariants)
+./scripts/make-review-packet.sh <role> <spec-path> [base-ref]    # Build sanitized clean-room packet for an isolated reviewer
 ```
 
 ## Role Directory
 
+- [Context Isolation & Clean-Room Rules](docs/agents/ISOLATION.md)
 - [Coordinator / Harness](docs/agents/roles/coordinator.md)
 - [PM / Spec Lead](docs/agents/roles/pm.md)
-- [Architect](docs/agents/roles/architect.md)
+- [Architect & Code Quality](docs/agents/roles/architect.md) *(Clean-Room Blind Session)*
 - [Builder / Implementer](docs/agents/roles/builder.md)
-- [Independent Tester / QA & ML Eval](docs/agents/roles/tester.md)
-- [Designer / UX Reviewer](docs/agents/roles/designer.md)
-- [Security & Privacy Researcher](docs/agents/roles/security.md)
+- [Independent Tester / QA & ML Eval](docs/agents/roles/tester.md) *(Clean-Room Blind Session)*
+- [Designer / UX Reviewer](docs/agents/roles/designer.md) *(Clean-Room Blind Session)*
+- [Security & Privacy Researcher](docs/agents/roles/security.md) *(Clean-Room Blind Session)*

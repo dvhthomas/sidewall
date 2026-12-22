@@ -26,23 +26,23 @@ This writes `build/evidence/latest-report.md` and `build/evidence/latest-report.
    - `SECRETS_HYGIENE`: 0 tracked `.jks`, `.keystore`, `.litertlm`, or secret patterns
 7. **Canonical Fixture Matrix**: table showing every canonical fixture ID, difficulty, expected ISO size, and parser verification status.
 
-## Layer 2 — Independent Role Verdicts (Adversarial)
+## Layer 2 — Independent Role Verdicts (Clean-Room Adversarial)
 
-Every reviewer role appends a structured sign-off block to the PR description or handoff report:
+Every reviewer role appends a structured sign-off block to the PR description or handoff report, explicitly declaring its **Session Mode** per [ISOLATION.md](ISOLATION.md):
 
 ```markdown
 ### Independent Role Verdicts
 
-| Role | Verdict | Key Verification Performed | Findings / Notes |
-|---|---|---|---|
-| **PM** | PASS | Verified all acceptance criteria in `docs/specs/NNN-*.md` | None |
-| **Architect** | PASS | Checked `:core-tire` purity, `SidewallReader` contract, ViewModel state ownership | None |
-| **Tester / QA** | PASS | Added adversarial tests for X; verified JaCoCo ≥ 85% line / ≥ 75% branch | None |
-| **Designer / UX** | PASS | Checked Camera/Result hierarchy, 48dp targets, dark contrast, trap banners | None |
-| **Security** | PASS | Audited Manifest permissions, URI stream handling, no cloud endpoints | None |
+| Role | Session Mode | Verdict | Key Verification Performed | Findings / Notes |
+|---|---|---|---|---|
+| **PM** | Spec-Continuous | PASS | Verified all acceptance criteria in `docs/specs/NNN-*.md` | None |
+| **Architect & Code Quality** | Clean-Room (isolated, blind) | PASS | Cold-read diff; checked `:core-tire` purity, complexity, native lifecycles | None |
+| **Tester / QA** | Clean-Room (isolated, blind) | PASS | Added adversarial tests for X; verified JaCoCo ≥ 85% line / ≥ 75% branch | None |
+| **Designer / UX** | Clean-Room (isolated, blind) | PASS | Checked Camera/Result hierarchy, 48dp targets, dark contrast, trap banners | None |
+| **Security** | Clean-Room (isolated, blind) | PASS | Audited Manifest permissions, URI stream handling, no cloud endpoints | None |
 ```
 
 ### Hard Rules
 - **Red-before-green log**: For every bug fix or feature, the Builder records the failing test output *before* the fix alongside the passing output *after* the fix.
-- **No self-rubber-stamping**: The Builder role cannot sign off the Tester, Architect, Designer, or Security rows without running their explicit checklists in an independent review pass.
+- **No fake isolation**: Clean-room roles (`Architect & Code Quality`, `Tester / QA`, `Designer / UX`, `Security`) MUST run in separate fresh sessions without Builder history via `./scripts/make-review-packet.sh`. If a single-session harness cannot spawn separate sessions, it MUST write `DEGRADED (same session — not isolated)` in the `Session Mode` column so the owner knows the review was not truly independent.
 - **Honest gaps**: Any behavior that requires physical hardware (e.g., live Pixel AICore Gemini Nano latency or physical macro camera autofocus) must be explicitly marked **"Pending on-device Pixel test"** rather than implied as verified in CI.

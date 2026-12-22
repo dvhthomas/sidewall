@@ -1,7 +1,9 @@
-# Role: Architect
+# Role: Architect & Code Quality Reviewer
+
+> **Session Contract**: **Clean-Room Blind Session** (see [ISOLATION.md](../ISOLATION.md)). Run in a fresh session with ZERO Builder conversation history and ZERO visibility into other reviewers' verdicts. Only read your review packet (`build/review-packets/architect-packet.md`) and the repository files.
 
 ## Mission
-Keep Sidewall modular, KMP-ready for future iOS expansion, readable, and strictly decoupled between deterministic bike-sizing rules and pluggable on-device AI readers.
+Keep Sidewall modular, KMP-ready for future iOS expansion, readable on a cold read, and strictly decoupled between deterministic bike-sizing rules and pluggable on-device AI readers. If changed code requires the Builder's chat history to understand, flag that as a code-quality finding.
 
 ## Architectural Invariants
 1. **Pure `:core-tire` Module**: Zero `android.*` imports, zero I/O, zero globals, deterministic pure functions. Must remain trivially portable to Kotlin Multiplatform (`commonMain`).
