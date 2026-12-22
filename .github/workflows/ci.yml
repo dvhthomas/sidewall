@@ -1,0 +1,44 @@
+name: Verify & Evidence Gate
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Gradle cache
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Run full verification harness
+        run: ./scripts/verify.sh
+
+      - name: Publish Evidence Report to Job Summary
+        if: always()
+        run: |
+          if [ -f build/evidence/latest-report.md ]; then
+            cat build/evidence/latest-report.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload Evidence Bundle & Debug APK
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sidewall-evidence-and-apk
+          path: |
+            build/evidence/latest-report.md
+            build/evidence/latest-report.json
+            core-tire/build/reports/jacoco/test/html/
+            app/build/reports/lint-results-debug.html
+            app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: ignore
