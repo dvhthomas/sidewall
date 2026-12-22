@@ -143,7 +143,10 @@ class LiteRtLmReader(private val appContext: Context) : SidewallReader {
     }
 
     /** Releases the loaded model so its file can be safely replaced (e.g. on re-import). */
-    suspend fun unload() = withContext(dispatcher) { releaseLoadedEngine() }
+    suspend fun unload() {
+        if (closed.get()) return
+        withContext(dispatcher) { releaseLoadedEngine() }
+    }
 
     private fun releaseLoadedEngine() {
         val prev = loadedEngine

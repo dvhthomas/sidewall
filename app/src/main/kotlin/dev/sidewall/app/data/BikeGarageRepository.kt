@@ -9,6 +9,9 @@ import dev.sidewall.core.WheelPosition
 import dev.sidewall.core.WheelSpecRecord
 import kotlinx.serialization.json.Json
 import java.io.File
+import java.nio.file.AtomicMoveNotSupportedException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.util.UUID
 
 interface BikeGarageStore {
@@ -77,7 +80,7 @@ class LocalBikeGarageRepository(
         val now = clock()
         val snapshot = loadSnapshot()
         val existing = bikeId?.let { id -> snapshot.bikes.firstOrNull { it.id == id } }
-            ?: snapshot.bikes.firstOrNull { it.name.equals(trimmedName, ignoreCase = true) }
+            ?: GarageNaming.findBikeByName(snapshot.bikes, trimmedName)
 
         val targetId = existing?.id ?: UUID.randomUUID().toString()
         val savedPhoto = if (photoBytes != null && photoBytes.isNotEmpty()) {
@@ -103,7 +106,7 @@ class LocalBikeGarageRepository(
         )
 
         val nextBikes = snapshot.bikes.filterNot { it.id == targetId } + updatedBike
-        persistSnapshot(snapshot.copy(bikes = nextBikes))
+        persistOrDiscardPhoto(snapshot.copy(bikes = nextBikes), savedPhoto)
         return updatedBike
     }
 
@@ -124,7 +127,7 @@ class LocalBikeGarageRepository(
             photos = existing.photos + photo,
             updatedAtEpochMs = now
         )
-        persistSnapshot(snapshot.copy(bikes = snapshot.bikes.map { if (it.id == bikeId) updated else it }))
+        persistOrDiscardPhoto(snapshot.copy(bikes = snapshot.bikes.map { if (it.id == bikeId) updated else it }), photo)
         return updated
     }
 
@@ -206,13 +209,29 @@ class LocalBikeGarageRepository(
         }
     }
 
+    /** Persists the snapshot; if that fails, the just-written photo is removed so nothing is orphaned. */
+    private fun persistOrDiscardPhoto(snapshot: BikeGarageSnapshot, photo: BikePhotoRecord?) {
+        try {
+            persistSnapshot(snapshot)
+        } catch (t: Throwable) {
+            photo?.let { File(photosDir, it.relativeFileName).delete() }
+            throw t
+        }
+    }
+
     private fun persistSnapshot(snapshot: BikeGarageSnapshot) {
         rootDir.mkdirs()
         val tmp = File(rootDir, "garage.json.tmp")
         tmp.writeText(json.encodeToString(BikeGarageSnapshot.serializer(), snapshot))
-        if (!tmp.renameTo(garageFile)) {
-            garageFile.writeText(tmp.readText())
+        try {
+            try {
+                Files.move(tmp.toPath(), garageFile.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+            } catch (_: AtomicMoveNotSupportedException) {
+                Files.move(tmp.toPath(), garageFile.toPath(), StandardCopyOption.REPLACE_EXISTING)
+            }
+        } catch (t: Exception) {
             tmp.delete()
+            throw t
         }
     }
 }

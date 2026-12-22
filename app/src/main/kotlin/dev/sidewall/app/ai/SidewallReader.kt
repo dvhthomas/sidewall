@@ -41,6 +41,11 @@ interface SidewallReader {
     fun close() {}
 }
 
+/** Optional capability: a cheap single-pass read of a small strip, used only for the live viewfinder hint. */
+interface QuickTextReader {
+    suspend fun quickReadStrip(stripBitmap: Bitmap): String
+}
+
 object SidewallPrompts {
     const val TRANSCRIBE_SIDEWALL = """
 You are reading a close-up photo of a bicycle tire sidewall or wheel rim.

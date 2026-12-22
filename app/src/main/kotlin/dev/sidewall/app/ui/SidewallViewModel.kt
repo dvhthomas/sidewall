@@ -16,7 +16,9 @@ import dev.sidewall.app.ai.SidewallReaderCoordinator
 import dev.sidewall.app.data.BikeGarageStore
 import dev.sidewall.app.data.LocalBikeGarageRepository
 import dev.sidewall.app.data.SampleFixtureRepository
+import dev.sidewall.app.data.ModelImportPolicy
 import dev.sidewall.app.data.TrainingSampleExporter
+import dev.sidewall.app.data.UriBitmapDecoder
 import dev.sidewall.app.vision.ImageEnhancer
 import dev.sidewall.core.BikePhotoKind
 import dev.sidewall.core.BikePhotoRecord
@@ -105,6 +107,9 @@ class SidewallViewModel(application: Application) : AndroidViewModel(application
     private val liveFrameBusy = AtomicBoolean(false)
 
     init {
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching { TrainingSampleExporter.clearExports(File(getApplication<Application>().cacheDir, "exports")) }
+        }
         refreshStatuses()
         refreshBikes()
         viewModelScope.launch {
@@ -256,7 +261,7 @@ class SidewallViewModel(application: Application) : AndroidViewModel(application
                 val hint = withContext(Dispatchers.Default) {
                     try {
                         val strip = ImageEnhancer.cropSidewallStrip(frameBitmap, heightFraction = 0.42f)
-                        val rawText = coordinator.mlKitOcr.quickReadStrip(strip)
+                        val rawText = coordinator.quickReader.quickReadStrip(strip)
                         if (strip !== frameBitmap) strip.recycle()
                         if (rawText.isBlank()) {
                             LiveScanHint.Idle
@@ -562,7 +567,12 @@ class SidewallViewModel(application: Application) : AndroidViewModel(application
                 )
             }
             if (intent != null) {
-                _uiState.update { it.copy(pendingShareIntent = intent) }
+                _uiState.update {
+                    it.copy(
+                        pendingShareIntent = intent,
+                        statusToast = "Sharing the photo (no location), its size label, the text we read and today's date."
+                    )
+                }
             } else {
                 _uiState.update { it.copy(statusToast = "Could not prepare photo export") }
             }
@@ -589,13 +599,16 @@ class SidewallViewModel(application: Application) : AndroidViewModel(application
                 coordinator.liteRtLm.unload()
                 val destName = withContext(Dispatchers.IO) {
                     val modelsDir = coordinator.liteRtLm.modelsDir()
+                    val resolver = getApplication<Application>().contentResolver
+                    ModelImportPolicy.rejectionReason(UriBitmapDecoder.declaredSizeBytes(resolver, uri), modelsDir.usableSpace)
+                        ?.let { error(it) }
                     val tmp = File(modelsDir, "custom_sidewall_vlm.litertlm.tmp")
                     val target = File(modelsDir, "custom_sidewall_vlm.litertlm")
                     try {
-                        getApplication<Application>().contentResolver.openInputStream(uri)?.use { input ->
+                        resolver.openInputStream(uri)?.use { input ->
                             FileOutputStream(tmp).use { output ->
-                                val copied = input.copyTo(output)
-                                if (copied <= 0L) error("Selected file is empty")
+                                val copied = ModelImportPolicy.copyBounded(input, output)
+                                if (copied < ModelImportPolicy.MIN_BYTES) error("That file is too small to be a model.")
                             }
                         } ?: error("Could not read selected model file")
                         if (!tmp.renameTo(target)) {
@@ -668,15 +681,8 @@ class SidewallViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    /**
-     * A rim sticker beats a weak tire guess (diameter-only or estimated width); otherwise a real
-     * tire size wins. When the rim wins, the tire guess is dropped so the result shows the rim card.
-     */
-    private fun resolveTireOrRim(analysis: SidewallAnalysis, text: String): Pair<SidewallAnalysis, RimAnalysis?> {
-        val rim = RimMarkingParser.analyze(text)
-        if (!RimMarkingParser.shouldPreferRimOverTire(analysis, rim)) return analysis to null
-        return analysis.copy(primaryTire = null, alternateTires = emptyList()) to rim
-    }
+    private fun resolveTireOrRim(analysis: SidewallAnalysis, text: String): Pair<SidewallAnalysis, RimAnalysis?> =
+        RimMarkingParser.resolveTireOrRim(analysis, text).let { it.analysis to it.rim }
 
     private suspend fun runScanOnBitmap(preparedBitmap: Bitmap, fixture: CanonicalFixture?) {
         val enhanced = withContext(Dispatchers.Default) {
@@ -702,51 +708,8 @@ class SidewallViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    /**
-     * Two-pass bounded bitmap decoder for untrusted gallery URIs: reads EXIF orientation from a
-     * stream and computes a power-of-2 [inSampleSize] before allocating pixel memory, preventing
-     * OOM / decompression-bomb crashes on high-megapixel or crafted images.
-     */
-    private fun decodeOrientedBitmap(uri: Uri): Bitmap? {
-        val resolver = getApplication<Application>().contentResolver
-        val orientation = runCatching {
-            resolver.openInputStream(uri)?.use { stream ->
-                ExifInterface(stream).getAttributeInt(
-                    ExifInterface.TAG_ORIENTATION,
-                    ExifInterface.ORIENTATION_NORMAL
-                )
-            }
-        }.getOrNull() ?: ExifInterface.ORIENTATION_NORMAL
-
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        resolver.openInputStream(uri)?.use { stream ->
-            BitmapFactory.decodeStream(stream, null, bounds)
-        } ?: return null
-        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
-
-        val decodeOpts = BitmapFactory.Options().apply {
-            inSampleSize = TrainingSampleExporter.computeInSampleSize(
-                bounds.outWidth,
-                bounds.outHeight,
-                maxEdgePx = 1600
-            )
-        }
-        val raw = resolver.openInputStream(uri)?.use { stream ->
-            BitmapFactory.decodeStream(stream, null, decodeOpts)
-        } ?: return null
-
-        val degrees = when (orientation) {
-            ExifInterface.ORIENTATION_ROTATE_90 -> 90f
-            ExifInterface.ORIENTATION_ROTATE_180 -> 180f
-            ExifInterface.ORIENTATION_ROTATE_270 -> 270f
-            else -> 0f
-        }
-        if (degrees == 0f) return raw
-        val matrix = Matrix().apply { postRotate(degrees) }
-        val rotated = Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, matrix, true)
-        if (rotated !== raw) raw.recycle()
-        return rotated
-    }
+    private fun decodeOrientedBitmap(uri: Uri): Bitmap? =
+        UriBitmapDecoder.decodeOriented(getApplication<Application>().contentResolver, uri)
 
     override fun onCleared() {
         super.onCleared()

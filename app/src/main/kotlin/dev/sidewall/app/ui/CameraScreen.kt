@@ -69,12 +69,15 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -155,6 +158,7 @@ fun CameraScreen(
     val analysisExecutor = remember { Executors.newSingleThreadExecutor() }
     val lastLiveTickMs = remember { AtomicLong(0L) }
 
+    val currentOnInspectLiveFrame by rememberUpdatedState(onInspectLiveFrame)
     val imageAnalysis = remember {
         ImageAnalysis.Builder()
             .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
@@ -166,7 +170,7 @@ fun CameraScreen(
                         if (now - lastLiveTickMs.get() >= 900L) {
                             lastLiveTickMs.set(now)
                             val bmp = imageProxyToOrientedBitmap(imageProxy)
-                            onInspectLiveFrame(bmp)
+                            currentOnInspectLiveFrame(bmp)
                         }
                     } catch (_: Throwable) {
                         // Best-effort live viewfinder hint
@@ -248,9 +252,9 @@ fun CameraScreen(
                 val left = if (isLandscape) size.width * 0.06f else (size.width - guideW) / 2f
                 val top = (size.height - guideH) / 2f
 
-                drawRect(Color(0x66000000), topLeft = Offset.Zero, size = Size(size.width, top))
+                drawRect(Color(0x80000000), topLeft = Offset.Zero, size = Size(size.width, top))
                 drawRect(
-                    Color(0x66000000),
+                    Color(0x80000000),
                     topLeft = Offset(0f, top + guideH),
                     size = Size(size.width, size.height - (top + guideH))
                 )
@@ -514,7 +518,9 @@ fun CameraScreen(
                         style = MaterialTheme.typography.bodySmall,
                         maxLines = 3,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                        modifier = Modifier
+                            .semantics { liveRegion = LiveRegionMode.Assertive }
+                            .padding(horizontal = 12.dp, vertical = 8.dp)
                     )
                 }
             }
@@ -652,69 +658,6 @@ fun CameraScreen(
                         Text("Test ($sampleCount)", color = Color(0xFFB8C0CC), style = MaterialTheme.typography.labelSmall)
                     }
                 }
-            }
-        }
-    }
-}
-
-private fun cameraTip(torchOn: Boolean): String =
-    if (torchOn) {
-        "Tilt phone slightly so light rakes sideways across raised black lettering."
-    } else {
-        "Hold near tire text inside the yellow box • Tap to focus • Turn on flash for dark rubber."
-    }
-
-private val RAIL_WIDTH = 96.dp
-
-@Composable
-private fun ZoomRow(zoomRatio: Float, onZoomChange: (Float) -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = 6.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text("1×", color = Color.White, style = MaterialTheme.typography.labelSmall)
-        Slider(
-            value = zoomRatio,
-            onValueChange = onZoomChange,
-            modifier = Modifier
-                .weight(1f)
-                .padding(horizontal = 8.dp)
-                .semantics { contentDescription = "Camera zoom" }
-        )
-        Text("Zoom", color = Color.White, style = MaterialTheme.typography.labelSmall)
-    }
-}
-
-@Composable
-private fun ShutterButton(isScanning: Boolean, onClick: () -> Unit) {
-    Box(
-        modifier = Modifier
-            .size(76.dp)
-            .border(3.dp, Color(0xFFE6FF5C), CircleShape)
-            .padding(6.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        if (isScanning) {
-            CircularProgressIndicator(
-                color = Color(0xFFE6FF5C),
-                modifier = Modifier.size(36.dp),
-                strokeWidth = 3.dp
-            )
-        } else {
-            IconButton(
-                onClick = onClick,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color.White, CircleShape)
-            ) {
-                Icon(
-                    Icons.Rounded.CameraAlt,
-                    contentDescription = "Scan tire sidewall",
-                    tint = Color.Black,
-                    modifier = Modifier.size(30.dp)
-                )
             }
         }
     }

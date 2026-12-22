@@ -105,4 +105,11 @@ object GarageNaming {
             .take(40)
         return normalized.ifEmpty { fallback }
     }
+
+    /** The saved bike a typed name would merge into (case- and edge-space-insensitive), if any. */
+    fun findBikeByName(bikes: List<BikeProfile>, typedName: String): BikeProfile? {
+        val wanted = typedName.trim()
+        if (wanted.isEmpty()) return null
+        return bikes.firstOrNull { it.name.trim().equals(wanted, ignoreCase = true) }
+    }
 }

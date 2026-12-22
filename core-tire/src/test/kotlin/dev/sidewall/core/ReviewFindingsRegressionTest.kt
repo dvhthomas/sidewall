@@ -293,4 +293,30 @@ class ReviewFindingsRegressionTest {
         assertEquals(Pair(28, 622), SidewallParser.analyze("28-G22").primaryTire?.let { it.widthMm to it.bsdMm })
         assertEquals(Pair(50, 559), SidewallParser.analyze("5O-55q").primaryTire?.let { it.widthMm to it.bsdMm })
     }
+
+    @Test
+    fun `resolveTireOrRim drops a diameter-only tire guess when a rim stamp is present`() {
+        val text = "MAVIC 700C 32H 622x19C"
+        val reading = RimMarkingParser.resolveTireOrRim(SidewallParser.analyze(text), text)
+        assertNull(reading.analysis.primaryTire)
+        assertEquals(622, reading.rim?.rimSpec?.beadSeatDiameterMm)
+    }
+
+    @Test
+    fun `resolveTireOrRim keeps a real tire size and reports no rim`() {
+        val text = "Vittoria Corsa 700x23C 23-622"
+        val reading = RimMarkingParser.resolveTireOrRim(SidewallParser.analyze(text), text)
+        assertEquals(622, reading.analysis.primaryTire?.bsdMm)
+        assertNull(reading.rim)
+    }
+
+    @Test
+    fun `mold codes shaped like sizes are not rim stamps`() {
+        assertEquals(false, RimMarkingParser.analyze("UB-622-19").hasRimSize)
+    }
+
+    @Test
+    fun `rim stamp without a letter suffix is read`() {
+        assertEquals(622, RimMarkingParser.analyze("ETRTO 622-19").rimSpec?.beadSeatDiameterMm)
+    }
 }
