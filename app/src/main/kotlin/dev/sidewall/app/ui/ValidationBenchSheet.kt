@@ -172,7 +172,7 @@ private fun DifficultyBadge(difficulty: String) {
     val bg = when (difficulty) {
         "EASY" -> Color(0xFF2E7D32)
         "MEDIUM" -> Color(0xFF1565C0)
-        "HARD" -> Color(0xFFE65100)
+        "HARD" -> Color(0xFFBF360C)
         "VERY_HARD" -> Color(0xFFB71C1C)
         else -> Color(0xFF546E7A)
     }

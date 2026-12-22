@@ -143,10 +143,10 @@ class LocalBikeGarageRepository(
     override fun deleteBike(bikeId: String): Boolean {
         val snapshot = loadSnapshot()
         val target = snapshot.bikes.firstOrNull { it.id == bikeId } ?: return false
-        target.photos.forEach { photo ->
-            resolvePhotoFile(photo)?.delete()
-        }
+        val photoFiles = target.photos.mapNotNull { resolvePhotoFile(it) }
+        // Persist first: a crash mid-delete must never leave garage.json pointing at missing photos.
         persistSnapshot(snapshot.copy(bikes = snapshot.bikes.filterNot { it.id == bikeId }))
+        photoFiles.forEach { it.delete() }
         return true
     }
 

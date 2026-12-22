@@ -11,10 +11,11 @@ import java.io.ByteArrayOutputStream
  */
 object JpegExifStripper {
 
+    fun isJpeg(bytes: ByteArray): Boolean =
+        bytes.size >= 4 && bytes[0] == 0xFF.toByte() && bytes[1] == 0xD8.toByte()
+
     fun stripMetadata(jpegBytes: ByteArray): ByteArray {
-        if (jpegBytes.size < 4 || jpegBytes[0] != 0xFF.toByte() || jpegBytes[1] != 0xD8.toByte()) {
-            return jpegBytes
-        }
+        if (!isJpeg(jpegBytes)) return jpegBytes
 
         val out = ByteArrayOutputStream(jpegBytes.size)
         out.write(0xFF)
@@ -22,29 +23,23 @@ object JpegExifStripper {
 
         var i = 2
         while (i < jpegBytes.size) {
-            if (jpegBytes[i] != 0xFF.toByte()) {
-                out.write(jpegBytes, i, jpegBytes.size - i)
-                break
-            }
-            // Skip fill 0xFF bytes
+            if (jpegBytes[i] != 0xFF.toByte()) break // garbage between segments: drop it
             var markerIdx = i + 1
-            while (markerIdx < jpegBytes.size && jpegBytes[markerIdx] == 0xFF.toByte()) {
-                markerIdx++
-            }
+            while (markerIdx < jpegBytes.size && jpegBytes[markerIdx] == 0xFF.toByte()) markerIdx++
             if (markerIdx >= jpegBytes.size) break
             val marker = jpegBytes[markerIdx].toInt() and 0xFF
 
-            // SOS (0xDA) starts entropy-coded scan data through EOI — copy verbatim
-            if (marker == 0xDA) {
-                out.write(jpegBytes, i, jpegBytes.size - i)
+            // EOI ends the image; anything after it (trailers, appended EXIF) is dropped.
+            if (marker == 0xD9) {
+                out.write(0xFF)
+                out.write(0xD9)
                 break
             }
-            // Standalone markers with no payload length (EOI, RST0..RST7, TEM)
-            if (marker == 0xD9 || marker == 0x01 || marker in 0xD0..0xD7) {
+            // Standalone markers with no payload length (RST0..RST7, TEM)
+            if (marker == 0x01 || marker in 0xD0..0xD7) {
                 out.write(0xFF)
                 out.write(marker)
                 i = markerIdx + 1
-                if (marker == 0xD9) break
                 continue
             }
 
@@ -60,7 +55,27 @@ object JpegExifStripper {
                 out.write(jpegBytes, markerIdx + 1, segLen)
             }
             i = markerIdx + 1 + segLen
+
+            if (marker == 0xDA) {
+                // Entropy-coded data runs until the next real marker (not FF00 stuffing or RSTn).
+                val scanEnd = findScanEnd(jpegBytes, i)
+                out.write(jpegBytes, i, scanEnd - i)
+                i = scanEnd
+            }
         }
         return out.toByteArray()
+    }
+
+    private fun findScanEnd(bytes: ByteArray, start: Int): Int {
+        var j = start
+        while (j < bytes.size - 1) {
+            if (bytes[j] == 0xFF.toByte()) {
+                val next = bytes[j + 1].toInt() and 0xFF
+                val isData = next == 0x00 || next in 0xD0..0xD7
+                if (!isData && next != 0xFF) return j
+            }
+            j++
+        }
+        return bytes.size
     }
 }

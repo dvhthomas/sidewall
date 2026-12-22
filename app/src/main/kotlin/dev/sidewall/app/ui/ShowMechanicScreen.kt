@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -47,6 +49,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -80,7 +83,7 @@ fun ShowMechanicScreen(
     @Suppress("DEPRECATION")
     val clipboard = LocalClipboardManager.current
     var copiedMessage by remember { mutableStateOf<String?>(null) }
-    var zoomedPhoto by remember { mutableStateOf<Pair<String, Bitmap>?>(null) }
+    var zoomedPhotoIndex by rememberSaveable { mutableStateOf<Int?>(null) }
 
     Scaffold(
         topBar = {
@@ -211,10 +214,10 @@ fun ShowMechanicScreen(
                     fontWeight = FontWeight.Bold
                 )
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(photos) { item ->
+                    itemsIndexed(photos, key = { index, item -> "${index}_${item.label}" }) { index, item ->
                         MechanicPhotoTile(
                             item = item,
-                            onZoom = { bmp -> zoomedPhoto = item.label to bmp }
+                            onZoom = { zoomedPhotoIndex = index }
                         )
                     }
                 }
@@ -268,6 +271,14 @@ fun ShowMechanicScreen(
                 }
             }
 
+            copiedMessage?.let { msg ->
+                Text(
+                    text = msg,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+
             // Offline-safe shopping spec copy buttons
             Button(
                 onClick = {
@@ -291,21 +302,16 @@ fun ShowMechanicScreen(
                 Text("Copy Full Mechanic Checklist")
             }
 
-            copiedMessage?.let { msg ->
-                Text(
-                    text = msg,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.primary
-                )
-            }
-
             Spacer(Modifier.height(24.dp))
         }
     }
 
-    zoomedPhoto?.let { (label, bmp) ->
+    zoomedPhotoIndex?.let { index ->
+        val zoomedItem = photos.getOrNull(index)
+        val label = zoomedItem?.label.orEmpty()
+        val bmp = zoomedItem?.bitmap ?: rememberDecodedFileBitmap(zoomedItem?.file, maxEdgePx = 2048)
         Dialog(
-            onDismissRequest = { zoomedPhoto = null },
+            onDismissRequest = { zoomedPhotoIndex = null },
             properties = DialogProperties(usePlatformDefaultWidth = false)
         ) {
             Box(
@@ -313,16 +319,18 @@ fun ShowMechanicScreen(
                     .fillMaxSize()
                     .background(Color.Black)
             ) {
-                Image(
-                    bitmap = bmp.asImageBitmap(),
-                    contentDescription = "Enlarged $label photo",
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .clickable { zoomedPhoto = null }
-                )
+                if (bmp != null) {
+                    Image(
+                        bitmap = bmp.asImageBitmap(),
+                        contentDescription = "Enlarged $label photo",
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .clickable { zoomedPhotoIndex = null }
+                    )
+                }
                 FilledTonalIconButton(
-                    onClick = { zoomedPhoto = null },
+                    onClick = { zoomedPhotoIndex = null },
                     colors = IconButtonDefaults.filledTonalIconButtonColors(
                         containerColor = Color(0xCC181A1F),
                         contentColor = Color.White
@@ -330,6 +338,7 @@ fun ShowMechanicScreen(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
                         .statusBarsPadding()
+                        .displayCutoutPadding()
                         .padding(16.dp)
                 ) {
                     Icon(Icons.Rounded.Close, contentDescription = "Close enlarged photo")
@@ -342,9 +351,10 @@ fun ShowMechanicScreen(
 @Composable
 private fun MechanicPhotoTile(
     item: MechanicPhotoItem,
-    onZoom: (Bitmap) -> Unit
+    onZoom: () -> Unit
 ) {
-    val decoded = if (item.bitmap != null) item.bitmap else rememberDecodedFileBitmap(item.file, maxEdgePx = 1024)
+    val fileBitmap = rememberDecodedFileBitmap(item.file, maxEdgePx = 1024)
+    val decoded = item.bitmap ?: fileBitmap
     if (decoded != null) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -352,7 +362,7 @@ private fun MechanicPhotoTile(
                 .width(170.dp)
                 .clip(RoundedCornerShape(14.dp))
                 .background(MaterialTheme.colorScheme.surfaceVariant)
-                .clickable { onZoom(decoded) }
+                .clickable { onZoom() }
                 .padding(8.dp)
         ) {
             Image(

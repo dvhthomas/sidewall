@@ -12,9 +12,10 @@ data class RimSpec(
     val sourceMarking: String,
     val matchedStandard: BeadSeatStandard?,
     val recommendedTireWidthRangeMm: IntRange,
-    val widthConfirmed: Boolean = false
+    val widthConfirmed: Boolean = false,
+    val rimProfileSuffix: String = ""
 ) {
-    val etrtoRimCode: String get() = "${beadSeatDiameterMm}×${innerRimWidthMm}C"
+    val etrtoRimCode: String get() = "${beadSeatDiameterMm}×${innerRimWidthMm}$rimProfileSuffix"
 }
 
 data class RimAnalysis(
@@ -34,10 +35,19 @@ data class RimAnalysis(
  */
 object RimMarkingParser {
 
-    private val spokeCountRegex = Regex("""(?i)\b\d{2}\s*[hH]\b""")
     private val rimStampRegex = Regex(
-        """(?i)(?:etrto\s*)?(?<![0-9A-Za-z-])(\d{3})\s*[x×*\-–—/]\s*(\d{2})(?:\.\d)?\s*(?:tc|tss|c|mm)?\b"""
+        """(?i)(?:etrto\s*)?(?<![0-9A-Za-z-])(\d{3})\s*[x×*\-–—/]\s*(\d{2})(?:\.\d)?\s*(tc|tss|c|mm)?\b"""
     )
+
+    /**
+     * Returns true when an explicit rim stamp (`622x19C`, `584x25TSS`) should supersede a tire
+     * parse that either found nothing or only guessed an unconfirmed width (`700C`, `29er`, `27.5`).
+     */
+    fun shouldPreferRimOverTire(tireAnalysis: SidewallAnalysis, rimAnalysis: RimAnalysis): Boolean {
+        if (!rimAnalysis.hasRimSize) return false
+        val primary = tireAnalysis.primaryTire ?: return true
+        return primary.isEstimatedWidth || primary.confidence == MatchConfidence.DIAMETER_ONLY
+    }
 
     fun analyze(rawText: String): RimAnalysis {
         val bounded = if (rawText.length > 4096) rawText.take(4096) else rawText
@@ -53,7 +63,7 @@ object RimMarkingParser {
         val scrubbed = SidewallParser.scrubNonSizeTokens(normalized)
             .let { SidewallHeuristics.alloyNoiseRegex.replace(it, " ") }
             .let { SidewallHeuristics.erdNoiseRegex.replace(it, " ") }
-            .let { spokeCountRegex.replace(it, " ") }
+            .let { SidewallHeuristics.spokeCountRegex.replace(it, " ") }
 
         var matched: RimSpec? = null
         for (m in rimStampRegex.findAll(scrubbed)) {
@@ -62,13 +72,20 @@ object RimMarkingParser {
             if (!TireStandards.isKnownBicycleBsd(bsd)) continue
             if (innerWidth !in 12..85) continue
 
+            val suffix = when (m.groupValues[3].uppercase()) {
+                "TSS" -> "TSS"
+                "TC" -> "TC"
+                "C" -> "C"
+                else -> ""
+            }
             matched = RimSpec(
                 beadSeatDiameterMm = bsd,
                 innerRimWidthMm = innerWidth,
                 sourceMarking = m.value.trim(),
                 matchedStandard = TireStandards.byBsdMm[bsd],
                 recommendedTireWidthRangeMm = recommendedTireWidthsForInnerRim(innerWidth),
-                widthConfirmed = false
+                widthConfirmed = false,
+                rimProfileSuffix = suffix
             )
             break
         }

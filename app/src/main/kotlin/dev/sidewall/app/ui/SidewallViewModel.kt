@@ -37,6 +37,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
@@ -200,7 +202,23 @@ class SidewallViewModel(application: Application) : AndroidViewModel(application
         _uiState.update { it.copy(errorMessage = null) }
     }
 
+    private var scanJob: Job? = null
+
+    /** Background work that surfaces failures as a toast instead of crashing the app. */
+    private fun launchGuarded(failureMessage: String, block: suspend () -> Unit): Job =
+        viewModelScope.launch {
+            try {
+                block()
+            } catch (t: CancellationException) {
+                throw t
+            } catch (t: Throwable) {
+                _uiState.update { it.copy(statusToast = "$failureMessage: ${t.message ?: "unexpected error"}") }
+            }
+        }
+
     fun clearResult() {
+        scanJob?.cancel()
+        scanJob = null
         _uiState.update {
             it.copy(
                 capturedBitmap = null,
@@ -243,16 +261,13 @@ class SidewallViewModel(application: Application) : AndroidViewModel(application
                         if (rawText.isBlank()) {
                             LiveScanHint.Idle
                         } else {
-                            val tire = interpreter.interpret(rawText).primaryTire
-                            if (tire != null) {
-                                LiveScanHint.SizeLocked(tire.etrtoCode, rawText)
-                            } else {
-                                val rim = RimMarkingParser.analyze(rawText).rimSpec
-                                if (rim != null) {
-                                    LiveScanHint.SizeLocked(rim.etrtoRimCode, rawText)
-                                } else {
-                                    LiveScanHint.TextSpotted
-                                }
+                            val (analysis, rimAnalysis) = resolveTireOrRim(interpreter.interpret(rawText), rawText)
+                            val tire = analysis.primaryTire
+                            val rim = rimAnalysis?.rimSpec
+                            when {
+                                tire != null -> LiveScanHint.SizeLocked(tire.etrtoCode, rawText)
+                                rim != null -> LiveScanHint.SizeLocked(rim.etrtoRimCode, rawText)
+                                else -> LiveScanHint.TextSpotted
                             }
                         }
                     } finally {
@@ -273,7 +288,8 @@ class SidewallViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun analyzeCameraBitmap(bitmap: Bitmap, cropStrip: Boolean = true) {
-        viewModelScope.launch {
+        scanJob?.cancel()
+        scanJob = viewModelScope.launch {
             _uiState.update {
                 it.copy(isScanning = true, errorMessage = null, statusToast = null, activeFixture = null, rimAnalysis = null)
             }
@@ -290,7 +306,8 @@ class SidewallViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun analyzeGalleryUri(uri: Uri) {
-        viewModelScope.launch {
+        scanJob?.cancel()
+        scanJob = viewModelScope.launch {
             _uiState.update {
                 it.copy(isScanning = true, errorMessage = null, statusToast = null, activeFixture = null, rimAnalysis = null)
             }
@@ -308,7 +325,8 @@ class SidewallViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun analyzeSampleFixture(fixture: CanonicalFixture) {
-        viewModelScope.launch {
+        scanJob?.cancel()
+        scanJob = viewModelScope.launch {
             _uiState.update {
                 it.copy(isScanning = true, errorMessage = null, statusToast = null, activeFixture = fixture, rimAnalysis = null)
             }
@@ -327,15 +345,21 @@ class SidewallViewModel(application: Application) : AndroidViewModel(application
     fun rescanCurrentBitmap() {
         val current = _uiState.value.capturedBitmap ?: return
         val fixture = _uiState.value.activeFixture
-        viewModelScope.launch {
+        scanJob?.cancel()
+        scanJob = viewModelScope.launch {
             _uiState.update { it.copy(isScanning = true, errorMessage = null) }
-            runScanOnBitmap(current, fixture = fixture)
+            try {
+                runScanOnBitmap(current, fixture = fixture)
+            } catch (t: CancellationException) {
+                throw t
+            } catch (t: Throwable) {
+                _uiState.update { it.copy(isScanning = false, errorMessage = t.message ?: "Scan failed") }
+            }
         }
     }
 
     fun analyzeManualInput(text: String) {
-        val analysis = interpreter.interpret(text)
-        val rimFallback = if (!analysis.hasTireSize) RimMarkingParser.analyze(text).takeIf { it.hasRimSize } else null
+        val (analysis, rimFallback) = resolveTireOrRim(interpreter.interpret(text), text)
         _uiState.update {
             it.copy(
                 manualText = text,
@@ -445,7 +469,7 @@ class SidewallViewModel(application: Application) : AndroidViewModel(application
         val bitmap = state.capturedBitmap
         val valveBitmap = state.valveBitmap
         val rawText = state.analysis?.rawInput ?: state.rimAnalysis?.rawInput.orEmpty()
-        viewModelScope.launch {
+        launchGuarded("Could not save to My Bikes") {
             val saved = withContext(Dispatchers.IO) {
                 val jpegBytes = bitmap?.let { bmp ->
                     ByteArrayOutputStream().use { out ->
@@ -503,14 +527,14 @@ class SidewallViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun renameBike(bikeId: String, newName: String) {
-        viewModelScope.launch {
+        launchGuarded("Could not rename bike") {
             withContext(Dispatchers.IO) { garageRepo.renameBike(bikeId, newName) }
             refreshBikes()
         }
     }
 
     fun deleteBike(bikeId: String) {
-        viewModelScope.launch {
+        launchGuarded("Could not delete bike") {
             withContext(Dispatchers.IO) { garageRepo.deleteBike(bikeId) }
             refreshBikes()
             _uiState.update { it.copy(statusToast = "Deleted bike from My Bikes") }
@@ -522,7 +546,7 @@ class SidewallViewModel(application: Application) : AndroidViewModel(application
      * share intent for the Activity to launch.
      */
     fun requestSampleExport(bike: BikeProfile, photo: BikePhotoRecord) {
-        viewModelScope.launch {
+        launchGuarded("Could not prepare sample") {
             val intent = withContext(Dispatchers.IO) {
                 val file = garageRepo.resolvePhotoFile(photo) ?: return@withContext null
                 val primaryWheel = bike.wheels.firstOrNull()
@@ -562,6 +586,7 @@ class SidewallViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch {
             _uiState.update { it.copy(downloadBanner = "Importing .litertlm model...") }
             try {
+                coordinator.liteRtLm.unload()
                 val destName = withContext(Dispatchers.IO) {
                     val modelsDir = coordinator.liteRtLm.modelsDir()
                     val tmp = File(modelsDir, "custom_sidewall_vlm.litertlm.tmp")
@@ -643,6 +668,16 @@ class SidewallViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    /**
+     * A rim sticker beats a weak tire guess (diameter-only or estimated width); otherwise a real
+     * tire size wins. When the rim wins, the tire guess is dropped so the result shows the rim card.
+     */
+    private fun resolveTireOrRim(analysis: SidewallAnalysis, text: String): Pair<SidewallAnalysis, RimAnalysis?> {
+        val rim = RimMarkingParser.analyze(text)
+        if (!RimMarkingParser.shouldPreferRimOverTire(analysis, rim)) return analysis to null
+        return analysis.copy(primaryTire = null, alternateTires = emptyList()) to rim
+    }
+
     private suspend fun runScanOnBitmap(preparedBitmap: Bitmap, fixture: CanonicalFixture?) {
         val enhanced = withContext(Dispatchers.Default) {
             ImageEnhancer.enhanceEmbossedSidewall(preparedBitmap)
@@ -652,17 +687,13 @@ class SidewallViewModel(application: Application) : AndroidViewModel(application
             enhancedBitmap = enhanced,
             preferredEngine = _uiState.value.selectedEngine
         )
-        val rimFallback = if (!outcome.analysis.hasTireSize) {
-            RimMarkingParser.analyze(outcome.readResult.rawText).takeIf { it.hasRimSize }
-        } else {
-            null
-        }
+        val (resolvedAnalysis, rimFallback) = resolveTireOrRim(outcome.analysis, outcome.readResult.rawText)
         _uiState.update {
             it.copy(
                 isScanning = false,
                 capturedBitmap = preparedBitmap,
                 enhancedBitmap = outcome.enhancedBitmap,
-                analysis = outcome.analysis,
+                analysis = resolvedAnalysis,
                 rimAnalysis = rimFallback,
                 lastReadResult = outcome.readResult,
                 manualText = outcome.readResult.rawText,

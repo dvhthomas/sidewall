@@ -23,16 +23,17 @@ class HeuristicTireTextInterpreter : TireTextInterpreter {
  */
 internal object SidewallHeuristics {
 
-    // Shared noise filters so alloy grades and ERD spoke-length specs never match as sizes
+    // Shared noise filters so alloy grades, ERD spoke lengths, and spoke counts never match as sizes
     internal val alloyNoiseRegex = Regex("""(?i)\b(?:alloy\s*)?(?:6061(?:-t\d)?|7005|6066|6069)\b""")
     internal val erdNoiseRegex = Regex("""(?i)\berd\s*[:=]?\s*\d{3}(?:\.\d+)?\b""")
+    internal val spokeCountRegex = Regex("""(?i)\b\d{2}\s*[hH]\b""")
 
-    // Hyphenated or dotted fractions like "26x1-3/8" -> "26x1 3/8", "28 x 1-1/2" -> "28 x 1 1/2"
-    private val hyphenFractionRegex = Regex("""(?i)(?<=[x×*\s])(\d)\s*[-.]\s*(\d)/(\d)(?![0-9])""")
+    // Hyphenated or dotted fractions like "26x1-3/8" -> "26x1 3/8", "12-1/2 x 2-1/4" -> "12 1/2 x 2 1/4"
+    private val hyphenFractionRegex = Regex("""(?i)(?<![0-9.])(\d{1,2})\s*[-.]\s*(\d)/(\d)(?![0-9])""")
 
-    // French letter before width: "700c 28mm", "700C x 38", "650B x 47", "650b 42mm"
+    // French letter before width: "700c 28mm", "700C x 38", "650B x 47", "650b 42mm" (reject "32H" spoke counts)
     private val frenchLetterFirstRegex = Regex(
-        """(?i)(?<![0-9])(700|650|600|550|500)\s*([abcd])\s*(?:[x×*/\s]+)\s*(\d{2,3})\s*(?:mm)?(?![0-9])"""
+        """(?i)(?<![0-9])(700|650|600|550|500)\s*([abcd])\s*(?:[x×*/\s]+)\s*(\d{2,3})\s*(?:mm)?(?![0-9A-Za-z])"""
     )
 
     // Bike slang & missing-x decimal widths: "29er 2.25", "29er x 2.4", "27.5er 2.35", "26\" 1.95"
@@ -40,16 +41,21 @@ internal object SidewallHeuristics {
         """(?i)(?<![0-9])(29|27\.5|26|24|20)(?:\s*er|["”'])?\s*(?:[x×*]\s*|\s+)(\d\.\d{1,2})(?![0-9])"""
     )
 
-    // OCR-garbled ETRTO candidates (width-BSD only; never matches 3-digit-first rim stamps like 584x25)
-    private val fuzzyEtrtoRegex = Regex(
-        """(?<![0-9A-Za-z])([0-9OoIlSsZzBbGg]{2,3})\s*[-–—/:._~\s]\s*([0-9OoIlSsZzBbGgQq]{3})(?![0-9A-Za-z])"""
+    // OCR-garbled ETRTO candidates require an explicit delimiter so "MODEL 25 S07" never false-positives
+    private val fuzzyDelimitedEtrtoRegex = Regex(
+        """(?<![0-9A-Za-z])([0-9OoIlSsZzBbGg]{2,3})\s*[-–—/:._~]\s*([0-9OoIlSsZzBbGgQq]{3})(?![0-9A-Za-z])"""
+    )
+    // Pure-digit space-separated ETRTO like "47 559"
+    private val spaceSeparatedEtrtoRegex = Regex(
+        """(?<![0-9A-Za-z])(\d{2,3})\s+(\d{3})(?![0-9A-Za-z])"""
     )
 
-    // Diameter-only slang clues when width is completely missing/rubbed off (never match measurement units)
+    // Diameter-only slang clues when width is completely missing/rubbed off (never match measurement units or prefixes)
     private val diameter29erRegex = Regex("""(?i)\b29\s*er\b""")
     private val diameter275Regex = Regex(
-        """(?i)(?<![0-9.])27\.5(?:er|["”'])?(?!\s*(?:psi|bar|kpa|mm|cm|g|kg|tpi)\b)(?![0-9.])"""
+        """(?i)(?<![0-9.])27\.5(?:er|["”'])?(?!\s*(?:psi|bar|kpa|mm|cm|g|kg|tpi|lbs?|oz)\b)(?!\s*%)(?![0-9.])"""
     )
+    private val nonTire275Prefixes = setOf("min", "max", "pressure", "inflate", "grade", "incline", "slope", "weight", "load")
 
     /**
      * Pre-normalizes common non-standard punctuation (like `26x1-3/8`) before exact parsing.
@@ -68,6 +74,7 @@ internal object SidewallHeuristics {
         val cleaned = scrubbedText
             .let { alloyNoiseRegex.replace(it, " ") }
             .let { erdNoiseRegex.replace(it, " ") }
+            .let { spokeCountRegex.replace(it, " ") }
             .replace(Regex("\\s+"), " ")
             .trim()
 
@@ -113,13 +120,28 @@ internal object SidewallHeuristics {
             )
         }
 
-        // 3. OCR-garbled or space/dot/colon/underscore-separated ETRTO ("52-SS9", "37-62Z", "47 559", "40.622")
-        fuzzyEtrtoRegex.findAll(cleaned).forEach { m ->
+        // 3a. Delimited OCR-garbled ETRTO ("52-SS9", "37-62Z", "40.622", "47-55Q")
+        fuzzyDelimitedEtrtoRegex.findAll(cleaned).forEach { m ->
             val wRaw = m.groupValues[1]
             val bRaw = m.groupValues[2]
             if (!wRaw.any { it.isDigit() } || !bRaw.any { it.isDigit() }) return@forEach
             val w = repairOcrDigits(wRaw).toIntOrNull() ?: return@forEach
             val bsd = repairOcrDigits(bRaw).toIntOrNull() ?: return@forEach
+            if (w in 18..135 && TireStandards.isKnownBicycleBsd(bsd)) {
+                found += buildHeuristicTire(
+                    widthMm = w,
+                    bsdMm = bsd,
+                    sourceMarking = m.value.trim(),
+                    sourceSystem = TireSystem.ISO_ETRTO,
+                    confidence = MatchConfidence.HEURISTIC
+                )
+            }
+        }
+
+        // 3b. Pure-digit space-separated ETRTO ("47 559")
+        spaceSeparatedEtrtoRegex.findAll(cleaned).forEach { m ->
+            val w = m.groupValues[1].toIntOrNull() ?: return@forEach
+            val bsd = m.groupValues[2].toIntOrNull() ?: return@forEach
             if (w in 18..135 && TireStandards.isKnownBicycleBsd(bsd)) {
                 found += buildHeuristicTire(
                     widthMm = w,
@@ -145,18 +167,28 @@ internal object SidewallHeuristics {
                 confidence = MatchConfidence.DIAMETER_ONLY,
                 isEstimatedWidth = true
             )
-        } else if (diameter275Regex.containsMatchIn(cleaned)) {
-            found += buildHeuristicTire(
-                widthMm = 54,
-                bsdMm = 584,
-                sourceMarking = "27.5",
-                sourceSystem = TireSystem.IMPERIAL_DECIMAL,
-                confidence = MatchConfidence.DIAMETER_ONLY,
-                isEstimatedWidth = true
-            )
+        } else {
+            val match275 = diameter275Regex.findAll(cleaned)
+                .firstOrNull { !hasNonTire275Prefix(cleaned, it.range.first) }
+            if (match275 != null) {
+                found += buildHeuristicTire(
+                    widthMm = 54,
+                    bsdMm = 584,
+                    sourceMarking = "27.5",
+                    sourceSystem = TireSystem.IMPERIAL_DECIMAL,
+                    confidence = MatchConfidence.DIAMETER_ONLY,
+                    isEstimatedWidth = true
+                )
+            }
         }
 
         return found
+    }
+
+    private fun hasNonTire275Prefix(text: String, matchStart: Int): Boolean {
+        val prefix = text.substring(0, matchStart).trimEnd(' ', ':', '.', '-', '/')
+        val lastWord = prefix.substringAfterLast(' ').lowercase()
+        return lastWord in nonTire275Prefixes
     }
 
     private fun repairOcrDigits(token: String): String = buildString(token.length) {

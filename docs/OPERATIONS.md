@@ -82,7 +82,7 @@ If your phone has an enterprise/MDM policy blocking "Install unknown apps", dist
    - Sign up at `https://play.google.com/console/signup` (one-time $25 fee + Google identity verification).
 2. **Create the app & upload the first `.aab` once**:
    - In Play Console → **Create app** (`Sidewall`, Free, App, package `dev.sidewall.app`).
-   - Open **Testing → Internal testing → Testers** → create a tester list with your Gmail address (e.g. `dvhthomas@gmail.com`).
+   - Open **Testing → Internal testing → Testers** → create a tester list with your Gmail address (e.g. `you@gmail.com`).
    - Open **Releases → Create new release** and upload `sidewall-<version>-release.aab` from **GitHub → Releases** (Play Console requires the very first `.aab` upload in the web UI; Google Play App Signing will manage signing from that point forward).
 3. **Install from Google Play**:
    - Open the Internal Testing opt-in URL on your Pixel → tap **Download it on Google Play**.

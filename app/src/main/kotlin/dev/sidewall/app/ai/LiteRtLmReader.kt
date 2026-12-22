@@ -120,7 +120,13 @@ class LiteRtLmReader(private val appContext: Context) : SidewallReader {
                 visionBackend = Backend.CPU(),
                 cacheDir = cacheDir
             )
-            Engine(gpuConfig).also { it.initialize() }
+            val gpuEngine = Engine(gpuConfig)
+            try {
+                gpuEngine.also { it.initialize() }
+            } catch (t: Throwable) {
+                runCatching { gpuEngine.close() }
+                throw t
+            }
         } catch (_: Throwable) {
             val cpuConfig = EngineConfig(
                 modelPath = modelFile.absolutePath,
@@ -135,6 +141,9 @@ class LiteRtLmReader(private val appContext: Context) : SidewallReader {
         loadedPath = modelFile.absolutePath
         return newEngine
     }
+
+    /** Releases the loaded model so its file can be safely replaced (e.g. on re-import). */
+    suspend fun unload() = withContext(dispatcher) { releaseLoadedEngine() }
 
     private fun releaseLoadedEngine() {
         val prev = loadedEngine

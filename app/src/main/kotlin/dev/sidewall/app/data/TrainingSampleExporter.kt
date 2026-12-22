@@ -35,6 +35,7 @@ object TrainingSampleExporter {
         jpegBytes: ByteArray,
         sidecar: TrainingSampleSidecar
     ): File {
+        require(JpegExifStripper.isJpeg(jpegBytes)) { "Sample export only accepts JPEG data" }
         exportDir.mkdirs()
         pruneOldExports(exportDir)
 

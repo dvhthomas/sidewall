@@ -122,4 +122,175 @@ class ReviewFindingsRegressionTest {
         assertEquals(457, SidewallParser.analyze("22 x 1.75").primaryTire?.bsdMm)
         assertEquals(369, SidewallParser.analyze("17 x 1 1/4").primaryTire?.bsdMm)
     }
+
+    // --- Round 2 Clean-Room Tester & Security Regressions ---
+
+    @Test
+    fun `rim stickers with spoke counts never hijack as confirmed tire width`() {
+        val mavic = SidewallParser.analyze("MAVIC 700C 32H 622x19C")
+        assertTrue(
+            mavic.primaryTire == null || mavic.primaryTire!!.isEstimatedWidth,
+            "32H spoke count must not become a confirmed 32mm tire: ${mavic.primaryTire}"
+        )
+        val mavicRim = RimMarkingParser.analyze("MAVIC 700C 32H 622x19C")
+        assertEquals(622, mavicRim.rimSpec?.beadSeatDiameterMm)
+        assertEquals(19, mavicRim.rimSpec?.innerRimWidthMm)
+        assertTrue(RimMarkingParser.shouldPreferRimOverTire(mavic, mavicRim))
+
+        val wtb = SidewallParser.analyze("WTB 650B 28H 584x25C")
+        assertTrue(
+            wtb.primaryTire == null || wtb.primaryTire!!.isEstimatedWidth,
+            "28H spoke count must not become a confirmed 28mm tire: ${wtb.primaryTire}"
+        )
+        val wtbRim = RimMarkingParser.analyze("WTB 650B 28H 584x25C")
+        assertEquals(584, wtbRim.rimSpec?.beadSeatDiameterMm)
+        assertEquals(25, wtbRim.rimSpec?.innerRimWidthMm)
+        assertTrue(RimMarkingParser.shouldPreferRimOverTire(wtb, wtbRim))
+    }
+
+    @Test
+    fun `explicit rim stamps take precedence over diameter-only or estimated-width tire clues`() {
+        val rimWithClass = listOf(
+            "700C ETRTO 622x19C ALLOY 6061" to (622 to 19),
+            "DT SWISS 29er 622x25C" to (622 to 25),
+            "WTB 27.5 584x25C TCS" to (584 to 25)
+        )
+        for ((raw, expected) in rimWithClass) {
+            val tire = SidewallParser.analyze(raw)
+            val rim = RimMarkingParser.analyze(raw)
+            assertEquals(expected.first, rim.rimSpec?.beadSeatDiameterMm, "Rim BSD failed for '$raw'")
+            assertEquals(expected.second, rim.rimSpec?.innerRimWidthMm, "Rim width failed for '$raw'")
+            assertTrue(
+                RimMarkingParser.shouldPreferRimOverTire(tire, rim),
+                "Explicit rim stamp '$raw' should take precedence over ${tire.primaryTire}"
+            )
+        }
+
+        // Concrete tire width alongside recommended rim note MUST keep the tire
+        val tirePlusRimNote = "37-622 FIT ON 622x19C RIM"
+        assertFalse(
+            RimMarkingParser.shouldPreferRimOverTire(
+                SidewallParser.analyze(tirePlusRimNote),
+                RimMarkingParser.analyze(tirePlusRimNote)
+            )
+        )
+    }
+
+    @Test
+    fun `space-separated PSI ranges and non-metric units never hallucinate 27_5 tire`() {
+        val traps = listOf(
+            "MIN 27.5 MAX 45 PSI",
+            "27.5 MAX 50 PSI",
+            "MAX 27.5 LBS",
+            "GRADE 27.5%",
+            "27.5 OZ"
+        )
+        for (raw in traps) {
+            assertNull(SidewallParser.analyze(raw).primaryTire, "False positive 27.5 tire on '$raw'")
+        }
+        val psiParsed = SidewallParser.analyze("MIN 27.5 MAX 45 PSI").pressure
+        assertEquals(28, psiParsed?.minPsi)
+        assertEquals(45, psiParsed?.maxPsi)
+    }
+
+    @Test
+    fun `remaining OCR noise patterns recover cleanly`() {
+        assertEquals(Pair(28, 622), SidewallParser.analyze("7OOc 28mm").primaryTire?.let { it.widthMm to it.bsdMm })
+        assertEquals(622, SidewallParser.analyze("7OOC").primaryTire?.bsdMm)
+        assertEquals(559, SidewallParser.analyze("26xl.75").primaryTire?.bsdMm)
+        assertEquals(590, SidewallParser.analyze("26 x l-3/8").primaryTire?.bsdMm)
+        assertEquals(203, SidewallParser.analyze("12-1/2 x 2-1/4").primaryTire?.bsdMm)
+    }
+
+    @Test
+    fun `space-separated alphanumeric model codes do not false-positive as fuzzy ETRTO`() {
+        assertNull(SidewallParser.analyze("MODEL 25 S07").primaryTire)
+        assertNull(SidewallParser.analyze("SERIES 28 G22").primaryTire)
+        // Explicit delimiter OCR repair and pure-digit space-separated ETRTO still work
+        assertEquals(Pair(52, 559), SidewallParser.analyze("52-SS9").primaryTire?.let { it.widthMm to it.bsdMm })
+        assertEquals(Pair(47, 559), SidewallParser.analyze("47 559").primaryTire?.let { it.widthMm to it.bsdMm })
+    }
+
+    @Test
+    fun `concrete width drops estimated default-width duplicate for the same BSD`() {
+        val a700 = SidewallParser.analyze("700c 38")
+        assertEquals("38-622", a700.primaryTire?.etrtoCode)
+        assertTrue(a700.alternateTires.none { it.isEstimatedWidth && it.bsdMm == 622 })
+
+        val a650 = SidewallParser.analyze("650B 47")
+        assertEquals("47-584", a650.primaryTire?.etrtoCode)
+        assertTrue(a650.alternateTires.none { it.isEstimatedWidth && it.bsdMm == 584 })
+    }
+
+    @Test
+    fun `RimSpec preserves hookless TSS and TC rim profile suffixes instead of forcing C`() {
+        assertEquals("622×25TSS", RimMarkingParser.analyze("622x25TSS").rimSpec?.etrtoRimCode)
+        assertEquals("622×21TC", RimMarkingParser.analyze("622x21TC").rimSpec?.etrtoRimCode)
+        assertEquals("622×19C", RimMarkingParser.analyze("622x19C").rimSpec?.etrtoRimCode)
+        assertEquals("559×21", RimMarkingParser.analyze("559-21").rimSpec?.etrtoRimCode)
+    }
+
+    @Test
+    fun `covers WheelSpecRecord etrtoCode and MechanicCardFormatter edge branches`() {
+        val withWidth = WheelSpecRecord(
+            position = WheelPosition.FRONT,
+            etrtoWidthMm = 37,
+            bsdMm = 622,
+            sourceMarking = "37-622",
+            valveType = ValveType.PRESTA,
+            pressureSummary = "50–70 PSI"
+        )
+        assertEquals("37-622", withWidth.etrtoCode)
+        val withoutWidth = WheelSpecRecord(
+            position = WheelPosition.REAR,
+            etrtoWidthMm = null,
+            bsdMm = 622,
+            innerRimWidthMm = 25,
+            widthConfirmed = false,
+            sourceMarking = "622x25TSS",
+            valveType = ValveType.SCHRADER
+        )
+        assertNull(withoutWidth.etrtoCode)
+
+        val bike = BikeProfile(
+            id = "b-edge",
+            name = "Gravel Bike",
+            wheels = listOf(withWidth, withoutWidth),
+            createdAtEpochMs = 1L,
+            updatedAtEpochMs = 2L
+        )
+        val frontCard = MechanicCardFormatter.fromBikeWheel(bike, withWidth)
+        assertEquals("Gravel Bike — Front Wheel", frontCard.title)
+        assertTrue(frontCard.shopChecklistLines.any { it.contains("50–70 PSI") })
+
+        val rearCard = MechanicCardFormatter.fromBikeWheel(bike, withoutWidth)
+        assertEquals("Gravel Bike — Rear Wheel", rearCard.title)
+        assertTrue(rearCard.secondaryLabel.contains("622×25TSS"))
+
+        // Empty analysis / empty rim / single-bound pressure formatting branches
+        val emptyTireCard = MechanicCardFormatter.fromSidewallAnalysis(SidewallParser.analyze("NO SIZE"), ValveType.DUNLOP, "")
+        assertEquals("Tire & Tube Card", emptyTireCard.title)
+        assertFalse(emptyTireCard.widthConfirmed)
+
+        val emptyRimCard = MechanicCardFormatter.fromRimAnalysis(RimMarkingParser.analyze("NO RIM"), ValveType.UNKNOWN, "   ")
+        assertEquals("Wheel Rim Card", emptyRimCard.title)
+        assertFalse(emptyRimCard.widthConfirmed)
+
+        assertNull(MechanicCardFormatter.formatPressure(null))
+        assertEquals(
+            "Max 65 PSI (4.5 BAR)",
+            MechanicCardFormatter.formatPressure(PressureRating(null, 65, null, 4.5, "65 PSI"))
+        )
+        assertEquals(
+            "Max 40 PSI (2.8 BAR)",
+            MechanicCardFormatter.formatPressure(PressureRating(40, null, 2.8, null, "40 PSI"))
+        )
+        assertNull(MechanicCardFormatter.formatPressure(PressureRating(null, null, null, null, "")))
+
+        // Heuristic slang decimal branches (24", 20") + OCR repair letters (O, I, G, q)
+        assertEquals(507, SidewallParser.analyze("24\" 1.95").primaryTire?.bsdMm)
+        assertEquals(406, SidewallParser.analyze("20\" 2.10").primaryTire?.bsdMm)
+        assertEquals(Pair(28, 622), SidewallParser.analyze("28-G22").primaryTire?.let { it.widthMm to it.bsdMm })
+        assertEquals(Pair(50, 559), SidewallParser.analyze("5O-55q").primaryTire?.let { it.widthMm to it.bsdMm })
+    }
 }

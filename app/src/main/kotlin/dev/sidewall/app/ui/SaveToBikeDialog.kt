@@ -20,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -44,11 +45,11 @@ fun SaveToBikeDialog(
     ) -> Unit,
     onDismiss: () -> Unit
 ) {
-    var selectedBikeId by remember { mutableStateOf<String?>(null) }
-    var bikeName by remember { mutableStateOf("") }
-    var position by remember { mutableStateOf(WheelPosition.BOTH) }
-    var valve by remember { mutableStateOf(defaultValve) }
-    var photoKind by remember { mutableStateOf(defaultPhotoKind) }
+    var selectedBikeId by rememberSaveable { mutableStateOf<String?>(null) }
+    var bikeName by rememberSaveable { mutableStateOf("") }
+    var position by rememberSaveable { mutableStateOf(WheelPosition.BOTH) }
+    var valve by rememberSaveable { mutableStateOf(defaultValve) }
+    var photoKind by rememberSaveable { mutableStateOf(defaultPhotoKind) }
 
     AlertDialog(
         onDismissRequest = onDismiss,

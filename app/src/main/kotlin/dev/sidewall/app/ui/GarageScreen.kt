@@ -44,6 +44,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -74,9 +75,13 @@ fun GarageScreen(
     onRenameBike: (BikeProfile, String) -> Unit,
     onDeleteBike: (BikeProfile) -> Unit
 ) {
-    var renamingBike by remember { mutableStateOf<BikeProfile?>(null) }
-    var deletingBike by remember { mutableStateOf<BikeProfile?>(null) }
-    var photoKindTarget by remember { mutableStateOf<BikeProfile?>(null) }
+    // Dialog targets are stored by id so they survive rotation; the bike is re-resolved from the list.
+    var renamingBikeId by rememberSaveable { mutableStateOf<String?>(null) }
+    var deletingBikeId by rememberSaveable { mutableStateOf<String?>(null) }
+    var photoKindTargetId by rememberSaveable { mutableStateOf<String?>(null) }
+    val renamingBike = bikes.firstOrNull { it.id == renamingBikeId }
+    val deletingBike = bikes.firstOrNull { it.id == deletingBikeId }
+    val photoKindTarget = bikes.firstOrNull { it.id == photoKindTargetId }
 
     Scaffold(
         topBar = {
@@ -151,10 +156,10 @@ fun GarageScreen(
                         bike = bike,
                         photoFiles = photoFiles,
                         onShowMechanic = { wheel -> onShowMechanic(bike, wheel) },
-                        onAddPhoto = { photoKindTarget = bike },
+                        onAddPhoto = { photoKindTargetId = bike.id },
                         onExportSample = { photo -> onExportSample(bike, photo) },
-                        onRename = { renamingBike = bike },
-                        onDelete = { deletingBike = bike }
+                        onRename = { renamingBikeId = bike.id },
+                        onDelete = { deletingBikeId = bike.id }
                     )
                 }
                 item { Spacer(Modifier.height(24.dp)) }
@@ -163,9 +168,9 @@ fun GarageScreen(
     }
 
     renamingBike?.let { target ->
-        var draft by remember(target.id) { mutableStateOf(target.name) }
+        var draft by rememberSaveable(target.id) { mutableStateOf(target.name) }
         AlertDialog(
-            onDismissRequest = { renamingBike = null },
+            onDismissRequest = { renamingBikeId = null },
             title = { Text("Rename Bike") },
             text = {
                 OutlinedTextField(
@@ -180,19 +185,19 @@ fun GarageScreen(
                     enabled = draft.isNotBlank(),
                     onClick = {
                         onRenameBike(target, draft.trim())
-                        renamingBike = null
+                        renamingBikeId = null
                     }
                 ) { Text("Save") }
             },
             dismissButton = {
-                TextButton(onClick = { renamingBike = null }) { Text("Cancel") }
+                TextButton(onClick = { renamingBikeId = null }) { Text("Cancel") }
             }
         )
     }
 
     deletingBike?.let { target ->
         AlertDialog(
-            onDismissRequest = { deletingBike = null },
+            onDismissRequest = { deletingBikeId = null },
             title = { Text("Delete ${target.name}?") },
             text = {
                 Text(
@@ -207,19 +212,19 @@ fun GarageScreen(
                     ),
                     onClick = {
                         onDeleteBike(target)
-                        deletingBike = null
+                        deletingBikeId = null
                     }
                 ) { Text("Delete") }
             },
             dismissButton = {
-                TextButton(onClick = { deletingBike = null }) { Text("Cancel") }
+                TextButton(onClick = { deletingBikeId = null }) { Text("Cancel") }
             }
         )
     }
 
     photoKindTarget?.let { target ->
         AlertDialog(
-            onDismissRequest = { photoKindTarget = null },
+            onDismissRequest = { photoKindTargetId = null },
             title = { Text("Attach Photo to ${target.name}") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -227,7 +232,7 @@ fun GarageScreen(
                     BikePhotoKind.entries.forEach { kind ->
                         OutlinedButton(
                             onClick = {
-                                photoKindTarget = null
+                                photoKindTargetId = null
                                 onAddPhotoToBike(target, kind)
                             },
                             modifier = Modifier.fillMaxWidth()
@@ -239,7 +244,7 @@ fun GarageScreen(
             },
             confirmButton = {},
             dismissButton = {
-                TextButton(onClick = { photoKindTarget = null }) { Text("Cancel") }
+                TextButton(onClick = { photoKindTargetId = null }) { Text("Cancel") }
             }
         )
     }

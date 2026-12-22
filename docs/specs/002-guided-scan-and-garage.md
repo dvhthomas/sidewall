@@ -21,6 +21,7 @@ Help everyday riders who are unfamiliar with bicycle tire standards go from a fl
 
 ## Non-Goals (Deferred to Future Milestones)
 
+- **No camera-based valve stem length estimation.** A phone camera cannot measure millimetres on a stem. The rider taps the valve type and keeps a photo; stem length stays a human judgment from rim depth and how much stem shows.
 - **Optional Social Login & Cloud Backup (Milestone 003)**: Strictly optional (and potentially paid/Pro) Google/Apple sign-in for cross-device syncing of My Bikes and photos when switching phones—never required for instant offline tire scanning or local bike storage (adds `INTERNET` permission and cloud backend only in Milestone 003).
 - **Opt-In Crowdsourced Training Photo Upload (Milestone 003+)**: Server-side upload pipeline for anonymized training photos.
 - **Bike-Shop Shelf Scanner (Stretch Goal / Phase 2)**: Live camera recognition of a bike-shop wall of inner-tube/tire boxes to identify brands and highlight compatible boxes on the rack.

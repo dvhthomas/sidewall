@@ -166,8 +166,15 @@ fun CameraScreen(
             }
     }
 
+    val disposed = remember { java.util.concurrent.atomic.AtomicBoolean(false) }
+    var cameraProvider by remember { mutableStateOf<ProcessCameraProvider?>(null) }
+
     DisposableEffect(Unit) {
         onDispose {
+            // Stop frames and release the camera before the executors go away.
+            disposed.set(true)
+            imageAnalysis.clearAnalyzer()
+            cameraProvider?.unbindAll()
             captureExecutor.shutdown()
             analysisExecutor.shutdown()
         }
@@ -194,6 +201,8 @@ fun CameraScreen(
                     val providerFuture = ProcessCameraProvider.getInstance(ctx)
                     providerFuture.addListener({
                         val provider = providerFuture.get()
+                        cameraProvider = provider
+                        if (disposed.get()) return@addListener
                         val preview = Preview.Builder().build().also {
                             it.surfaceProvider = previewView.surfaceProvider
                         }
@@ -347,31 +356,6 @@ fun CameraScreen(
                         }
                     }
 
-                    Surface(
-                        onClick = onOpenFieldGuide,
-                        shape = RoundedCornerShape(20.dp),
-                        color = Color(0xCC181A1F)
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                Icons.AutoMirrored.Rounded.HelpOutline,
-                                contentDescription = null,
-                                tint = Color(0xFFE6FF5C),
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(Modifier.width(5.dp))
-                            Text(
-                                text = "Where to look?",
-                                color = Color(0xFFE6FF5C),
-                                style = MaterialTheme.typography.labelLarge,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
                 }
 
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -413,6 +397,33 @@ fun CameraScreen(
                             contentDescription = if (torchOn) "Turn off flashlight" else "Turn on flashlight"
                         )
                     }
+                }
+            }
+
+            // Row 2: its own row so the label never truncates on narrow screens / large fonts
+            Surface(
+                onClick = onOpenFieldGuide,
+                shape = RoundedCornerShape(20.dp),
+                color = Color(0xCC181A1F)
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        Icons.AutoMirrored.Rounded.HelpOutline,
+                        contentDescription = null,
+                        tint = Color(0xFFE6FF5C),
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(Modifier.width(5.dp))
+                    Text(
+                        text = "Where to look?",
+                        color = Color(0xFFE6FF5C),
+                        style = MaterialTheme.typography.labelLarge,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
 
@@ -489,14 +500,45 @@ fun CameraScreen(
         }
 
         if (isLandscape) {
+            // Compact bottom-left bar: raking-light tip + zoom (the rail only fits the buttons).
             Column(
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(end = 104.dp)
+                    .background(Color(0xCC0E1014))
+                    .navigationBarsPadding()
+                    .displayCutoutPadding()
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
+            ) {
+                Text(
+                    text = cameraTip(torchOn),
+                    color = Color(0xFFE0E4EC),
+                    style = MaterialTheme.typography.bodySmall,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (hasCameraPermission) {
+                    ZoomRow(zoomRatio) { value ->
+                        zoomRatio = value
+                        camera?.cameraControl?.setLinearZoom(value)
+                    }
+                }
+            }
+
+            // Background and insets sit OUTSIDE the fixed-width inner column so the shutter is never clipped.
+            Box(
                 modifier = Modifier
                     .align(Alignment.CenterEnd)
                     .fillMaxHeight()
-                    .width(104.dp)
                     .background(Color(0xCC0E1014))
                     .navigationBarsPadding()
-                    .padding(vertical = 16.dp, horizontal = 10.dp),
+                    .displayCutoutPadding()
+            ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .width(96.dp)
+                    .padding(vertical = 16.dp, horizontal = 8.dp),
                 verticalArrangement = Arrangement.SpaceEvenly,
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
@@ -528,6 +570,7 @@ fun CameraScreen(
                     Text("Test ($sampleCount)", color = Color(0xFFB8C0CC), style = MaterialTheme.typography.labelSmall)
                 }
             }
+            }
         } else {
             Column(
                 modifier = Modifier
@@ -539,36 +582,16 @@ fun CameraScreen(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
-                    text = if (torchOn) {
-                        "Tilt phone slightly so light rakes sideways across raised black lettering."
-                    } else {
-                        "Hold near tire text inside the yellow box • Tap to focus • Turn on flash for dark rubber."
-                    },
+                    text = cameraTip(torchOn),
                     color = Color(0xFFE0E4EC),
                     style = MaterialTheme.typography.bodySmall,
                     textAlign = TextAlign.Center
                 )
 
                 if (hasCameraPermission) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text("1×", color = Color.White, style = MaterialTheme.typography.labelSmall)
-                        Slider(
-                            value = zoomRatio,
-                            onValueChange = { value ->
-                                zoomRatio = value
-                                camera?.cameraControl?.setLinearZoom(value)
-                            },
-                            modifier = Modifier
-                                .weight(1f)
-                                .padding(horizontal = 8.dp)
-                                .semantics { contentDescription = "Camera zoom" }
-                        )
-                        Text("Zoom", color = Color.White, style = MaterialTheme.typography.labelSmall)
+                    ZoomRow(zoomRatio) { value ->
+                        zoomRatio = value
+                        camera?.cameraControl?.setLinearZoom(value)
                     }
                 }
 
@@ -609,6 +632,34 @@ fun CameraScreen(
                 }
             }
         }
+    }
+}
+
+private fun cameraTip(torchOn: Boolean): String =
+    if (torchOn) {
+        "Tilt phone slightly so light rakes sideways across raised black lettering."
+    } else {
+        "Hold near tire text inside the yellow box • Tap to focus • Turn on flash for dark rubber."
+    }
+
+@Composable
+private fun ZoomRow(zoomRatio: Float, onZoomChange: (Float) -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text("1×", color = Color.White, style = MaterialTheme.typography.labelSmall)
+        Slider(
+            value = zoomRatio,
+            onValueChange = onZoomChange,
+            modifier = Modifier
+                .weight(1f)
+                .padding(horizontal = 8.dp)
+                .semantics { contentDescription = "Camera zoom" }
+        )
+        Text("Zoom", color = Color.White, style = MaterialTheme.typography.labelSmall)
     }
 }
 

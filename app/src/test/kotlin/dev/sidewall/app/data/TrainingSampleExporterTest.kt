@@ -93,6 +93,74 @@ class TrainingSampleExporterTest {
         assertEquals(10, exportDir.listFiles()?.size)
     }
 
+    @Test
+    fun `strips trailing Motion Photo bytes after EOI and inter-scan metadata in progressive JPEGs`() {
+        val out = ByteArrayOutputStream()
+        // SOI + APP0
+        out.write(0xFF); out.write(0xD8)
+        writeSegment(out, 0xE0, "JFIF\u0000\u0001\u0001\u0000\u0000\u0001\u0000\u0001\u0000\u0000".toByteArray(Charsets.ISO_8859_1))
+        // Scan 1 (SOS header length = 8, entropy data containing stuffed FF 00 and restart marker FF D0)
+        out.write(0xFF); out.write(0xDA)
+        out.write(byteArrayOf(0x00, 0x08, 0x01, 0x01, 0x00, 0x00, 0x3F, 0x00))
+        out.write(byteArrayOf(0x11, 0xFF.toByte(), 0x00, 0x22, 0xFF.toByte(), 0xD0.toByte(), 0x33))
+        // Inter-scan COM + APP1 metadata (must be stripped!)
+        writeSegment(out, 0xFE, "INTER_SCAN_SECRET".toByteArray(Charsets.ISO_8859_1))
+        writeSegment(out, 0xE1, "Exif\u0000\u0000INTER_SCAN_GPS".toByteArray(Charsets.ISO_8859_1))
+        // Scan 2 + EOI
+        out.write(0xFF); out.write(0xDA)
+        out.write(byteArrayOf(0x00, 0x08, 0x01, 0x01, 0x00, 0x00, 0x3F, 0x00, 0x44, 0x55))
+        out.write(0xFF); out.write(0xD9)
+        // Trailing Motion Photo / Ultra HDR bytes appended AFTER EOI (must be stripped!)
+        out.write("MOTION_PHOTO_TRAILER_SECRET_MP4".toByteArray(Charsets.ISO_8859_1))
+
+        val stripped = JpegExifStripper.stripMetadata(out.toByteArray())
+        val text = stripped.toString(Charsets.ISO_8859_1)
+        assertTrue(JpegExifStripper.isJpeg(stripped))
+        assertEquals(0xFF.toByte(), stripped[stripped.size - 2])
+        assertEquals(0xD9.toByte(), stripped[stripped.size - 1])
+        assertTrue(text.contains("JFIF"))
+        assertFalse(text.contains("INTER_SCAN_SECRET"), "Inter-scan COM survived")
+        assertFalse(text.contains("INTER_SCAN_GPS"), "Inter-scan APP1 survived")
+        assertFalse(text.contains("MOTION_PHOTO_TRAILER_SECRET_MP4"), "Trailing EOI payload survived")
+    }
+
+    @Test
+    fun `rejects non-JPEG bytes in writeSampleArchive`() {
+        val fakePng = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)
+        val sidecar = TrainingSampleSidecar(
+            photoKind = BikePhotoKind.SIDEWALL,
+            etrtoCode = "28-622",
+            bsdMm = 622,
+            widthConfirmed = true,
+            rawText = "28-622",
+            valveType = ValveType.PRESTA,
+            exportedAtEpochMs = 1_700_000_000_000L
+        )
+        var threw = false
+        try {
+            TrainingSampleExporter.writeSampleArchive(exportDir, fakePng, sidecar)
+        } catch (_: IllegalArgumentException) {
+            threw = true
+        }
+        assertTrue(threw, "writeSampleArchive must reject non-JPEG payloads")
+    }
+
+    @Test
+    fun `strips real EXIF APP1 from canonical Vittoria fixture JPEG`() {
+        val candidates = listOf(
+            File("src/main/assets/samples/easy_vittoria_700x23c.jpg"),
+            File("app/src/main/assets/samples/easy_vittoria_700x23c.jpg")
+        )
+        val fixture = candidates.firstOrNull { it.isFile }
+        assertNotNull(fixture, "Expected canonical fixture easy_vittoria_700x23c.jpg to exist")
+        val raw = fixture.readBytes()
+        val stripped = JpegExifStripper.stripMetadata(raw)
+        assertTrue(JpegExifStripper.isJpeg(stripped))
+        assertEquals(0xFF.toByte(), stripped[stripped.size - 2])
+        assertEquals(0xD9.toByte(), stripped[stripped.size - 1])
+        assertFalse(stripped.toString(Charsets.ISO_8859_1).contains("Exif"), "Real EXIF header survived")
+    }
+
     private fun buildSyntheticJpegWithExifAndComment(exifPayload: String, commentPayload: String): ByteArray {
         val out = ByteArrayOutputStream()
         // SOI

@@ -26,10 +26,10 @@ object SidewallParser {
 
     // Matches pressure segments so we extract them AND scrub them before size matching
     private val psiRangeRegex = Regex(
-        """(?i)(?:(?:min|max|inflate\s+to|rec\.?\s*pressure)\s*[:.]?\s*)?(\d{2,3}(?:\.\d+)?)\s*(?:[-–—to/]+\s*(?:(?:max|min)\s*)?(\d{2,3}(?:\.\d+)?))?\s*p\.?s\.?i\.?"""
+        """(?i)(?:(?:min|max|inflate\s+to|rec\.?\s*pressure)\s*[:.]?\s*)?(?<![0-9.])(\d{2,3}(?:\.\d+)?)\s*(?:(?:(?:[-–—/]+|\bto\b)\s*(?:(?:max|min)\s*)?|\s+(?:max|min)\s+)(\d{2,3}(?:\.\d+)?))?\s*p\.?s\.?i\.?"""
     )
     private val barRangeRegex = Regex(
-        """(?i)(\d+(?:[.,]\d+)?)\s*(?:[-–—to/]+\s*(\d+(?:[.,]\d+)?))?\s*bar\b"""
+        """(?i)(\d{1,2}(?:[.,]\d{1,2})?)\s*(?:[-–—to/]+\s*(\d{1,2}(?:[.,]\d{1,2})?))?\s*bar\b"""
     )
     private val kpaRegex = Regex(
         """(?i)\d{2,4}\s*(?:[-–—/]\s*\d{2,4})?\s*kpa\b"""
@@ -300,7 +300,9 @@ object SidewallParser {
         }
 
         // Deduplicate & rank: concrete width first, then exact over heuristic, then ETRTO > French > ...
+        val concreteBsds = candidates.filterNot { it.isEstimatedWidth }.map { it.bsdMm }.toSet()
         val prioritized = candidates
+            .filter { !it.isEstimatedWidth || it.bsdMm !in concreteBsds }
             .sortedWith(
                 compareBy<TireSize>(
                     { if (it.isEstimatedWidth) 1 else 0 },
@@ -377,16 +379,16 @@ object SidewallParser {
             .replace('\r', ' ')
             .replace('\t', ' ')
 
-        // Fix common OCR digit confusions ONLY inside numeric-looking tokens like 7OOx28C, 26 x l.75, 26 x l 3/8, 26 x 2.OO
-        s = s.replace(Regex("""(?i)\b7[o0]{2}\s*x"""), "700x")
+        // Fix common OCR digit confusions ONLY inside numeric-looking tokens like 7OOx28C, 7OOc, 26xl.75, 26 x l-3/8, 26 x 2.OO
+        s = s.replace(Regex("""(?i)\b7[o0]{2}\s*([abcdx])"""), "700$1")
         s = s.replace(Regex("""(?i)\b65[o0]\s*([abcdx])"""), "650$1")
         s = s.replace(Regex("""(\d)[oO](\d)"""), "$10$2")
         s = s.replace(Regex("""(\d)[oO]\b"""), "$10")
         s = s.replace(Regex("""(\d\.)([0-9oO]{1,2})\b""")) { m ->
             m.groupValues[1] + m.groupValues[2].replace('o', '0').replace('O', '0')
         }
-        s = s.replace(Regex("""\b[lI](\.\d{1,2})\b"""), "1$1")
-        s = s.replace(Regex("""(?i)(?<=[x×*]\s?)[lI]\s+(\d/\d)"""), "1 $1")
+        s = s.replace(Regex("""(?:\b|(?<=[x×*]))[lI](\.\d{1,2})\b"""), "1$1")
+        s = s.replace(Regex("""(?i)(?<=[x×*]\s?)[lI]([\s-]+)(\d/\d)"""), "1$1$2")
         s = s.replace(Regex("""\b[lI](\d\.\d{1,2})\b"""), "1$1")
         s = SidewallHeuristics.normalizeNonStandardPunctuation(s)
         return s.replace(Regex("\\s+"), " ").trim()

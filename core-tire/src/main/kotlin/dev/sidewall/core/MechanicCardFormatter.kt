@@ -155,7 +155,9 @@ object MechanicCardFormatter {
 
         // True wheel-rim fallback record (has measured internal rim width, unconfirmed tire width)
         if (!wheel.widthConfirmed && wheel.innerRimWidthMm != null) {
-            val rimAnalysis = RimMarkingParser.analyze("${wheel.bsdMm}x${wheel.innerRimWidthMm}C")
+            val rimAnalysis = RimMarkingParser.analyze(wheel.sourceMarking)
+                .takeIf { it.rimSpec?.beadSeatDiameterMm == wheel.bsdMm }
+                ?: RimMarkingParser.analyze("${wheel.bsdMm}x${wheel.innerRimWidthMm}")
             val base = fromRimAnalysis(rimAnalysis, wheel.valveType, title)
             return applySavedPressure(base, wheel.pressureSummary)
         }
