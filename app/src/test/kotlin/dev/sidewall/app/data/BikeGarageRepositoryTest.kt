@@ -1,6 +1,7 @@
 package dev.sidewall.app.data
 
 import dev.sidewall.core.BikePhotoKind
+import dev.sidewall.core.GarageNaming
 import dev.sidewall.core.BikePhotoRecord
 import dev.sidewall.core.ValveType
 import dev.sidewall.core.WheelPosition
@@ -161,5 +162,42 @@ class BikeGarageRepositoryTest {
         val backup = File(tempDir, "garage.json.corrupt")
         assertTrue(backup.isFile)
         assertEquals("{corrupt json!!!", backup.readText())
+    }
+
+    private fun wheel() = WheelSpecRecord(
+        position = WheelPosition.BOTH,
+        etrtoWidthMm = 37,
+        bsdMm = 622,
+        sourceMarking = "37-622",
+        valveType = ValveType.PRESTA
+    )
+
+    @Test
+    fun `a failed save leaves no orphan photo file behind`() {
+        // garage.json is a non-empty directory, so persisting the snapshot must fail.
+        File(tempDir, "garage.json").mkdirs()
+        File(tempDir, "garage.json/blocker").writeText("x")
+        val repo = LocalBikeGarageRepository(tempDir) { nowMs }
+        runCatching {
+            repo.saveBikeWheel(null, "Failing bike", wheel(), byteArrayOf(1, 2, 3), BikePhotoKind.SIDEWALL, "37-622", "")
+        }.also { assertTrue(it.isFailure) }
+        assertTrue(File(tempDir, "photos").listFiles().orEmpty().isEmpty())
+    }
+
+    @Test
+    fun `saving under an existing name adds to that bike instead of creating a duplicate`() {
+        val repo = LocalBikeGarageRepository(tempDir) { nowMs }
+        val first = repo.saveBikeWheel(null, "Mom's bike", wheel(), null, BikePhotoKind.SIDEWALL, "", "")
+        val second = repo.saveBikeWheel(null, "  mom's BIKE ", wheel().copy(position = WheelPosition.FRONT), null, BikePhotoKind.SIDEWALL, "", "")
+        assertEquals(first.id, second.id)
+        assertEquals(1, repo.listBikes().size)
+    }
+
+    @Test
+    fun `findBikeByName matches ignoring case and spaces so the UI can warn before merging`() {
+        val repo = LocalBikeGarageRepository(tempDir) { nowMs }
+        val saved = repo.saveBikeWheel(null, "Mom's bike", wheel(), null, BikePhotoKind.SIDEWALL, "", "")
+        assertEquals(saved.id, GarageNaming.findBikeByName(repo.listBikes(), " mom's BIKE")?.id)
+        assertNull(GarageNaming.findBikeByName(repo.listBikes(), "Dad's bike"))
     }
 }

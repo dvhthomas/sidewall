@@ -15,6 +15,18 @@ import kotlin.math.roundToInt
  */
 object ImageEnhancer {
 
+    /** Power-of-two decode sample size so the longest edge stays at or above [maxEdgePx]. */
+    internal fun computeInSampleSize(width: Int, height: Int, maxEdgePx: Int): Int {
+        var sample = 1
+        var longest = maxOf(width, height)
+        while (longest / 2 >= maxEdgePx) {
+            sample *= 2
+            longest /= 2
+        }
+        return sample
+    }
+
+
     private const val MAX_ANALYSIS_EDGE_PX = 1440
 
     fun scaleDownForAnalysis(source: Bitmap, maxEdge: Int = MAX_ANALYSIS_EDGE_PX): Bitmap {

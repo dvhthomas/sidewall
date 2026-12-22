@@ -17,7 +17,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  * Runs multiple targeted passes (raw image + CLAHE contrast-enhanced image + center sidewall strip)
  * and merges all distinct lines so our deterministic SidewallParser sees every candidate marking.
  */
-class MlKitOcrReader : SidewallReader {
+class MlKitOcrReader : SidewallReader, QuickTextReader {
 
     override val engine: ReaderEngine = ReaderEngine.MLKIT_OCR
 
@@ -58,7 +58,7 @@ class MlKitOcrReader : SidewallReader {
     /**
      * Lightweight single-pass OCR used strictly in RAM by the live viewfinder hint bar.
      */
-    suspend fun quickReadStrip(stripBitmap: Bitmap): String = withContext(Dispatchers.IO) {
+    override suspend fun quickReadStrip(stripBitmap: Bitmap): String = withContext(Dispatchers.IO) {
         if (closed.get()) return@withContext ""
         val lines = LinkedHashSet<String>()
         runCatching { runPass(stripBitmap, lines) }

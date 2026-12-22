@@ -80,9 +80,9 @@ class TrainingSampleExporterTest {
 
     @Test
     fun `computes safe power-of-two inSampleSize and prunes stale exports`() {
-        assertEquals(1, TrainingSampleExporter.computeInSampleSize(1200, 900, 1600))
-        assertEquals(2, TrainingSampleExporter.computeInSampleSize(4000, 3000, 1600))
-        assertEquals(4, TrainingSampleExporter.computeInSampleSize(8000, 6000, 1600))
+        assertEquals(1, dev.sidewall.app.vision.ImageEnhancer.computeInSampleSize(1200, 900, 1600))
+        assertEquals(2, dev.sidewall.app.vision.ImageEnhancer.computeInSampleSize(4000, 3000, 1600))
+        assertEquals(4, dev.sidewall.app.vision.ImageEnhancer.computeInSampleSize(8000, 6000, 1600))
 
         repeat(14) { i ->
             val f = File(exportDir, "old_$i.zip")
@@ -184,5 +184,15 @@ class TrainingSampleExporterTest {
         out.write(0xFF); out.write(marker)
         out.write((len shr 8) and 0xFF); out.write(len and 0xFF)
         out.write(payload)
+    }
+
+    @Test
+    fun `clearExports removes every cached export`() {
+        val dir = kotlin.io.path.createTempDirectory("exports").toFile()
+        File(dir, "a.zip").writeText("x")
+        File(dir, "b.zip").writeText("y")
+        TrainingSampleExporter.clearExports(dir)
+        assertTrue(dir.listFiles().orEmpty().isEmpty())
+        dir.deleteRecursively()
     }
 }

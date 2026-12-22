@@ -49,6 +49,19 @@ object RimMarkingParser {
         return primary.isEstimatedWidth || primary.confidence == MatchConfidence.DIAMETER_ONLY
     }
 
+    /** Outcome of reading one piece of text: a tire result, or a rim result that replaced a weak tire guess. */
+    data class ScanReading(val analysis: SidewallAnalysis, val rim: RimAnalysis?)
+
+    /**
+     * Reads [text] as tire first, then lets a rim sticker win over a weak tire guess. When the rim
+     * wins, the tire guess is dropped so callers show the rim card.
+     */
+    fun resolveTireOrRim(tireAnalysis: SidewallAnalysis, text: String): ScanReading {
+        val rim = analyze(text)
+        if (!shouldPreferRimOverTire(tireAnalysis, rim)) return ScanReading(tireAnalysis, null)
+        return ScanReading(tireAnalysis.copy(primaryTire = null, alternateTires = emptyList()), rim)
+    }
+
     fun analyze(rawText: String): RimAnalysis {
         val bounded = if (rawText.length > 4096) rawText.take(4096) else rawText
         val normalized = bounded

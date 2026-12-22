@@ -25,6 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import dev.sidewall.core.BikePhotoKind
+import dev.sidewall.core.GarageNaming
 import dev.sidewall.core.BikeProfile
 import dev.sidewall.core.ValveType
 import dev.sidewall.core.WheelPosition
@@ -86,6 +87,15 @@ fun SaveToBikeDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
+
+                val mergeTarget = GarageNaming.findBikeByName(existingBikes, bikeName)
+                if (mergeTarget != null && selectedBikeId == null) {
+                    Text(
+                        "This adds to your existing bike \"${mergeTarget.name}\".",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
 
                 Text("Which wheel?", style = MaterialTheme.typography.labelMedium)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {

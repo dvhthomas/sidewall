@@ -25,6 +25,7 @@ class SidewallReaderCoordinator(
     val geminiNano = GeminiNanoReader()
     val liteRtLm = LiteRtLmReader(context.applicationContext)
     val mlKitOcr = MlKitOcrReader()
+    val quickReader: QuickTextReader get() = mlKitOcr
 
     suspend fun allEngineStatuses(): List<EngineStatus> = listOf(
         geminiNano.status(),

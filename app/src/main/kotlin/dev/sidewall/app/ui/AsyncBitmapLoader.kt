@@ -6,7 +6,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.platform.LocalContext
-import dev.sidewall.app.data.TrainingSampleExporter
+import dev.sidewall.app.vision.ImageEnhancer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -42,7 +42,7 @@ fun rememberDecodedAssetBitmap(assetPath: String, maxEdgePx: Int = 640): Bitmap?
                 context.assets.open(assetPath).use { BitmapFactory.decodeStream(it, null, bounds) }
                 if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@runCatching null
                 val opts = BitmapFactory.Options().apply {
-                    inSampleSize = TrainingSampleExporter.computeInSampleSize(
+                    inSampleSize = ImageEnhancer.computeInSampleSize(
                         bounds.outWidth,
                         bounds.outHeight,
                         maxEdgePx
@@ -61,7 +61,7 @@ private fun decodeSampledFile(file: File, maxEdgePx: Int): Bitmap? {
     BitmapFactory.decodeFile(file.absolutePath, bounds)
     if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
     val opts = BitmapFactory.Options().apply {
-        inSampleSize = TrainingSampleExporter.computeInSampleSize(
+        inSampleSize = ImageEnhancer.computeInSampleSize(
             bounds.outWidth,
             bounds.outHeight,
             maxEdgePx

@@ -6,6 +6,7 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.core.content.FileProvider
+import dev.sidewall.app.vision.ImageEnhancer
 import dev.sidewall.core.BikePhotoKind
 import dev.sidewall.core.GarageNaming
 import dev.sidewall.core.TrainingSampleSidecar
@@ -71,7 +72,7 @@ object TrainingSampleExporter {
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
 
         val decodeOpts = BitmapFactory.Options().apply {
-            inSampleSize = computeInSampleSize(bounds.outWidth, bounds.outHeight, MAX_EXPORT_EDGE_PX)
+            inSampleSize = ImageEnhancer.computeInSampleSize(bounds.outWidth, bounds.outHeight, MAX_EXPORT_EDGE_PX)
         }
         val bitmap = BitmapFactory.decodeFile(rawImageFile.absolutePath, decodeOpts) ?: return null
         return try {
@@ -118,14 +119,9 @@ object TrainingSampleExporter {
         }
     }
 
-    internal fun computeInSampleSize(width: Int, height: Int, maxEdgePx: Int): Int {
-        var sample = 1
-        var longest = maxOf(width, height)
-        while (longest / 2 >= maxEdgePx) {
-            sample *= 2
-            longest /= 2
-        }
-        return sample
+    /** Deletes every cached export; called on app start so shared zips never linger in cache. */
+    internal fun clearExports(exportDir: File) {
+        exportDir.listFiles()?.forEach { it.delete() }
     }
 
     internal fun pruneOldExports(exportDir: File, maxFiles: Int = 10) {
