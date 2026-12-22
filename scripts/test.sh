@@ -16,5 +16,7 @@ if [ "${1:-}" = "--instrumented" ]; then
   ./gradlew :app:connectedDebugAndroidTest --console=plain
 fi
 
-echo "==> Checking architecture, privacy, and fixture invariants..."
-python3 scripts/generate_evidence.py --mode fast
+if [ "${SKIP_EVIDENCE:-0}" != "1" ]; then
+  echo "==> Checking architecture, privacy, and fixture invariants..."
+  python3 scripts/generate_evidence.py --mode fast
+fi

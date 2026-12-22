@@ -44,5 +44,5 @@ Every reviewer role appends a structured sign-off block to the PR description or
 
 ### Hard Rules
 - **Red-before-green log**: For every bug fix or feature, the Builder records the failing test output *before* the fix alongside the passing output *after* the fix.
-- **No fake isolation**: Clean-room roles (`Architect & Code Quality`, `Tester / QA`, `Designer / UX`, `Security`) MUST run in separate fresh sessions without Builder history via `./scripts/make-review-packet.sh`. If a single-session harness cannot spawn separate sessions, it MUST write `DEGRADED (same session — not isolated)` in the `Session Mode` column so the owner knows the review was not truly independent.
+- **No fake isolation**: Clean-room roles (`Architect & Code Quality`, `Tester / QA`, `Designer / UX`, `Security`) MUST run in separate fresh sessions without Builder history via `./scripts/make_review_packet.py`. If a single-session harness cannot spawn separate sessions, it MUST write `DEGRADED (same session — not isolated)` in the `Session Mode` column so the owner knows the review was not truly independent.
 - **Honest gaps**: Any behavior that requires physical hardware (e.g., live Pixel AICore Gemini Nano latency or physical macro camera autofocus) must be explicitly marked **"Pending on-device Pixel test"** rather than implied as verified in CI.

@@ -23,9 +23,9 @@ To prevent **confirmation bias**, **self-justification**, and **reviewer anchori
 Generate a sanitized packet with:
 
 ```bash
-./scripts/make-review-packet.sh <role> <spec-path> [base-ref]
+./scripts/make_review_packet.py <role> <spec-path> [base-ref]
 # Example:
-./scripts/make-review-packet.sh security docs/specs/001-mvp-sidewall-reader.md main
+./scripts/make_review_packet.py security docs/specs/001-mvp-sidewall-reader.md main
 ```
 
 A clean-room session receives **only** `build/review-packets/<role>-packet.md` plus read-only access to the repository (and `./scripts/verify.sh` if it wants to re-run checks itself):

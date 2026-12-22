@@ -34,7 +34,7 @@ This workflow is **harness-agnostic**: it works identically whether orchestrated
 
 ## Phase 3 — Independent Multi-Role Verification (Clean-Room Blind Swarm)
 
-Follow [ISOLATION.md](ISOLATION.md). Before launching reviewers, Coordinator generates one sanitized packet per role (`./scripts/make-review-packet.sh <role> <spec-path> [base-ref]`).
+Follow [ISOLATION.md](ISOLATION.md). Before launching reviewers, Coordinator generates one sanitized packet per role (`./scripts/make_review_packet.py <role> <spec-path> [base-ref]`).
 
 Outsider-looking-in roles MUST run in **separate, clean-slate sessions** (no Builder chat history, no conversation `fork`, and blind to peer reviewers' verdicts):
 

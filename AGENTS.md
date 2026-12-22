@@ -16,7 +16,7 @@ Kotlin Android bike tire sidewall reader (100% on-device) with a pure-Kotlin KMP
 - `./scripts/build.sh` — Android Lint + debug APK
 - `./scripts/build-release.sh` — signed release APK
 - `./scripts/verify.sh` (`--fast`) — full gate + `build/evidence/latest-report.{md,json}`
-- `./scripts/make-review-packet.sh <role> <spec-path> [base-ref]` — sanitized clean-room packet
+- `./scripts/make_review_packet.py <role> <spec-path> [base-ref]` — sanitized clean-room packet
 
 ## On-Demand Docs (Read Only When Needed)
 - Human setup, signing, install & runbook: `docs/OPERATIONS.md`

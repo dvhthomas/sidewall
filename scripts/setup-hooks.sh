@@ -11,6 +11,5 @@ chmod +x \
   "$ROOT_DIR/scripts/init-keystore.sh" \
   "$ROOT_DIR/scripts/verify.sh" \
   "$ROOT_DIR/scripts/generate_evidence.py" \
-  "$ROOT_DIR/scripts/make-review-packet.sh" \
   "$ROOT_DIR/scripts/make_review_packet.py"
 echo "Git hooks configured: core.hooksPath=$(git -C "$ROOT_DIR" config core.hooksPath)"

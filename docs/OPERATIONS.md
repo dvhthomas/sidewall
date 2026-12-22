@@ -34,7 +34,7 @@ Every GitHub Actions workflow calls these exact scripts—no build logic is trap
 | `./scripts/build.sh` | Runs Android Lint (`:app:lintDebug`) and builds `app/build/outputs/apk/debug/app-debug.apk` | Quick test builds |
 | `./scripts/build-release.sh` | Builds a signed release APK at `build/release/sidewall-<version>-release.apk` + `SHA256SUMS.txt` | Phone releases & CI tags |
 | `./scripts/verify.sh` | Full quality gate + writes `build/evidence/latest-report.{md,json}` (`--fast` skips lint & APK) | Pre-commit (`--fast`), PR gate, handoffs |
-| `./scripts/make-review-packet.sh <role> <spec> [base]` | Generates a clean-room review packet (`build/review-packets/<role>-packet.md`) | Before spawning isolated reviewers |
+| `./scripts/make_review_packet.py <role> <spec> [base]` | Generates a clean-room review packet (`build/review-packets/<role>-packet.md`) | Before spawning isolated reviewers |
 
 ---
 
@@ -116,7 +116,7 @@ Sidewall uses an **agent-agnostic** operating system so any coding agent or mult
 - **[AGENTS.md](../AGENTS.md)** — Root operating manual and hard quality gates.
 - **[docs/agents/INTERVIEW_PROTOCOL.md](agents/INTERVIEW_PROTOCOL.md)** — Phase 1 owner interview (1 question at a time with proposed defaults → writes a spec under `docs/specs/`).
 - **[docs/agents/WORKFLOW.md](agents/WORKFLOW.md)** — 4-phase autonomous loop (Interview & Spec → Red-Green TDD Build → Clean-Room Blind Reviews → Evidence & Handoff).
-- **[docs/agents/ISOLATION.md](agents/ISOLATION.md)** — Clean-room blind session rules: **Tester**, **Security**, **Architect & Code Quality**, and **Designer** run in separate fresh sessions fed only sanitized packets (`./scripts/make-review-packet.sh`), with zero Builder chat history.
+- **[docs/agents/ISOLATION.md](agents/ISOLATION.md)** — Clean-room blind session rules: **Tester**, **Security**, **Architect & Code Quality**, and **Designer** run in separate fresh sessions fed only sanitized packets (`./scripts/make_review_packet.py`), with zero Builder chat history.
 - **[docs/agents/EVIDENCE.md](agents/EVIDENCE.md)** — Required machine-generated report (`build/evidence/latest-report.md`) + independent role verdicts.
 - **[docs/specs/TEMPLATE.md](specs/TEMPLATE.md)** — Spec template (`Decisions`, `Non-Goals`, `Example:` / `Proven by:` acceptance criteria, `Challenges`, `Must Not Break`).
 
