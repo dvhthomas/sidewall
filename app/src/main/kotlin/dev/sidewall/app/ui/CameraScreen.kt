@@ -23,6 +23,14 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -113,6 +121,9 @@ fun CameraScreen(
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    // Same insets the right rail applies to itself, so content beside it never slides under it.
+    val railEndInsets = WindowInsets.navigationBars.union(WindowInsets.displayCutout)
+        .only(WindowInsetsSides.End)
 
     var hasCameraPermission by remember {
         mutableStateOf(
@@ -248,7 +259,7 @@ fun CameraScreen(
                     topLeft = Offset(left, top),
                     size = Size(guideW, guideH),
                     cornerRadius = CornerRadius(24f, 24f),
-                    style = Stroke(width = 5f)
+                    style = Stroke(width = 3.dp.toPx())
                 )
             }
         } else {
@@ -317,7 +328,7 @@ fun CameraScreen(
                 .statusBarsPadding()
                 .then(if (isLandscape) Modifier.displayCutoutPadding() else Modifier)
                 .padding(horizontal = 12.dp, vertical = 10.dp)
-                .padding(end = if (isLandscape) 104.dp else 0.dp),
+                .then(if (isLandscape) Modifier.windowInsetsPadding(railEndInsets).padding(end = RAIL_WIDTH) else Modifier),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Row(
@@ -332,6 +343,7 @@ fun CameraScreen(
                 ) {
                     Surface(
                         onClick = onOpenGarage,
+                        modifier = Modifier.heightIn(min = 48.dp),
                         shape = RoundedCornerShape(20.dp),
                         color = Color(0xCC181A1F)
                     ) {
@@ -403,6 +415,7 @@ fun CameraScreen(
             // Row 2: its own row so the label never truncates on narrow screens / large fonts
             Surface(
                 onClick = onOpenFieldGuide,
+                modifier = Modifier.heightIn(min = 48.dp),
                 shape = RoundedCornerShape(20.dp),
                 color = Color(0xCC181A1F)
             ) {
@@ -435,7 +448,9 @@ fun CameraScreen(
                             onClick = { onAcceptLiveLock(liveScanHint.rawText) },
                             shape = RoundedCornerShape(14.dp),
                             color = Color(0xEE1B3A24),
-                            modifier = Modifier.align(Alignment.CenterHorizontally)
+                            modifier = Modifier
+                                .align(Alignment.CenterHorizontally)
+                                .heightIn(min = 48.dp)
                         ) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
@@ -452,7 +467,9 @@ fun CameraScreen(
                                     text = "Spotted ${liveScanHint.displayLabel} — tap to open or snap photo",
                                     color = Color.White,
                                     style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.Bold
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }
@@ -487,12 +504,16 @@ fun CameraScreen(
                     },
                     shape = RoundedCornerShape(12.dp),
                     color = Color(0xEE4A1D1D),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
                 ) {
                     Text(
                         text = "$visibleError (tap to dismiss)",
                         color = Color(0xFFFFB4AB),
                         style = MaterialTheme.typography.bodySmall,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
                     )
                 }
@@ -504,7 +525,8 @@ fun CameraScreen(
             Column(
                 modifier = Modifier
                     .align(Alignment.BottomStart)
-                    .padding(end = 104.dp)
+                    .windowInsetsPadding(railEndInsets)
+                    .padding(end = RAIL_WIDTH)
                     .background(Color(0xCC0E1014))
                     .navigationBarsPadding()
                     .displayCutoutPadding()
@@ -537,7 +559,7 @@ fun CameraScreen(
             Column(
                 modifier = Modifier
                     .fillMaxHeight()
-                    .width(96.dp)
+                    .width(RAIL_WIDTH)
                     .padding(vertical = 16.dp, horizontal = 8.dp),
                 verticalArrangement = Arrangement.SpaceEvenly,
                 horizontalAlignment = Alignment.CenterHorizontally
@@ -641,6 +663,8 @@ private fun cameraTip(torchOn: Boolean): String =
     } else {
         "Hold near tire text inside the yellow box • Tap to focus • Turn on flash for dark rubber."
     }
+
+private val RAIL_WIDTH = 96.dp
 
 @Composable
 private fun ZoomRow(zoomRatio: Float, onZoomChange: (Float) -> Unit) {
