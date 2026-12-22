@@ -26,10 +26,10 @@ object SidewallParser {
 
     // Matches pressure segments so we extract them AND scrub them before size matching
     private val psiRangeRegex = Regex(
-        """(?i)(?:(?:min|max|inflate\s+to|rec\.?\s*pressure)\s*[:.]?\s*)?(\d{2,3})\s*(?:[-–—to/]+\s*(\d{2,3}))?\s*p\.?s\.?i\.?"""
+        """(?i)(?:(?:min|max|inflate\s+to|rec\.?\s*pressure)\s*[:.]?\s*)?(?<![0-9.])(\d{2,3}(?:\.\d+)?)\s*(?:(?:(?:[-–—/]+|\bto\b)\s*(?:(?:max|min)\s*)?|\s+(?:max|min)\s+)(\d{2,3}(?:\.\d+)?))?\s*p\.?s\.?i\.?"""
     )
     private val barRangeRegex = Regex(
-        """(?i)(\d+(?:[.,]\d+)?)\s*(?:[-–—to/]+\s*(\d+(?:[.,]\d+)?))?\s*bar\b"""
+        """(?i)(\d{1,2}(?:[.,]\d{1,2})?)\s*(?:[-–—to/]+\s*(\d{1,2}(?:[.,]\d{1,2})?))?\s*bar\b"""
     )
     private val kpaRegex = Regex(
         """(?i)\d{2,4}\s*(?:[-–—/]\s*\d{2,4})?\s*kpa\b"""
@@ -37,9 +37,13 @@ object SidewallParser {
     private val tpiRegex = Regex(
         """(?i)\b\d{2,3}\s*tpi\b"""
     )
-    // Mold codes like UB-64-2, K-193, HS 420, C-1446
+    // Mold codes like UB-64-2, K-193, HS 420, C-1446 (avoid eating model words before wheel sizes like "NIC 27.5")
     private val moldCodeRegex = Regex(
-        """(?i)\b[a-z]{1,3}[- ]\d{2,4}(?:-\d{1,3})?\b"""
+        """(?i)\b(?:[a-z]{1,3}-\d{2,4}(?:-\d{1,3})?|hs\s+\d{3})\b"""
+    )
+    // Tubeless / Tubeless-Ready sidewall markings
+    private val tubelessRegex = Regex(
+        """(?i)\b(?:tubeless(?:\s+ready|\s+easy)?|tlr|tle|tcs|ust|2bliss|tr)\b"""
     )
 
     // 1. ISO / ETRTO: e.g. 28-622, 47-559, 40-635, 52 - 559, 100-559
@@ -47,12 +51,12 @@ object SidewallParser {
         """(?<![0-9A-Za-z])(\d{2,3})\s*[-–—/]\s*(\d{3})(?![0-9])"""
     )
 
-    // 2. French: 700x28C, 700 x 35 C, 650x38B, 650x23C, 650A, 650B, 650C, 700x38B, 600x35A, 550x35A, 500x28A
+    // 2. French: 700x28C, 700 x 35 C, 700x45D, 650x38B, 650x23C, 650A, 650B, 650C, 700x38B, 600x35A, 550x35A, 500x28A
     private val frenchFullRegex = Regex(
-        """(?i)(?<![0-9])(700|650|600|550|500|450|400)\s*[x×*]\s*(\d{2,3})\s*([abc])\b"""
+        """(?i)(?<![0-9])(700|650|600|550|500|450|400)\s*[x×*]\s*(\d{2,3})\s*([abcd])\b"""
     )
     private val frenchShortRegex = Regex(
-        """(?i)(?<![0-9])(700|650|600|550|500)\s*([abc])\b"""
+        """(?i)(?<![0-9])(700|650|600|550|500)\s*([abcd])\b"""
     )
     // French without letter suffix when clearly 700x28 or 700x38mm
     private val frenchNoLetterRegex = Regex(
@@ -69,22 +73,23 @@ object SidewallParser {
         """(?i)(?<![0-9])(28)\s*["”']?\s*[x×*]\s*(\d{2})\s*(?:mm)?(?![0-9./])"""
     )
 
-    // 5. Imperial fractional: 26 x 1 3/8, 27 x 1 1/4, 28 x 1 1/2, 20 x 1 3/8, 16 x 1 3/8, 24 x 1 3/8, 12 1/2 x 2 1/4
+    // 5. Imperial fractional: 26 x 1 3/8, 27 x 1 1/4, 28 x 1 1/2, 22 x 1 3/8, 20 x 1 3/8, 17 x 1 1/4, 16 x 1 3/8, 16 x 1 3/4, 24 x 1 3/8, 12 1/2 x 2 1/4
     private val imperialFractionalRegex = Regex(
-        """(?i)(?<![0-9])(28|27|26|24|20|18|16|14|12(?:\s+1/2)?)\s*["”']?\s*[x×*]\s*(\d)\s+(\d)/(\d)(?![0-9])"""
+        """(?i)(?<![0-9])(28|27|26|24|22|20|18|17|16|14|12(?:\s+1/2)?)\s*["”']?\s*[x×*]\s*(\d)\s+(\d)/(\d)(?![0-9])"""
     )
     // Special 27 x 1 (whole integer width on 27" road)
     private val twentySevenOneRegex = Regex(
         """(?i)(?<![0-9])27\s*["”']?\s*[x×*]\s*1(?:\.00?)?(?![0-9./])"""
     )
 
-    // 6. Imperial decimal: 26 x 1.90, 26 x 2.00, 27.5 x 2.25, 29 x 2.2, 28 x 1.75, 20 x 4.0, 26 x 4.8
+    // 6. Imperial decimal: 26 x 1.90, 26 x 2.00, 27.5 x 2.25, 29 x 2.2, 28 x 1.75, 22 x 1.75, 20 x 4.0, 26 x 4.8
     private val imperialDecimalRegex = Regex(
-        """(?i)(?<![0-9])(29|28|27\.5|26|24|20|18|16|14|12(?:\.5)?)\s*["”']?\s*[x×*]\s*(\d\.\d{1,3})(?![0-9])"""
+        """(?i)(?<![0-9])(29|28|27\.5|26|24|22|20|18|16|14|12(?:\.5)?)\s*["”']?\s*[x×*]\s*(\d\.\d{1,3})(?![0-9])"""
     )
 
     fun analyze(rawText: String): SidewallAnalysis {
-        val cleaned = normalizeOcrText(rawText)
+        val boundedInput = if (rawText.length > 4096) rawText.take(4096) else rawText
+        val cleaned = normalizeOcrText(boundedInput)
         val pressure = extractPressure(cleaned)
 
         // Scrub pressure, TPI, and mold codes before searching for tire sizes so
@@ -265,6 +270,7 @@ object SidewallParser {
                 "27.5" -> 584
                 "26" -> 559
                 "24" -> 507
+                "22" -> 457
                 "20" -> 406
                 "18" -> 355
                 "16" -> 305
@@ -284,12 +290,24 @@ object SidewallParser {
             )
         }
 
-        // Deduplicate & rank: ETRTO > French > 3-part > EuroHybrid > Fractional > Decimal
+        // 7. Messy real-world text heuristic recovery (when exact parsers found no concrete width)
+        if (candidates.none { !it.isEstimatedWidth }) {
+            val recovered = SidewallHeuristics.recoverCandidates(scrubbed)
+            recovered.forEach { tire ->
+                rawMarkings += tire.sourceMarking
+                candidates += tire
+            }
+        }
+
+        // Deduplicate & rank: concrete width first, then exact over heuristic, then ETRTO > French > ...
+        val concreteBsds = candidates.filterNot { it.isEstimatedWidth }.map { it.bsdMm }.toSet()
         val prioritized = candidates
+            .filter { !it.isEstimatedWidth || it.bsdMm !in concreteBsds }
             .sortedWith(
                 compareBy<TireSize>(
-                    { systemPriority(it.sourceSystem) },
-                    { if (it.isEstimatedWidth) 1 else 0 }
+                    { if (it.isEstimatedWidth) 1 else 0 },
+                    { it.confidence.ordinal },
+                    { systemPriority(it.sourceSystem) }
                 )
             )
             .distinctBy { "${it.bsdMm}-${it.widthMm}" }
@@ -305,6 +323,7 @@ object SidewallParser {
             primary
         }
 
+        val tubelessDetected = tubelessRegex.containsMatchIn(cleaned)
         val tubes = finalPrimary?.let { InnerTubeMatcher.match(it) } ?: emptyList()
         val allWarnings = buildList {
             finalPrimary?.let { addAll(it.warnings) }
@@ -319,6 +338,15 @@ object SidewallParser {
                     )
                 )
             }
+            if (tubelessDetected) {
+                add(
+                    TireWarning(
+                        title = "Tubeless-ready marking detected — check if running sealant or a tube",
+                        detail = "Many tubeless-ready (TLR/TR/TCS) tires still have an inner tube inside from the factory. Clues you're running tubeless: a Presta valve with a rubber O-ring under the rim nut and wet/milky sealant if you tap the valve tip briefly. Good news: a matching inner tube still works as a spare if you unscrew the tubeless valve.",
+                        severity = WarningSeverity.INFO
+                    )
+                )
+            }
         }.distinctBy { it.title }
 
         return SidewallAnalysis(
@@ -328,7 +356,8 @@ object SidewallParser {
             pressure = pressure,
             tubeRecommendations = tubes,
             warnings = allWarnings,
-            parsedMarkings = rawMarkings.distinct()
+            parsedMarkings = rawMarkings.distinct(),
+            tubelessMarkingDetected = tubelessDetected
         )
     }
 
@@ -350,12 +379,18 @@ object SidewallParser {
             .replace('\r', ' ')
             .replace('\t', ' ')
 
-        // Fix common OCR digit confusions ONLY inside numeric-looking tokens like 7OOx28C or 52-55g
-        s = s.replace(Regex("""(?i)\b7[o0]{2}\s*x"""), "700x")
-        s = s.replace(Regex("""(?i)\b65[o0]\s*([abcx])"""), "650$1")
+        // Fix common OCR digit confusions ONLY inside numeric-looking tokens like 7OOx28C, 7OOc, 26xl.75, 26 x l-3/8, 26 x 2.OO
+        s = s.replace(Regex("""(?i)\b7[o0]{2}\s*([abcdx])"""), "700$1")
+        s = s.replace(Regex("""(?i)\b65[o0]\s*([abcdx])"""), "650$1")
         s = s.replace(Regex("""(\d)[oO](\d)"""), "$10$2")
         s = s.replace(Regex("""(\d)[oO]\b"""), "$10")
+        s = s.replace(Regex("""(\d\.)([0-9oO]{1,2})\b""")) { m ->
+            m.groupValues[1] + m.groupValues[2].replace('o', '0').replace('O', '0')
+        }
+        s = s.replace(Regex("""(?:\b|(?<=[x×*]))[lI](\.\d{1,2})\b"""), "1$1")
+        s = s.replace(Regex("""(?i)(?<=[x×*]\s?)[lI]([\s-]+)(\d/\d)"""), "1$1$2")
         s = s.replace(Regex("""\b[lI](\d\.\d{1,2})\b"""), "1$1")
+        s = SidewallHeuristics.normalizeNonStandardPunctuation(s)
         return s.replace(Regex("\\s+"), " ").trim()
     }
 
@@ -367,8 +402,8 @@ object SidewallParser {
         val matchedParts = mutableListOf<String>()
 
         psiRangeRegex.find(text)?.let { m ->
-            val a = m.groupValues[1].toIntOrNull()
-            val b = m.groupValues[2].toIntOrNull()
+            val a = m.groupValues[1].toDoubleOrNull()?.roundToInt()
+            val b = m.groupValues[2].toDoubleOrNull()?.roundToInt()
             if (a != null && a in 10..200) {
                 if (b != null && b in 10..200) {
                     minPsi = minOf(a, b)
@@ -411,7 +446,7 @@ object SidewallParser {
         )
     }
 
-    private fun scrubNonSizeTokens(text: String): String {
+    internal fun scrubNonSizeTokens(text: String): String {
         var s = text
         s = psiRangeRegex.replace(s, " ")
         s = barRangeRegex.replace(s, " ")
@@ -421,16 +456,7 @@ object SidewallParser {
         return s.replace(Regex("\\s+"), " ").trim()
     }
 
-    private fun frenchToBsd(nominal: Int, letter: String): Int? = when ("$nominal$letter") {
-        "700C" -> 622
-        "700B" -> 635
-        "650A" -> 590
-        "650B" -> 584
-        "650C" -> 571
-        "600A" -> 540
-        "500A" -> 451
-        else -> null
-    }
+    private fun frenchToBsd(nominal: Int, letter: String): Int? = TireStandards.frenchToBsd(nominal, letter)
 
     private data class FractionalResolution(
         val widthMm: Int,
@@ -522,6 +548,17 @@ object SidewallParser {
                 else -> null
             }
             "24" -> when (fracKey) {
+                "1 1/8" -> FractionalResolution(
+                    widthMm = 28,
+                    bsdMm = 520,
+                    warnings = listOf(
+                        TireWarning(
+                            title = "Verify ISO 520 mm vs. 540 mm on 24 × 1⅛\"",
+                            detail = "24 × 1⅛\" exists in TWO incompatible bead-seat diameters: 520 mm (junior road / racing) and 540 mm (wheelchairs / Terry / vintage juvenile). Check the 3-digit ISO code (28-520 vs. 28-540) on the tire or rim!",
+                            severity = WarningSeverity.CAUTION
+                        )
+                    )
+                )
                 "1 3/8" -> FractionalResolution(
                     widthMm = 37,
                     bsdMm = 540,
@@ -534,6 +571,10 @@ object SidewallParser {
                     )
                 )
                 "1 1/4" -> FractionalResolution(32, 547)
+                else -> null
+            }
+            "22" -> when (fracKey) {
+                "1 3/8" -> FractionalResolution(37, 490)
                 else -> null
             }
             "20" -> when (fracKey) {
@@ -554,6 +595,10 @@ object SidewallParser {
                 )
                 else -> null
             }
+            "17" -> when (fracKey) {
+                "1 1/4" -> FractionalResolution(32, 369)
+                else -> null
+            }
             "16" -> when (fracKey) {
                 "1 3/8" -> FractionalResolution(
                     widthMm = 35,
@@ -562,6 +607,17 @@ object SidewallParser {
                         TireWarning(
                             title = "16 × 1⅜ is Brompton ISO 349 — NOT kids 16\" (305)!",
                             detail = "Fractional 16 × 1⅜\" (349 mm) is larger than standard decimal 16 × 1.75\" kids tires (305 mm).",
+                            severity = WarningSeverity.CAUTION
+                        )
+                    )
+                )
+                "1 3/4" -> FractionalResolution(
+                    widthMm = 47,
+                    bsdMm = 317,
+                    warnings = listOf(
+                        TireWarning(
+                            title = "16 × 1¾ is vintage Schwinn S-7 (ISO 317)",
+                            detail = "Fractional 16 × 1¾\" (317 mm) is larger than standard decimal 16 × 1.75\" kids tires (305 mm).",
                             severity = WarningSeverity.CAUTION
                         )
                     )

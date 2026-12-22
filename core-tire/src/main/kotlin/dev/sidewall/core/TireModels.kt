@@ -43,12 +43,19 @@ data class EquivalentLabels(
     val wheelClass: String
 )
 
+enum class MatchConfidence(val label: String) {
+    EXACT("Confirmed from Sidewall"),
+    HEURISTIC("Best Guess — Double-Check"),
+    DIAMETER_ONLY("Wheel Size Only — Width Unsure")
+}
+
 data class TireSize(
     val widthMm: Int,
     val bsdMm: Int,
     val sourceMarking: String,
     val sourceSystem: TireSystem,
     val isEstimatedWidth: Boolean = false,
+    val confidence: MatchConfidence = MatchConfidence.EXACT,
     val equivalentLabels: EquivalentLabels,
     val warnings: List<TireWarning> = emptyList()
 ) {
@@ -91,7 +98,8 @@ data class SidewallAnalysis(
     val pressure: PressureRating?,
     val tubeRecommendations: List<TubeRecommendation>,
     val warnings: List<TireWarning>,
-    val parsedMarkings: List<String>
+    val parsedMarkings: List<String>,
+    val tubelessMarkingDetected: Boolean = false
 ) {
     val hasTireSize: Boolean get() = primaryTire != null
 }

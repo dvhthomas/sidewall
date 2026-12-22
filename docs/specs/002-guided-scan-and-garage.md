@@ -1,6 +1,6 @@
 # Spec 002: Guided Tire & Rim Hunt, My Bikes Garage, and Show-Mechanic Card
 
-- **Status**: `DRAFT`
+- **Status**: `SHIPPED`
 - **Date**: 2026-12-22
 - **Target Platforms**: Android (Pixel) / `:core-tire` (KMP-ready)
 
@@ -17,9 +17,11 @@ Help everyday riders who are unfamiliar with bicycle tire standards go from a fl
 - Decision (2026-12-22): **Show Mechanic & Shopping Card.** Both fresh scan results and saved bikes offer a one-tap, high-contrast "Show Mechanic" view designed to be handed across a bike-shop counter—showing canonical ISO/ETRTO size, common French/Imperial labels, valve type, compatible inner-tube box ranges, compatible replacement tire widths, sizing-trap warnings, **the saved tire/rim/tube-box photos right on screen** (so the mechanic can verify visually), and a one-tap **"Copy Shopping Spec"** button (exact search string for local bike shops or online retailers while keeping `:app` at zero `INTERNET` permission).
 - Decision (2026-12-22): **Offline-Safe Training Sample Export.** Any saved photo (sidewall, rim, or tube box) can be optionally exported via Android's native Share Sheet (`FileProvider`) with all EXIF/GPS metadata stripped and a JSON label sidecar attached, enabling future model training without requiring `INTERNET` permission or a backend in this milestone.
 - Decision (2026-12-22): **Sheldon Brown Standards Alignment.** `:core-tire` expands its ISO/ETRTO table to include additional canonical Sheldon Brown bead-seat diameters (`520 mm`, `490 mm / 550A`, `587 mm / 700D`, `457 mm`, `369 mm`, `317 mm`) and explicit `24 × 1⅛"` (520 mm vs. 540 mm) trap warnings.
+- Decision (2026-12-22): **Messy Real-World Text Heuristics & Pluggable Specialized Interpreter.** Real tire sidewalls rarely match clean standard formatting once weathered or read by OCR/VLM. `:core-tire` provides a multi-stage fuzzy/heuristic recovery layer (`SidewallHeuristics`) for OCR-garbled digits (`52-SS9`, `37-62Z`), missing/weird separators (`700c 28`, `29er 2.25`, `26x1-3/8`, `47 559`, `622x37`), and partial diameter clues (`"29er"`, `"27.5"`), tagging every result with `MatchConfidence` (`EXACT`, `HEURISTIC`, `DIAMETER_ONLY`) behind a pluggable `TireTextInterpreter` interface so a future fine-tuned local model can drop in cleanly.
 
 ## Non-Goals (Deferred to Future Milestones)
 
+- **No camera-based valve stem length estimation.** A phone camera cannot measure millimetres on a stem. The rider taps the valve type and keeps a photo; stem length stays a human judgment from rim depth and how much stem shows.
 - **Optional Social Login & Cloud Backup (Milestone 003)**: Strictly optional (and potentially paid/Pro) Google/Apple sign-in for cross-device syncing of My Bikes and photos when switching phones—never required for instant offline tire scanning or local bike storage (adds `INTERNET` permission and cloud backend only in Milestone 003).
 - **Opt-In Crowdsourced Training Photo Upload (Milestone 003+)**: Server-side upload pipeline for anonymized training photos.
 - **Bike-Shop Shelf Scanner (Stretch Goal / Phase 2)**: Live camera recognition of a bike-shop wall of inner-tube/tire boxes to identify brands and highlight compatible boxes on the rack.

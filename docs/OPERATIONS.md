@@ -75,23 +75,38 @@ You can also trigger a manual release build anytime from **GitHub → Actions �
 
 ## 4. Installing & Updating on Your Pixel (or Emulator)
 
-### Option A: Direct Download on Your Pixel (Simplest)
+### Option A: Google Play Internal Testing (Required if Work Policy Blocks Sideloading)
+If your phone has an enterprise/MDM policy blocking "Install unknown apps", distribute Sidewall through the official Google Play Store's **Internal Testing** track (available in minutes, zero public review, zero 14-day closed-testing requirement):
+
+1. **One-time Google Play Developer registration** (in your browser, signed into your Google account):
+   - Sign up at `https://play.google.com/console/signup` (one-time $25 fee + Google identity verification).
+2. **Create the app & upload the first `.aab` once**:
+   - In Play Console → **Create app** (`Sidewall`, Free, App, package `dev.sidewall.app`).
+   - Open **Testing → Internal testing → Testers** → create a tester list with your Gmail address (e.g. `you@gmail.com`).
+   - Open **Releases → Create new release** and upload `sidewall-<version>-release.aab` from **GitHub → Releases** (Play Console requires the very first `.aab` upload in the web UI; Google Play App Signing will manage signing from that point forward).
+3. **Install from Google Play**:
+   - Open the Internal Testing opt-in URL on your Pixel → tap **Download it on Google Play**.
+4. **Automate all future uploads from GitHub Actions** *(optional)*:
+   - In Google Cloud Console IAM + **Play Console → Users and permissions**, create a service account with **Release to testing tracks** permission, download its JSON key, and add it to **GitHub → Settings → Secrets → Actions** as `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON`.
+   - Every future `git tag v0.x.y && git push origin v0.x.y` will then automatically publish to Google Play Internal Testing.
+
+### Option B: Direct APK Download on Your Pixel (Personal Phones Without MDM)
 1. Open `https://github.com/dvhthomas/sidewall/releases` in Chrome on your Pixel.
 2. Download `sidewall-<version>-release.apk` and tap it.
 3. The first time only, allow **Install unknown apps** for Chrome / Files.
 
-### Option B: Automatic One-Tap Updates via Obtainium
+### Option C: Automatic One-Tap Updates via Obtainium
 1. Install [Obtainium](https://github.com/ImranR98/Obtainium) on your Pixel.
 2. Tap **Add App**, paste `https://github.com/dvhthomas/sidewall`, and save.
 3. Obtainium watches GitHub Releases and notifies you whenever you push a new tag.
 
-### Option C: Install Over USB or Wireless Debugging
+### Option D: Install Over USB or Wireless Debugging
 ```bash
 # Enable Developer Options (tap Build Number 7x) + USB/Wireless Debugging on Pixel
 adb install -r build/release/sidewall-0.1.0-release.apk
 ```
 
-### Option D: Preview Without a Phone (Android Studio Emulator)
+### Option E: Preview Without a Phone (Android Studio Emulator)
 1. Open the repo in **Android Studio → Tools → Device Manager → Create Virtual Device**.
 2. Choose **Pixel 9 / Pixel 9 Pro** with **API 35 (Google Play)** and boot it.
 3. Click **Run** (or drag the `.apk` onto the emulator window).

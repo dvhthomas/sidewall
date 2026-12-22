@@ -61,10 +61,13 @@ def check_kmp_pure_core() -> dict:
 
 
 def check_offline_manifest() -> dict:
-    manifest_path = ROOT / "app" / "src" / "main" / "AndroidManifest.xml"
-    tree = ET.parse(manifest_path)
-    root = tree.getroot()
-    android_ns = "{http://schemas.android.com/apk/res/android}name"
+    src_manifest = ROOT / "app" / "src" / "main" / "AndroidManifest.xml"
+    merged_manifest = (
+        ROOT / "app" / "build" / "intermediates" / "merged_manifests" / "debug"
+        / "processDebugManifest" / "AndroidManifest.xml"
+    )
+    android_ns = "{http://schemas.android.com/apk/res/android}"
+    tools_ns = "{http://schemas.android.com/tools}"
     forbidden = {
         "android.permission.INTERNET",
         "android.permission.ACCESS_NETWORK_STATE",
@@ -72,19 +75,35 @@ def check_offline_manifest() -> dict:
         "android.permission.WRITE_EXTERNAL_STORAGE",
         "android.permission.READ_MEDIA_IMAGES",
     }
-    found_perms: list[str] = []
-    violations: list[str] = []
-    for elem in root.findall("uses-permission"):
-        name = elem.attrib.get(android_ns, "")
-        found_perms.append(name)
-        if name in forbidden:
-            violations.append(name)
+
+    def parse_active_perms(path: Path) -> list[str]:
+        root = ET.parse(path).getroot()
+        perms: list[str] = []
+        for elem in root.findall("uses-permission"):
+            if elem.attrib.get(f"{tools_ns}node") == "remove":
+                continue
+            name = elem.attrib.get(f"{android_ns}name", "")
+            if name:
+                perms.append(name)
+        return perms
+
+    target_manifest = merged_manifest if merged_manifest.exists() else src_manifest
+    source_label = "merged APK manifest" if merged_manifest.exists() else "source manifest"
+    found_perms = parse_active_perms(target_manifest)
+    violations = [p for p in found_perms if p in forbidden]
+
+    # Verify allowBackup="false" so local garage photos never silently sync to Cloud Auto Backup
+    src_app = ET.parse(src_manifest).getroot().find("application")
+    allow_backup = src_app.attrib.get(f"{android_ns}allowBackup", "true") if src_app is not None else "true"
+    if allow_backup.lower() != "false":
+        violations.append("android:allowBackup!=false")
+
     return {
         "id": "OFFLINE_NO_INTERNET_PERMISSION",
         "passed": len(violations) == 0,
-        "detail": f"Permissions: {', '.join(found_perms) or 'none'} (0 network/broad-storage perms)"
+        "detail": f"Verified {source_label}: {', '.join(found_perms) or 'none'} (0 network/broad-storage perms, allowBackup=false)"
         if not violations
-        else f"Forbidden permissions declared: {', '.join(violations)}",
+        else f"Offline/privacy violation in {source_label}: {', '.join(violations)}",
     }
 
 

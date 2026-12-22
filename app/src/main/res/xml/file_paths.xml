@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <!-- Strictly scoped to cacheDir/exports/ for EXIF-stripped labeled sample exports -->
+    <cache-path
+        name="sample_exports"
+        path="exports/" />
+</paths>

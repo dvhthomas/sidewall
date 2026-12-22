@@ -66,14 +66,26 @@ object InnerTubeMatcher {
         TubeSpec(559, 62, 75, "26 × 2.40–2.80", "26\" downhill / extra-wide cruiser tube"),
         TubeSpec(559, 90, 125, "26 × 3.80–4.80 (Fat)", "26\" fat bike tube"),
 
+        // 587 mm (700D GT hybrid — 650B/584mm tubes stretch cleanly)
+        TubeSpec(587, 38, 52, "700D (or 650B / 27.5 × 1.50–1.95)", "Rare 587 mm GT rim — standard 650B/27.5\" (584 mm) tubes stretch 3 mm cleanly"),
+
         // 540 mm (24 x 1 3/8) & 547 mm (Schwinn 24")
         TubeSpec(540, 32, 42, "24 × 1⅜ (37-540 / 600A)", "Wheelchair & vintage 24\" fractional tube",
             altBsdCompat = setOf(547), altNotes = "Also fits vintage Schwinn 24\" S-5/S-6 (547mm) tires."),
+
+        // 520 mm (24 x 1 / 24 x 1 1/8 junior road & Terry)
+        TubeSpec(520, 23, 30, "24 × 1 / 24 × 1⅛ (25/28-520)", "Narrow 24\" road/racing tube — verify 520 mm vs. 540 mm before buying"),
 
         // 507 mm (24" decimal MTB)
         TubeSpec(507, 38, 54, "24 × 1.50–2.125", "Standard 24\" kids MTB & cruiser tube"),
         TubeSpec(507, 54, 65, "24 × 2.125–2.50", "Wide 24\" MTB / fat-junior tube"),
         TubeSpec(507, 90, 115, "24 × 3.80–4.50 (Fat)", "24\" fat bike tube"),
+
+        // 490 mm (22 x 1 3/8 / 550A)
+        TubeSpec(490, 30, 42, "22 × 1⅜ (37-490 / 550A)", "Juvenile & wheelchair 550A tube"),
+
+        // 457 mm (22" decimal)
+        TubeSpec(457, 40, 56, "22 × 1.75–2.125 (457mm)", "22\" BMX / youth decimal tube"),
 
         // 451 mm (20 x 1 3/8 BMX race / minivelo)
         TubeSpec(451, 23, 37, "20 × 1⅛–1⅜ (451mm)", "BMX race / minivelo / recumbent tube — larger than standard 20\" (406mm)"),
@@ -84,11 +96,17 @@ object InnerTubeMatcher {
         TubeSpec(406, 56, 70, "20 × 2.125–2.50", "Wide 20\" BMX & cargo bike tube"),
         TubeSpec(406, 70, 110, "20 × 3.00–4.00 (Fat)", "20\" fat-tire e-bike / cargo folder tube"),
 
+        // 369 mm (17 x 1 1/4 Moulton)
+        TubeSpec(369, 28, 36, "17 × 1¼ (32-369 / Moulton)", "Dedicated Moulton 17\" tube"),
+
         // 355 mm (18")
         TubeSpec(355, 38, 55, "18 × 1.75–2.125", "18\" kids & Birdy folding bike tube"),
 
         // 349 mm (16 x 1 3/8 Brompton)
         TubeSpec(349, 28, 38, "16 × 1⅜ (35-349 / Brompton)", "Brompton & 349mm folder tube (Schwalbe AV4 / SV4) — NOT kids 16\" (305mm)!"),
+
+        // 317 mm (16 x 1 3/4 Schwinn S-7)
+        TubeSpec(317, 42, 52, "16 × 1¾ (47-317 / Schwinn S-7)", "Vintage Schwinn 16\" S-7 tube — standard 16 × 1.75 (305mm) stretches in a pinch"),
 
         // 305 mm (16" kids)
         TubeSpec(305, 40, 56, "16 × 1.75–2.125", "Standard 16\" kids bike & trailer tube"),
@@ -155,5 +173,34 @@ object InnerTubeMatcher {
         }
 
         return results.distinctBy { it.boxLabel }
+    }
+
+    /**
+     * Returns inner-tube candidates matching a wheel rim's Bead Seat Diameter (BSD) and
+     * recommended tire width range when sidewall tire markings are unavailable.
+     */
+    fun matchForRim(bsdMm: Int, widthRangeMm: IntRange): List<TubeRecommendation> {
+        val exactBsd = catalog.filter { spec ->
+            spec.bsdMm == bsdMm &&
+                spec.maxWidthMm >= widthRangeMm.first &&
+                spec.minWidthMm <= widthRangeMm.last
+        }.map { spec ->
+            TubeRecommendation(
+                boxLabel = spec.boxLabel,
+                etrtoRange = "${spec.minWidthMm}/${spec.maxWidthMm}-${spec.bsdMm}",
+                fitQuality = TubeFitQuality.COMPATIBLE_ALIAS,
+                notes = "${spec.notes} (confirm approximate tire width before buying)."
+            )
+        }
+        if (exactBsd.isNotEmpty()) return exactBsd.distinctBy { it.boxLabel }.take(4)
+
+        return listOf(
+            TubeRecommendation(
+                boxLabel = "ISO ${widthRangeMm.first}–${widthRangeMm.last} × ${bsdMm}mm",
+                etrtoRange = "${widthRangeMm.first}/${widthRangeMm.last}-$bsdMm",
+                fitQuality = TubeFitQuality.COMPATIBLE_ALIAS,
+                notes = "Match rim diameter ($bsdMm mm) first and check your tire's visual width with the mechanic."
+            )
+        )
     }
 }

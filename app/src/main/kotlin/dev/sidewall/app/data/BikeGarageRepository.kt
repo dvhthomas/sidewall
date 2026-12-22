@@ -1,0 +1,218 @@
+package dev.sidewall.app.data
+
+import dev.sidewall.core.BikeGarageSnapshot
+import dev.sidewall.core.BikePhotoKind
+import dev.sidewall.core.BikePhotoRecord
+import dev.sidewall.core.BikeProfile
+import dev.sidewall.core.GarageNaming
+import dev.sidewall.core.WheelPosition
+import dev.sidewall.core.WheelSpecRecord
+import kotlinx.serialization.json.Json
+import java.io.File
+import java.util.UUID
+
+interface BikeGarageStore {
+    fun listBikes(): List<BikeProfile>
+    fun getBike(id: String): BikeProfile?
+    fun saveBikeWheel(
+        bikeId: String?,
+        bikeName: String,
+        wheel: WheelSpecRecord,
+        photoBytes: ByteArray? = null,
+        photoKind: BikePhotoKind = BikePhotoKind.SIDEWALL,
+        parsedRawText: String = "",
+        notes: String = ""
+    ): BikeProfile
+
+    fun attachPhoto(
+        bikeId: String,
+        kind: BikePhotoKind,
+        photoBytes: ByteArray,
+        caption: String = "",
+        parsedRawText: String = ""
+    ): BikeProfile?
+
+    fun renameBike(bikeId: String, newName: String): BikeProfile?
+    fun deleteBike(bikeId: String): Boolean
+    fun resolvePhotoFile(photo: BikePhotoRecord): File?
+}
+
+/**
+ * Local file-backed implementation of [BikeGarageStore].
+ *
+ * Uses atomic writes (`garage.json.tmp` -> `garage.json`), stable UUIDs, and epoch timestamps
+ * so future optional cloud backup can sync cleanly without schema rewrites.
+ */
+class LocalBikeGarageRepository(
+    private val rootDir: File,
+    private val clock: () -> Long = { System.currentTimeMillis() }
+) : BikeGarageStore {
+
+    private val json = Json {
+        prettyPrint = true
+        ignoreUnknownKeys = true
+        encodeDefaults = true
+    }
+
+    private val garageFile: File get() = File(rootDir, "garage.json")
+    private val photosDir: File get() = File(rootDir, "photos")
+
+    @Synchronized
+    override fun listBikes(): List<BikeProfile> = loadSnapshot().bikes.sortedByDescending { it.updatedAtEpochMs }
+
+    @Synchronized
+    override fun getBike(id: String): BikeProfile? = loadSnapshot().bikes.firstOrNull { it.id == id }
+
+    @Synchronized
+    override fun saveBikeWheel(
+        bikeId: String?,
+        bikeName: String,
+        wheel: WheelSpecRecord,
+        photoBytes: ByteArray?,
+        photoKind: BikePhotoKind,
+        parsedRawText: String,
+        notes: String
+    ): BikeProfile {
+        val trimmedName = bikeName.trim().ifEmpty { "My Bike" }
+        val now = clock()
+        val snapshot = loadSnapshot()
+        val existing = bikeId?.let { id -> snapshot.bikes.firstOrNull { it.id == id } }
+            ?: snapshot.bikes.firstOrNull { it.name.equals(trimmedName, ignoreCase = true) }
+
+        val targetId = existing?.id ?: UUID.randomUUID().toString()
+        val savedPhoto = if (photoBytes != null && photoBytes.isNotEmpty()) {
+            writePhotoFile(trimmedName, photoKind, photoBytes, parsedRawText, now)
+        } else {
+            null
+        }
+
+        val updatedWheels = mergeWheel(existing?.wheels.orEmpty(), wheel)
+        val updatedPhotos = buildList {
+            if (existing != null) addAll(existing.photos)
+            if (savedPhoto != null) add(savedPhoto)
+        }
+
+        val updatedBike = BikeProfile(
+            id = targetId,
+            name = trimmedName,
+            notes = notes.ifBlank { existing?.notes.orEmpty() },
+            wheels = updatedWheels,
+            photos = updatedPhotos,
+            createdAtEpochMs = existing?.createdAtEpochMs ?: now,
+            updatedAtEpochMs = now
+        )
+
+        val nextBikes = snapshot.bikes.filterNot { it.id == targetId } + updatedBike
+        persistSnapshot(snapshot.copy(bikes = nextBikes))
+        return updatedBike
+    }
+
+    @Synchronized
+    override fun attachPhoto(
+        bikeId: String,
+        kind: BikePhotoKind,
+        photoBytes: ByteArray,
+        caption: String,
+        parsedRawText: String
+    ): BikeProfile? {
+        if (photoBytes.isEmpty()) return null
+        val snapshot = loadSnapshot()
+        val existing = snapshot.bikes.firstOrNull { it.id == bikeId } ?: return null
+        val now = clock()
+        val photo = writePhotoFile(existing.name, kind, photoBytes, parsedRawText, now, caption)
+        val updated = existing.copy(
+            photos = existing.photos + photo,
+            updatedAtEpochMs = now
+        )
+        persistSnapshot(snapshot.copy(bikes = snapshot.bikes.map { if (it.id == bikeId) updated else it }))
+        return updated
+    }
+
+    @Synchronized
+    override fun renameBike(bikeId: String, newName: String): BikeProfile? {
+        val clean = newName.trim()
+        if (clean.isEmpty()) return null
+        val snapshot = loadSnapshot()
+        val existing = snapshot.bikes.firstOrNull { it.id == bikeId } ?: return null
+        val updated = existing.copy(name = clean, updatedAtEpochMs = clock())
+        persistSnapshot(snapshot.copy(bikes = snapshot.bikes.map { if (it.id == bikeId) updated else it }))
+        return updated
+    }
+
+    @Synchronized
+    override fun deleteBike(bikeId: String): Boolean {
+        val snapshot = loadSnapshot()
+        val target = snapshot.bikes.firstOrNull { it.id == bikeId } ?: return false
+        val photoFiles = target.photos.mapNotNull { resolvePhotoFile(it) }
+        // Persist first: a crash mid-delete must never leave garage.json pointing at missing photos.
+        persistSnapshot(snapshot.copy(bikes = snapshot.bikes.filterNot { it.id == bikeId }))
+        photoFiles.forEach { it.delete() }
+        return true
+    }
+
+    override fun resolvePhotoFile(photo: BikePhotoRecord): File? {
+        val name = photo.relativeFileName
+        if (name.isBlank() || name.contains('/') || name.contains('\\') || name.contains("..")) {
+            return null
+        }
+        val dirCanonical = photosDir.canonicalFile
+        val candidate = File(photosDir, name).canonicalFile
+        if (candidate.parentFile != dirCanonical) return null
+        return candidate.takeIf { it.isFile }
+    }
+
+    private fun mergeWheel(existing: List<WheelSpecRecord>, incoming: WheelSpecRecord): List<WheelSpecRecord> {
+        return when (incoming.position) {
+            WheelPosition.BOTH -> listOf(incoming)
+            WheelPosition.FRONT, WheelPosition.REAR -> {
+                existing.filterNot { it.position == incoming.position || it.position == WheelPosition.BOTH } + incoming
+            }
+        }
+    }
+
+    private fun writePhotoFile(
+        bikeName: String,
+        kind: BikePhotoKind,
+        photoBytes: ByteArray,
+        parsedRawText: String,
+        capturedAtEpochMs: Long,
+        caption: String = ""
+    ): BikePhotoRecord {
+        photosDir.mkdirs()
+        val photoId = UUID.randomUUID().toString()
+        val safePrefix = GarageNaming.sanitizeFileComponent(bikeName)
+        val kindSlug = kind.name.lowercase()
+        val fileName = "${safePrefix}_${kindSlug}_${photoId.take(8)}.jpg"
+        val file = File(photosDir, fileName)
+        file.writeBytes(photoBytes)
+        return BikePhotoRecord(
+            id = photoId,
+            kind = kind,
+            relativeFileName = fileName,
+            caption = caption,
+            capturedAtEpochMs = capturedAtEpochMs,
+            parsedRawText = parsedRawText
+        )
+    }
+
+    private fun loadSnapshot(): BikeGarageSnapshot {
+        if (!garageFile.isFile) return BikeGarageSnapshot()
+        return runCatching {
+            json.decodeFromString(BikeGarageSnapshot.serializer(), garageFile.readText())
+        }.getOrElse {
+            // Keep the unreadable file so the next save cannot silently destroy the rider's bikes.
+            runCatching { garageFile.copyTo(File(rootDir, "garage.json.corrupt"), overwrite = true) }
+            BikeGarageSnapshot()
+        }
+    }
+
+    private fun persistSnapshot(snapshot: BikeGarageSnapshot) {
+        rootDir.mkdirs()
+        val tmp = File(rootDir, "garage.json.tmp")
+        tmp.writeText(json.encodeToString(BikeGarageSnapshot.serializer(), snapshot))
+        if (!tmp.renameTo(garageFile)) {
+            garageFile.writeText(tmp.readText())
+            tmp.delete()
+        }
+    }
+}

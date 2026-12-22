@@ -2,8 +2,9 @@ package dev.sidewall.app.ai
 
 import android.content.Context
 import android.graphics.Bitmap
+import dev.sidewall.core.HeuristicTireTextInterpreter
 import dev.sidewall.core.SidewallAnalysis
-import dev.sidewall.core.SidewallParser
+import dev.sidewall.core.TireTextInterpreter
 import kotlinx.coroutines.flow.Flow
 
 data class ScanOutcome(
@@ -14,9 +15,12 @@ data class ScanOutcome(
 
 /**
  * Coordinates the three strictly-local readers (Pixel Gemini Nano, LiteRT-LM, ML Kit OCR)
- * and routes extracted transcripts through the deterministic `:core-tire` rules engine.
+ * and routes extracted transcripts through the pluggable `:core-tire` [TireTextInterpreter].
  */
-class SidewallReaderCoordinator(context: Context) {
+class SidewallReaderCoordinator(
+    context: Context,
+    private val interpreter: TireTextInterpreter = HeuristicTireTextInterpreter()
+) {
 
     val geminiNano = GeminiNanoReader()
     val liteRtLm = LiteRtLmReader(context.applicationContext)
@@ -42,7 +46,7 @@ class SidewallReaderCoordinator(context: Context) {
             ReaderEngine.AUTO -> readAuto(rawBitmap, enhancedBitmap)
         }
 
-        val analysis = SidewallParser.analyze(readResult.rawText)
+        val analysis = interpreter.interpret(readResult.rawText)
         return ScanOutcome(
             analysis = analysis,
             readResult = readResult,
@@ -54,7 +58,7 @@ class SidewallReaderCoordinator(context: Context) {
         // 1. Run fast OCR first (~100ms). If it finds an explicit ETRTO size cleanly, we're done fast;
         //    otherwise escalate to on-device VLM (Pixel Gemini Nano or LiteRT-LM) for hard embossed rubber!
         val ocrResult = mlKitOcr.read(rawBitmap, enhancedBitmap)
-        val ocrAnalysis = SidewallParser.analyze(ocrResult.rawText)
+        val ocrAnalysis = interpreter.interpret(ocrResult.rawText)
 
         val nanoStatus = geminiNano.status()
         if (nanoStatus.availability == EngineAvailability.AVAILABLE) {

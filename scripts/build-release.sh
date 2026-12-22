@@ -27,35 +27,59 @@ if [ -n "${ANDROID_KEYSTORE_BASE64:-}" ] && [ -z "${ANDROID_KEYSTORE_PATH:-}" ];
   export ANDROID_KEYSTORE_PATH="$TMP_KEYSTORE"
 fi
 
-echo "==> Building Android release APK..."
-./gradlew :app:assembleRelease --console=plain
+echo "==> Building Android release APK and Google Play AAB bundle..."
+./gradlew :app:assembleRelease :app:bundleRelease --console=plain
 
 OUT_DIR="build/release"
 mkdir -p "$OUT_DIR"
 
 VERSION="${APP_VERSION_NAME:-0.1.0}"
+case "$VERSION" in
+  *[!A-Za-z0-9._-]*|"")
+    echo "ERROR: Invalid APP_VERSION_NAME '$VERSION' (allowed: A-Z, a-z, 0-9, ., _, -)" >&2
+    exit 1
+    ;;
+esac
+
 SIGNED_APK="app/build/outputs/apk/release/app-release.apk"
 UNSIGNED_APK="app/build/outputs/apk/release/app-release-unsigned.apk"
+RELEASE_AAB="app/build/outputs/bundle/release/app-release.aab"
+
+DEST_APK=""
+DEST_AAB=""
 
 if [ -f "$SIGNED_APK" ]; then
-  DEST="$OUT_DIR/sidewall-${VERSION}-release.apk"
-  cp "$SIGNED_APK" "$DEST"
-  python3 -c '
-import hashlib, pathlib, sys
-p = pathlib.Path(sys.argv[1])
-h = hashlib.sha256(p.read_bytes()).hexdigest()
-(p.parent / "SHA256SUMS.txt").write_text(f"{h}  {p.name}\n")
-print(f"==> Signed release APK ready: {p} ({p.stat().st_size / (1024*1024):.2f} MB)")
-print(f"==> SHA-256: {h}")
-' "$DEST"
+  DEST_APK="$OUT_DIR/sidewall-${VERSION}-release.apk"
+  cp "$SIGNED_APK" "$DEST_APK"
 elif [ -f "$UNSIGNED_APK" ]; then
-  DEST="$OUT_DIR/sidewall-${VERSION}-release-unsigned.apk"
-  cp "$UNSIGNED_APK" "$DEST"
-  echo "==> Built UNSIGNED release APK: $DEST"
-  echo "    NOTE: Android requires a signed APK to install on your phone."
-  echo "    Run ./scripts/init-keystore.sh once to create your personal release signing key,"
-  echo "    or install app/build/outputs/apk/debug/app-debug.apk for quick testing."
+  DEST_APK="$OUT_DIR/sidewall-${VERSION}-release-unsigned.apk"
+  cp "$UNSIGNED_APK" "$DEST_APK"
+  echo "==> Built UNSIGNED release APK: $DEST_APK"
+  echo "    NOTE: Android requires a signed build to install on your phone."
+  echo "    Run ./scripts/init-keystore.sh once to create your personal release signing key."
 else
   echo "ERROR: Expected release APK not found under app/build/outputs/apk/release/" >&2
   exit 1
 fi
+
+if [ -f "$RELEASE_AAB" ]; then
+  DEST_AAB="$OUT_DIR/sidewall-${VERSION}-release.aab"
+  cp "$RELEASE_AAB" "$DEST_AAB"
+fi
+
+python3 -c '
+import hashlib, pathlib, sys
+out_dir = pathlib.Path(sys.argv[1])
+lines = []
+for raw in sys.argv[2:]:
+    if not raw:
+        continue
+    p = pathlib.Path(raw)
+    if not p.is_file():
+        continue
+    h = hashlib.sha256(p.read_bytes()).hexdigest()
+    lines.append(f"{h}  {p.name}")
+    print(f"==> Release artifact ready: {p} ({p.stat().st_size / (1024*1024):.2f} MB)")
+    print(f"    SHA-256: {h}")
+(out_dir / "SHA256SUMS.txt").write_text("\n".join(lines) + "\n")
+' "$OUT_DIR" "$DEST_APK" "$DEST_AAB"
