@@ -147,3 +147,7 @@ To add a real tire photo (e.g., a tough black-on-black tire from your own bike) 
 2. Add the matching ground-truth entry to **both** `fixtures/sidewall/manifest.json` and `app/src/main/assets/samples/manifest.json`.
 3. Add its license/credit line to `fixtures/sidewall/ATTRIBUTIONS.md`.
 4. Run `./scripts/verify.sh` — `FIXTURE_PARITY` checks byte-for-byte SHA-256 parity and `SidewallParserTest` validates your new fixture automatically.
+
+## Versioning policy
+
+Releases use `MAJOR.MINOR.PATCH`. Each spec/milestone ships as a minor bump (`0.2.0`, `0.3.0`, ...). Minor numbers run up to `99` before a major release is forced (`0.99.x` is followed by `1.0.0`). Fixes that add no new feature ship as patch releases (`0.2.1`). Tag `vX.Y.Z` on `main` to trigger the release workflow.
