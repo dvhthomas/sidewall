@@ -8,6 +8,7 @@ local.properties
 .DS_Store
 *.keystore
 *.jks
+keystore.properties
 *.litertlm
 *.task
 captures/

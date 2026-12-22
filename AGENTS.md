@@ -60,6 +60,9 @@ Enforced automatically by `./scripts/verify.sh`, `.githooks/pre-commit`, and `.g
 
 ```bash
 ./scripts/setup-hooks.sh                                         # One-time after clone: wire .githooks/
+./scripts/test.sh                                                # Unit + fixture tests, JaCoCo gate, invariants
+./scripts/build.sh                                               # Android Lint + debug APK
+./scripts/build-release.sh                                       # Signed release APK (env vars or keystore.properties)
 ./scripts/verify.sh                                              # Full verification + build/evidence/latest-report.{md,json}
 ./scripts/verify.sh --fast                                       # Inner-loop check (tests + JaCoCo + invariants)
 ./scripts/make-review-packet.sh <role> <spec-path> [base-ref]    # Build sanitized clean-room packet for an isolated reviewer

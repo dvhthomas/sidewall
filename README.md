@@ -58,21 +58,46 @@ Open the app on your Pixel and tap **Test (14) → Run All** to benchmark **Auto
 
 ---
 
-## Build & Install on Your Pixel
+## Build, Test & Install on Your Pixel
+
+All commands are simple cross-platform scripts (the same one-liners run in GitHub Actions):
 
 ```bash
-# Run pure-Kotlin rules & fixture tests
-./gradlew :core-tire:test
+# One-time after clone: wire local pre-commit hook
+./scripts/setup-hooks.sh
 
-# Build debug APK
-./gradlew :app:assembleDebug
-# Output: app/build/outputs/apk/debug/app-debug.apk
+# Run all unit tests, canonical 14-photo fixture tests, JaCoCo coverage gate, and invariants
+./scripts/test.sh
 
-# Install to a connected Pixel (USB or Wireless Debugging enabled)
-adb install -r app/build/outputs/apk/debug/app-debug.apk
+# Run Android Lint + build installable debug APK (app/build/outputs/apk/debug/app-debug.apk)
+./scripts/build.sh
+
+# Full verification + generate build/evidence/latest-report.{md,json}
+./scripts/verify.sh
 ```
+
+### Building a Signed Release APK for Your Phone
+
+```bash
+# 1. One-time: create your personal gitignored release.keystore + keystore.properties
+./scripts/init-keystore.sh
+
+# 2. Build a signed, installable release APK -> build/release/sidewall-0.1.0-release.apk
+./scripts/build-release.sh
+
+# 3. Install on your Pixel over USB / Wireless Debugging (or copy the APK to your phone and tap it)
+adb install -r build/release/sidewall-0.1.0-release.apk
+```
+
+To build signed release APKs automatically on GitHub Releases whenever you push a `v*` tag, add the 4 `ANDROID_KEYSTORE_*` secrets printed by `./scripts/init-keystore.sh` in your repository settings.
 
 ### Using Local VLM Models on Pixel
 - **Pixel 9 / 10 / 11+ (Gemini Nano via AICore)**: Works out of the box with zero extra APK size. Tap the engine pill at the top-left of the camera screen to check AICore status or trigger the one-time Gemini Nano download.
 - **LiteRT-LM (Gemma 4 E2B / Gemma 3n)**: Download a multimodal `.litertlm` file from Hugging Face (`litert-community`) onto your phone, then open the engine pill and tap **Import local .litertlm model file**.
 - **ML Kit OCR**: Bundled directly in the APK and runs immediately on any Android 8+ phone (3 passes: raw + CLAHE-enhanced + cropped strip).
+
+---
+
+## License
+
+[MIT](LICENSE)

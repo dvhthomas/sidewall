@@ -139,7 +139,7 @@ def check_fixture_parity() -> tuple[dict, list[dict]]:
 def check_secrets_hygiene() -> dict:
     tracked = run_git(["ls-files"]).splitlines()
     bad_exts = (".jks", ".keystore", ".litertlm", ".task", ".p12", ".pem")
-    bad_names = {".env", "local.properties"}
+    bad_names = {".env", "local.properties", "keystore.properties"}
     violations = [
         p
         for p in tracked
