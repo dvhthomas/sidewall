@@ -17,6 +17,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.Lightbulb
+import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -41,7 +42,8 @@ import dev.sidewall.core.FieldGuidance
 @Composable
 fun FieldGuideSheet(
     onCheckWheelRim: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    onOpenSizingHelp: () -> Unit = {}
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
@@ -159,6 +161,18 @@ fun FieldGuideSheet(
                 Icon(Icons.Rounded.Album, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
                 Text("Text worn off? Check Wheel Rim Instead")
+            }
+
+            OutlinedButton(
+                onClick = {
+                    onDismiss()
+                    onOpenSizingHelp()
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Icon(Icons.Rounded.MenuBook, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Tire, Rim & Fit Basics")
             }
 
             OutlinedButton(

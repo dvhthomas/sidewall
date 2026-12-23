@@ -56,6 +56,7 @@ fun SidewallApp(viewModel: SidewallViewModel = viewModel()) {
     var showManualDialog by rememberSaveable { mutableStateOf(false) }
     var showRimDialog by rememberSaveable { mutableStateOf(false) }
     var showFieldGuide by rememberSaveable { mutableStateOf(false) }
+    var showSizingHelp by rememberSaveable { mutableStateOf(false) }
     var showSaveBikeDialog by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(state.pendingShareIntent) {
@@ -99,8 +100,9 @@ fun SidewallApp(viewModel: SidewallViewModel = viewModel()) {
         val analysis = state.analysis
 
         // Proper Android Back button / gesture navigation between state-driven screens
-        BackHandler(enabled = mechanicCard != null || state.showGarage || analysis != null) {
+        BackHandler(enabled = showSizingHelp || mechanicCard != null || state.showGarage || analysis != null) {
             when {
+                showSizingHelp -> showSizingHelp = false
                 mechanicCard != null -> viewModel.closeMechanicCard()
                 state.showGarage -> viewModel.closeGarage()
                 analysis != null -> viewModel.clearResult()
@@ -108,6 +110,10 @@ fun SidewallApp(viewModel: SidewallViewModel = viewModel()) {
         }
 
         when {
+            showSizingHelp -> {
+                SizingHelpScreen(onBack = { showSizingHelp = false })
+            }
+
             mechanicCard != null -> {
                 ShowMechanicScreen(
                     card = mechanicCard,
@@ -169,7 +175,8 @@ fun SidewallApp(viewModel: SidewallViewModel = viewModel()) {
                     onSaveToBike = { showSaveBikeDialog = true },
                     onShowMechanic = { viewModel.openMechanicFromCurrentResult() },
                     onOpenFieldGuide = { showFieldGuide = true },
-                    onCheckRim = { showRimDialog = true }
+                    onCheckRim = { showRimDialog = true },
+                    onOpenSizingHelp = { showSizingHelp = true }
                 )
             }
 
@@ -205,7 +212,8 @@ fun SidewallApp(viewModel: SidewallViewModel = viewModel()) {
         if (showFieldGuide) {
             FieldGuideSheet(
                 onCheckWheelRim = { showRimDialog = true },
-                onDismiss = { showFieldGuide = false }
+                onDismiss = { showFieldGuide = false },
+                onOpenSizingHelp = { showSizingHelp = true }
             )
         }
 

@@ -21,6 +21,7 @@ SCREENS = [
     ("07-result-rim-fallback.png", "Result (Wheel Rim 622-19)", "Lavender Wheel Rim card & tube suggestions"),
     ("05-garage-my-bikes.png", "My Bikes (Garage)", "Color-coded Tire, Valve & Rim chips per wheel"),
     ("06-show-mechanic.png", "Show Mechanic", "Shop-counter card split into Tire, Tube & Rim"),
+    ("08-help-sizing-basics.png", "Help (Tire, Rim & Fit Basics)", "Cross-section diagram, rim bead width, fork clearance & Sheldon Brown link"),
 ]
 
 

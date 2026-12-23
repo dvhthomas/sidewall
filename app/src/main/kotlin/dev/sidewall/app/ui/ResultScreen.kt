@@ -110,7 +110,8 @@ fun ResultScreen(
     onSaveToBike: () -> Unit,
     onShowMechanic: () -> Unit,
     onOpenFieldGuide: () -> Unit,
-    onCheckRim: () -> Unit
+    onCheckRim: () -> Unit,
+    onOpenSizingHelp: () -> Unit = {}
 ) {
     var editing by rememberSaveable(analysis.rawInput) { mutableStateOf(false) }
     var draftText by rememberSaveable(analysis.rawInput) { mutableStateOf(analysis.rawInput) }
@@ -132,6 +133,9 @@ fun ResultScreen(
                         IconButton(onClick = onRescan, enabled = !isScanning) {
                             Icon(Icons.Rounded.Refresh, contentDescription = "Re-scan")
                         }
+                    }
+                    IconButton(onClick = onOpenSizingHelp) {
+                        Icon(Icons.AutoMirrored.Rounded.HelpOutline, contentDescription = "Tire, rim & fit basics")
                     }
                     IconButton(onClick = onOpenEngineSettings) {
                         Icon(Icons.Rounded.AutoAwesome, contentDescription = "AI Engine")
