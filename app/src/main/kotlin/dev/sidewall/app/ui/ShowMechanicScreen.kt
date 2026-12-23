@@ -25,6 +25,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCopy
@@ -61,12 +62,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import dev.sidewall.app.BuildConfig
 import dev.sidewall.core.MechanicCardModel
+import dev.sidewall.core.ShoppingLinkBuilder
 import dev.sidewall.core.WarningSeverity
 import java.io.File
 
@@ -85,6 +89,15 @@ fun ShowMechanicScreen(
 ) {
     @Suppress("DEPRECATION")
     val clipboard = LocalClipboardManager.current
+    val uriHandler = LocalUriHandler.current
+    val shoppingLink = remember(card.shoppingSearchQuery) {
+        ShoppingLinkBuilder.build(
+            query = card.shoppingSearchQuery,
+            storeName = BuildConfig.SHOPPING_STORE_NAME,
+            urlTemplate = BuildConfig.SHOPPING_URL_TEMPLATE,
+            isAffiliate = BuildConfig.SHOPPING_IS_AFFILIATE
+        )
+    }
     var copiedMessage by remember { mutableStateOf<String?>(null) }
     var zoomedPhotoIndex by rememberSaveable { mutableStateOf<Int?>(null) }
 
@@ -294,7 +307,7 @@ fun ShowMechanicScreen(
                 )
             }
 
-            // Offline-safe shopping spec copy buttons
+            // Offline-safe shopping spec copy + browser search buttons
             Button(
                 onClick = {
                     clipboard.setText(AnnotatedString(card.shoppingSearchQuery))
@@ -306,6 +319,25 @@ fun ShowMechanicScreen(
                 Spacer(Modifier.width(8.dp))
                 Text("Copy Shopping Spec")
             }
+
+            OutlinedButton(
+                onClick = { runCatching { uriHandler.openUri(shoppingLink.url) } },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(shoppingLink.buttonLabel)
+            }
+
+            Text(
+                text = if (shoppingLink.isAffiliate) {
+                    "Affiliate link — helps support Sidewall at no extra cost to you. Opens in your browser."
+                } else {
+                    "Opens in your browser when online. Sidewall itself stays 100% offline."
+                },
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
 
             OutlinedButton(
                 onClick = {

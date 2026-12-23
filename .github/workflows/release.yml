@@ -56,6 +56,9 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          SHOPPING_STORE_NAME: ${{ vars.SHOPPING_STORE_NAME }}
+          SHOPPING_URL_TEMPLATE: ${{ vars.SHOPPING_URL_TEMPLATE }}
+          SHOPPING_IS_AFFILIATE: ${{ vars.SHOPPING_IS_AFFILIATE }}
         run: ./scripts/build-release.sh
 
       - name: Upload release artifacts (APK + AAB)

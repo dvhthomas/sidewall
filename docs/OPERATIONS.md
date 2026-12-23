@@ -151,3 +151,14 @@ To add a real tire photo (e.g., a tough black-on-black tire from your own bike) 
 ## Versioning policy
 
 Releases use `MAJOR.MINOR.PATCH`. Each spec/milestone ships as a minor bump (`0.2.0`, `0.3.0`, ...). Minor numbers run up to `99` before a major release is forced (`0.99.x` is followed by `1.0.0`). Fixes that add no new feature ship as patch releases (`0.2.1`). Tag `vX.Y.Z` on `main` to trigger the release workflow.
+
+## Optional store / affiliate link
+
+The **Show Mechanic** screen includes a **Search Online** button that opens the user's browser with the cleaned shopping query (Sidewall itself stays 100% offline with zero `INTERNET` permission).
+
+By default it opens a plain, non-tracking search link. To point it at a bike-shop affiliate program (such as AvantLink, Impact, REI, Jenson USA, or Competitive Cyclist) without touching code, set these optional GitHub repository variables (or local build env vars):
+
+- `SHOPPING_STORE_NAME` — Button label store name (e.g. `Jenson USA` → **Search on Jenson USA**).
+- `SHOPPING_URL_TEMPLATE` — HTTPS URL template containing `{query}` (e.g. `https://www.jensonusa.com/search?q={query}&...`). Non-HTTPS or templates missing `{query}` safely fall back to the default plain search.
+- `SHOPPING_IS_AFFILIATE` — Set to `true` to show the FTC disclosure line directly beneath the button.
+

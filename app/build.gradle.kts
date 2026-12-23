@@ -42,6 +42,16 @@ android {
         versionName = System.getenv("APP_VERSION_NAME")?.takeIf { it.isNotBlank() } ?: "0.1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        fun escapeBuildConfig(raw: String): String =
+            raw.replace("\\", "\\\\").replace("\"", "\\\"")
+
+        val storeName = System.getenv("SHOPPING_STORE_NAME").orEmpty()
+        val urlTemplate = System.getenv("SHOPPING_URL_TEMPLATE").orEmpty()
+        val isAffiliate = System.getenv("SHOPPING_IS_AFFILIATE").equals("true", ignoreCase = true)
+        buildConfigField("String", "SHOPPING_STORE_NAME", "\"${escapeBuildConfig(storeName)}\"")
+        buildConfigField("String", "SHOPPING_URL_TEMPLATE", "\"${escapeBuildConfig(urlTemplate)}\"")
+        buildConfigField("boolean", "SHOPPING_IS_AFFILIATE", isAffiliate.toString())
     }
 
     signingConfigs {
@@ -76,6 +86,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     packaging {
