@@ -32,6 +32,15 @@ jobs:
           if [ -f build/evidence/latest-report.md ]; then
             cat build/evidence/latest-report.md >> "$GITHUB_STEP_SUMMARY"
           fi
+          python3 scripts/publish_ui_previews.py
+
+      - name: Upload UI Screen Previews
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: sidewall-ui-previews
+          path: app/build/reports/ui-previews/
+          if-no-files-found: ignore
 
       - name: Upload Evidence Bundle & Debug APK
         if: always()

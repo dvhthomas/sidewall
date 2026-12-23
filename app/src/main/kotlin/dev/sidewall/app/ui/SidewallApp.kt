@@ -30,7 +30,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.sidewall.core.BikePhotoKind
 
-private val SidewallDarkColors = darkColorScheme(
+internal val SidewallDarkColors = darkColorScheme(
     primary = Color(0xFFD9F95B),
     onPrimary = Color(0xFF151908),
     primaryContainer = Color(0xFF243010),

@@ -119,7 +119,8 @@ fun CameraScreen(
     onOpenManualEntry: () -> Unit,
     onOpenGarage: () -> Unit,
     onOpenFieldGuide: () -> Unit,
-    onDismissError: () -> Unit
+    onDismissError: () -> Unit,
+    previewBackdrop: (@Composable () -> Unit)? = null
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -130,7 +131,8 @@ fun CameraScreen(
 
     var hasCameraPermission by remember {
         mutableStateOf(
-            ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
+            previewBackdrop != null ||
+                ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
                 PackageManager.PERMISSION_GRANTED
         )
     }
@@ -207,43 +209,47 @@ fun CameraScreen(
             .background(Color.Black)
     ) {
         if (hasCameraPermission) {
-            AndroidView(
-                modifier = Modifier.fillMaxSize(),
-                factory = { ctx ->
-                    val previewView = PreviewView(ctx).apply {
-                        scaleType = PreviewView.ScaleType.FILL_CENTER
-                    }
-                    val providerFuture = ProcessCameraProvider.getInstance(ctx)
-                    providerFuture.addListener({
-                        val provider = providerFuture.get()
-                        cameraProvider = provider
-                        if (disposed.get()) return@addListener
-                        val preview = Preview.Builder().build().also {
-                            it.surfaceProvider = previewView.surfaceProvider
+            if (previewBackdrop != null) {
+                previewBackdrop()
+            } else {
+                AndroidView(
+                    modifier = Modifier.fillMaxSize(),
+                    factory = { ctx ->
+                        val previewView = PreviewView(ctx).apply {
+                            scaleType = PreviewView.ScaleType.FILL_CENTER
                         }
-                        runCatching {
-                            provider.unbindAll()
-                            camera = provider.bindToLifecycle(
-                                lifecycleOwner,
-                                CameraSelector.DEFAULT_BACK_CAMERA,
-                                preview,
-                                imageCapture,
-                                imageAnalysis
-                            )
-                        }
-                    }, ContextCompat.getMainExecutor(ctx))
+                        val providerFuture = ProcessCameraProvider.getInstance(ctx)
+                        providerFuture.addListener({
+                            val provider = providerFuture.get()
+                            cameraProvider = provider
+                            if (disposed.get()) return@addListener
+                            val preview = Preview.Builder().build().also {
+                                it.surfaceProvider = previewView.surfaceProvider
+                            }
+                            runCatching {
+                                provider.unbindAll()
+                                camera = provider.bindToLifecycle(
+                                    lifecycleOwner,
+                                    CameraSelector.DEFAULT_BACK_CAMERA,
+                                    preview,
+                                    imageCapture,
+                                    imageAnalysis
+                                )
+                            }
+                        }, ContextCompat.getMainExecutor(ctx))
 
-                    previewView.setOnTouchListener { _, event ->
-                        if (event.action == MotionEvent.ACTION_UP) {
-                            val point = previewView.meteringPointFactory.createPoint(event.x, event.y)
-                            val action = FocusMeteringAction.Builder(point).build()
-                            camera?.cameraControl?.startFocusAndMetering(action)
+                        previewView.setOnTouchListener { _, event ->
+                            if (event.action == MotionEvent.ACTION_UP) {
+                                val point = previewView.meteringPointFactory.createPoint(event.x, event.y)
+                                val action = FocusMeteringAction.Builder(point).build()
+                                camera?.cameraControl?.startFocusAndMetering(action)
+                            }
+                            true
                         }
-                        true
+                        previewView
                     }
-                    previewView
-                }
-            )
+                )
+            }
 
             // Sidewall alignment strip overlay (lights up blue on text, green on size lock)
             Canvas(modifier = Modifier.fillMaxSize()) {
