@@ -54,9 +54,7 @@ fun SidewallApp(viewModel: SidewallViewModel = viewModel()) {
     var showSamplesSheet by rememberSaveable { mutableStateOf(false) }
     var showEngineSheet by rememberSaveable { mutableStateOf(false) }
     var showManualDialog by rememberSaveable { mutableStateOf(false) }
-    var showRimDialog by rememberSaveable { mutableStateOf(false) }
-    var showFieldGuide by rememberSaveable { mutableStateOf(false) }
-    var showSizingHelp by rememberSaveable { mutableStateOf(false) }
+    var activeHelpTab by rememberSaveable { mutableStateOf<HelpTab?>(null) }
     var showSaveBikeDialog by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(state.pendingShareIntent) {
@@ -100,9 +98,9 @@ fun SidewallApp(viewModel: SidewallViewModel = viewModel()) {
         val analysis = state.analysis
 
         // Proper Android Back button / gesture navigation between state-driven screens
-        BackHandler(enabled = showSizingHelp || mechanicCard != null || state.showGarage || analysis != null) {
+        BackHandler(enabled = activeHelpTab != null || mechanicCard != null || state.showGarage || analysis != null) {
             when {
-                showSizingHelp -> showSizingHelp = false
+                activeHelpTab != null -> activeHelpTab = null
                 mechanicCard != null -> viewModel.closeMechanicCard()
                 state.showGarage -> viewModel.closeGarage()
                 analysis != null -> viewModel.clearResult()
@@ -110,13 +108,20 @@ fun SidewallApp(viewModel: SidewallViewModel = viewModel()) {
         }
 
         when {
-            showSizingHelp -> {
+            activeHelpTab != null -> {
                 SizingHelpScreen(
-                    onBack = { showSizingHelp = false },
+                    onBack = { activeHelpTab = null },
+                    initialTab = activeHelpTab!!,
                     activeModelLabel = state.selectedEngine.label,
+                    sampleCount = state.sampleFixtures.size,
+                    onCheckWheelRim = { showManualDialog = true },
                     onOpenAdvancedEngine = {
                         viewModel.refreshStatuses()
                         showEngineSheet = true
+                    },
+                    onOpenSamples = {
+                        activeHelpTab = null
+                        showSamplesSheet = true
                     }
                 )
             }
@@ -181,9 +186,9 @@ fun SidewallApp(viewModel: SidewallViewModel = viewModel()) {
                     },
                     onSaveToBike = { showSaveBikeDialog = true },
                     onShowMechanic = { viewModel.openMechanicFromCurrentResult() },
-                    onOpenFieldGuide = { showFieldGuide = true },
-                    onCheckRim = { showRimDialog = true },
-                    onOpenSizingHelp = { showSizingHelp = true }
+                    onOpenFieldGuide = { activeHelpTab = HelpTab.HOW_TO_SCAN },
+                    onCheckRim = { showManualDialog = true },
+                    onOpenSizingHelp = { activeHelpTab = HelpTab.SIZING_BASICS }
                 )
             }
 
@@ -210,18 +215,10 @@ fun SidewallApp(viewModel: SidewallViewModel = viewModel()) {
                     },
                     onOpenManualEntry = { showManualDialog = true },
                     onOpenGarage = { viewModel.openGarage() },
-                    onOpenFieldGuide = { showFieldGuide = true },
+                    onOpenFieldGuide = { activeHelpTab = HelpTab.HOW_TO_SCAN },
                     onDismissError = { viewModel.clearError() }
                 )
             }
-        }
-
-        if (showFieldGuide) {
-            FieldGuideSheet(
-                onCheckWheelRim = { showRimDialog = true },
-                onDismiss = { showFieldGuide = false },
-                onOpenSizingHelp = { showSizingHelp = true }
-            )
         }
 
         if (showSaveBikeDialog) {
@@ -269,18 +266,18 @@ fun SidewallApp(viewModel: SidewallViewModel = viewModel()) {
             var typed by rememberSaveable { mutableStateOf("") }
             AlertDialog(
                 onDismissRequest = { showManualDialog = false },
-                title = { Text("Enter Tire or Rim Marking") },
+                title = { Text("Type a Tire or Rim Size") },
                 text = {
                     Column {
                         Text(
-                            "Type whatever you see—ETRTO (37-622), French (700x28C, 650B 47), Imperial (26 x 1 3/8, 29er 2.25), or a wheel rim stamp (622x19C).",
+                            "Type any number you see on the tire (like 37-622, 700x28C, 26 x 1 3/8) or metal rim (like 622-19).",
                             style = MaterialTheme.typography.bodySmall
                         )
                         Spacer(Modifier.height(10.dp))
                         OutlinedTextField(
                             value = typed,
                             onValueChange = { typed = it },
-                            placeholder = { Text("e.g. 26 x 1 3/8, 29er 2.25, or 622x19C") },
+                            placeholder = { Text("e.g. 37-622, 700x35C, or 622-19") },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
                         )
@@ -294,49 +291,11 @@ fun SidewallApp(viewModel: SidewallViewModel = viewModel()) {
                             showManualDialog = false
                         }
                     ) {
-                        Text("Decode")
+                        Text("Look up")
                     }
                 },
                 dismissButton = {
                     TextButton(onClick = { showManualDialog = false }) { Text("Cancel") }
-                }
-            )
-        }
-
-        if (showRimDialog) {
-            var rimText by rememberSaveable { mutableStateOf("") }
-            AlertDialog(
-                onDismissRequest = { showRimDialog = false },
-                title = { Text("Check Wheel Rim Marking") },
-                text = {
-                    Column {
-                        Text(
-                            "Look for a small sticker or stamp on the metal rim itself — like 622-19, 559-21, or 584×25. That gives your wheel size even when the tire text is worn off.",
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                        Spacer(Modifier.height(10.dp))
-                        OutlinedTextField(
-                            value = rimText,
-                            onValueChange = { rimText = it },
-                            placeholder = { Text("e.g. ETRTO 622x19C or 559-21") },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
-                },
-                confirmButton = {
-                    Button(
-                        enabled = rimText.isNotBlank(),
-                        onClick = {
-                            viewModel.analyzeRimInput(rimText)
-                            showRimDialog = false
-                        }
-                    ) {
-                        Text("Decode Rim")
-                    }
-                },
-                dismissButton = {
-                    TextButton(onClick = { showRimDialog = false }) { Text("Cancel") }
                 }
             )
         }

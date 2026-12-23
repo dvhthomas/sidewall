@@ -1,6 +1,8 @@
 package dev.sidewall.app.ui
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -17,49 +19,72 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Straighten
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import dev.sidewall.app.BuildConfig
+import dev.sidewall.core.FieldGuidance
 import dev.sidewall.core.GuideCategory
 import dev.sidewall.core.SizingBasicsGuide
 import dev.sidewall.core.SizingGuideTopic
+
+enum class HelpTab(val title: String) {
+    HOW_TO_SCAN("How to Scan"),
+    SIZING_BASICS("Sizing Basics"),
+    APP_INFO("App Info")
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SizingHelpScreen(
     onBack: () -> Unit,
+    initialTab: HelpTab = HelpTab.SIZING_BASICS,
     activeModelLabel: String = "Auto (Pixel Gemini Nano · On-device OCR)",
-    onOpenAdvancedEngine: (() -> Unit)? = null
+    sampleCount: Int = 14,
+    onCheckWheelRim: (() -> Unit)? = null,
+    onOpenAdvancedEngine: (() -> Unit)? = null,
+    onOpenSamples: (() -> Unit)? = null
 ) {
-    val uriHandler = LocalUriHandler.current
+    var selectedTab by rememberSaveable(initialTab) { mutableIntStateOf(initialTab.ordinal) }
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Tire, Rim & Fit Basics") },
+                title = { Text("Help & Info") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
@@ -72,117 +97,282 @@ fun SizingHelpScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
+            TabRow(selectedTabIndex = selectedTab) {
+                HelpTab.entries.forEachIndexed { idx, tab ->
+                    Tab(
+                        selected = selectedTab == idx,
+                        onClick = { selectedTab = idx },
+                        text = { Text(tab.title, maxLines = 1) }
+                    )
+                }
+            }
+
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                when (HelpTab.entries[selectedTab]) {
+                    HelpTab.HOW_TO_SCAN -> HowToScanContent(
+                        onCheckWheelRim = onCheckWheelRim,
+                        onBack = onBack
+                    )
+                    HelpTab.SIZING_BASICS -> SizingBasicsContent()
+                    HelpTab.APP_INFO -> AppInfoContent(
+                        activeModelLabel = activeModelLabel,
+                        sampleCount = sampleCount,
+                        onOpenAdvancedEngine = onOpenAdvancedEngine,
+                        onOpenSamples = onOpenSamples
+                    )
+                }
+                Spacer(Modifier.height(24.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun HowToScanContent(
+    onCheckWheelRim: (() -> Unit)?,
+    onBack: () -> Unit
+) {
+    Text(
+        text = "Here are the two kinds of tire markings you'll see on a sidewall:",
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
+
+    for (example in FieldGuidance.visualExamples) {
+        val bmp = rememberDecodedAssetBitmap("samples/${example.sampleAssetFile}", maxEdgePx = 720)
+        Card(
+            shape = RoundedCornerShape(14.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(modifier = Modifier.padding(12.dp)) {
+                if (bmp != null) {
+                    Image(
+                        bitmap = bmp.asImageBitmap(),
+                        contentDescription = example.title,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(110.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(Color.Black)
+                    )
+                    Spacer(Modifier.height(8.dp))
+                }
+                Text(
+                    text = "${example.title} — e.g. ${example.sampleMarking}",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = example.subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+
+    Text(
+        text = "Quick Valve Check",
+        style = MaterialTheme.typography.titleMedium,
+        fontWeight = FontWeight.Bold
+    )
+    ValveVisualComparisonRow()
+
+    Text(
+        text = "Scanning Tips",
+        style = MaterialTheme.typography.titleMedium,
+        fontWeight = FontWeight.Bold
+    )
+    for (tip in FieldGuidance.huntTips) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.Top
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Lightbulb,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier
+                    .padding(top = 2.dp)
+                    .size(18.dp)
+            )
+            Spacer(Modifier.width(10.dp))
+            Column {
+                Text(
+                    text = tip.title,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    text = tip.detail,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+
+    if (onCheckWheelRim != null) {
+        Button(
+            onClick = {
+                onBack()
+                onCheckWheelRim()
+            },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("Text worn off? Type rim or tire size")
+        }
+    }
+}
+
+@Composable
+private fun SizingBasicsContent() {
+    val uriHandler = LocalUriHandler.current
+
+    Text(
+        text = "A plain-English guide to how tire width, wheel rim inner width, and frame clearance fit together.",
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
+
+    TireRimFitDiagramCard()
+
+    for (topic in SizingBasicsGuide.topics) {
+        SizingTopicCard(topic = topic)
+    }
+
+    val article = SizingBasicsGuide.sourceArticle
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+        shape = RoundedCornerShape(16.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = Icons.Rounded.MenuBook,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(20.dp)
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = "Key Reference Article",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+            }
             Text(
-                text = "A quick plain-English guide to how tire width, wheel rim inner width, and frame clearance fit together.",
-                style = MaterialTheme.typography.bodyMedium,
+                text = "${article.title} — ${article.author}",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold
+            )
+            Text(
+                text = article.description,
+                style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-
-            // Visual cross-section diagram of Fork, Tire Width, Inner Tube, and Rim Inner Bead Width
-            TireRimFitDiagramCard()
-
-            for (topic in SizingBasicsGuide.topics) {
-                SizingTopicCard(topic = topic)
-            }
-
-            // Key source article (Sheldon Brown)
-            val article = SizingBasicsGuide.sourceArticle
-            Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-                shape = RoundedCornerShape(16.dp),
+            Button(
+                onClick = { runCatching { uriHandler.openUri(article.url) } },
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Rounded.MenuBook,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            text = "Key Reference Article",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                    Text(
-                        text = "${article.title} — ${article.author}",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Text(
-                        text = article.description,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Text(
-                        text = article.url,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.secondary
-                    )
-                    Button(
-                        onClick = { runCatching { uriHandler.openUri(article.url) } },
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(Modifier.width(8.dp))
+                Text("Open Article in Browser")
+            }
+            Text(
+                text = "Opens in your phone's browser when online. Sidewall itself stays 100% offline.",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@Composable
+private fun AppInfoContent(
+    activeModelLabel: String,
+    sampleCount: Int,
+    onOpenAdvancedEngine: (() -> Unit)?,
+    onOpenSamples: (() -> Unit)?
+) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+        shape = RoundedCornerShape(16.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(
+                text = "About Sidewall",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold
+            )
+            AppInfoRow("Version", BuildConfig.VERSION_NAME)
+            AppInfoRow("Reading model", activeModelLabel)
+            AppInfoRow("License", "MIT License (Open Source)")
+            AppInfoRow("Privacy", "100% offline · No internet permission")
+            AppInfoRow("Account", "None required")
+        }
+    }
+
+    if (onOpenAdvancedEngine != null || onOpenSamples != null) {
+        Card(
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+            shape = RoundedCornerShape(16.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = "Developer & Testing Tools",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = "Optional tools for testing on-device reading engines or sample tire photos. Most riders never need these.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                HorizontalDivider()
+                if (onOpenAdvancedEngine != null) {
+                    OutlinedButton(
+                        onClick = onOpenAdvancedEngine,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Text("Open Article in Browser")
+                        Text("On-device reader settings")
                     }
-                    Text(
-                        text = "Opens in your phone's browser when online. Sidewall itself stays 100% offline.",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
                 }
-            }
-
-            // Optional App Info card (version, active model, license, privacy)
-            Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Text(
-                        text = "App Info",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-                    AppInfoRow("Version", BuildConfig.VERSION_NAME)
-                    AppInfoRow("Reading model", activeModelLabel)
-                    AppInfoRow("License", "MIT License (Open Source)")
-                    AppInfoRow("Privacy", "100% offline · No internet permission")
-                    if (onOpenAdvancedEngine != null) {
-                        TextButton(
-                            onClick = onOpenAdvancedEngine,
-                            modifier = Modifier.align(Alignment.End)
-                        ) {
-                            Text(
-                                text = "Advanced reader settings",
-                                style = MaterialTheme.typography.labelMedium
-                            )
-                        }
+                if (onOpenSamples != null) {
+                    TextButton(
+                        onClick = onOpenSamples,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Sample photo validation bench ($sampleCount)")
                     }
                 }
             }
-
-            Spacer(Modifier.height(24.dp))
         }
     }
 }
@@ -236,7 +426,6 @@ private fun TireRimFitDiagramCard() {
                 val rimColor = Color(0xFFC5B3FF)
                 val forkColor = Color(0xFFFFB74D)
 
-                // Fork / frame blades on left and right
                 val forkHalfGap = size.width * 0.28f
                 val forkTop = size.height * 0.08f
                 val forkBottom = size.height * 0.88f
@@ -244,7 +433,6 @@ private fun TireRimFitDiagramCard() {
                 drawLine(forkColor, Offset(cx + forkHalfGap, forkTop), Offset(cx + forkHalfGap, forkBottom), strokeWidth = 10f, cap = StrokeCap.Round)
                 drawLine(forkColor, Offset(cx - forkHalfGap, forkTop), Offset(cx + forkHalfGap, forkTop), strokeWidth = 10f, cap = StrokeCap.Round)
 
-                // Tire casing (outer rounded arc)
                 val tireW = size.width * 0.34f
                 val tireH = size.height * 0.56f
                 drawArc(
@@ -257,7 +445,6 @@ private fun TireRimFitDiagramCard() {
                     style = Stroke(width = 11f, cap = StrokeCap.Round)
                 )
 
-                // Inner tube inside tire
                 val tubeW = tireW * 0.72f
                 val tubeH = tireH * 0.72f
                 drawOval(
@@ -267,7 +454,6 @@ private fun TireRimFitDiagramCard() {
                     style = Stroke(width = 5f)
                 )
 
-                // Metal rim U-channel (inner bead width)
                 val rimHalf = size.width * 0.11f
                 val rimTop = size.height * 0.66f
                 val rimBot = size.height * 0.90f
@@ -275,7 +461,6 @@ private fun TireRimFitDiagramCard() {
                 drawLine(rimColor, Offset(cx + rimHalf, rimTop), Offset(cx + rimHalf, rimBot), strokeWidth = 8f, cap = StrokeCap.Round)
                 drawLine(rimColor, Offset(cx - rimHalf, rimBot), Offset(cx + rimHalf, rimBot), strokeWidth = 8f, cap = StrokeCap.Round)
 
-                // Inner rim width measurement line
                 drawLine(rimColor.copy(alpha = 0.75f), Offset(cx - rimHalf + 10f, rimTop + 10f), Offset(cx + rimHalf - 10f, rimTop + 10f), strokeWidth = 3f)
             }
             Row(

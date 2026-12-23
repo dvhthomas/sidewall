@@ -311,13 +311,13 @@ fun ShowMechanicScreen(
             Button(
                 onClick = {
                     clipboard.setText(AnnotatedString(card.shoppingSearchQuery))
-                    copiedMessage = "Copied shopping search: ${card.shoppingSearchQuery}"
+                    copiedMessage = "Copied: ${card.shoppingSearchQuery}"
                 },
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
-                Text("Copy Shopping Spec")
+                Text("Copy Size")
             }
 
             OutlinedButton(
