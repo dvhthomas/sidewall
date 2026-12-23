@@ -137,9 +137,6 @@ fun ResultScreen(
                     IconButton(onClick = onOpenSizingHelp) {
                         Icon(Icons.AutoMirrored.Rounded.HelpOutline, contentDescription = "Tire, rim & fit basics")
                     }
-                    IconButton(onClick = onOpenEngineSettings) {
-                        Icon(Icons.Rounded.AutoAwesome, contentDescription = "AI Engine")
-                    }
                 }
             )
         }

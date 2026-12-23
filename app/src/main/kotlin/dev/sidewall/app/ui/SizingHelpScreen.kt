@@ -29,6 +29,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -41,6 +42,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import dev.sidewall.app.BuildConfig
 import dev.sidewall.core.GuideCategory
 import dev.sidewall.core.SizingBasicsGuide
 import dev.sidewall.core.SizingGuideTopic
@@ -48,7 +50,9 @@ import dev.sidewall.core.SizingGuideTopic
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SizingHelpScreen(
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    activeModelLabel: String = "Auto (Pixel Gemini Nano · On-device OCR)",
+    onOpenAdvancedEngine: (() -> Unit)? = null
 ) {
     val uriHandler = LocalUriHandler.current
 
@@ -145,8 +149,63 @@ fun SizingHelpScreen(
                 }
             }
 
+            // Optional App Info card (version, active model, license, privacy)
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = "App Info",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    AppInfoRow("Version", BuildConfig.VERSION_NAME)
+                    AppInfoRow("Reading model", activeModelLabel)
+                    AppInfoRow("License", "MIT License (Open Source)")
+                    AppInfoRow("Privacy", "100% offline · No internet permission")
+                    if (onOpenAdvancedEngine != null) {
+                        TextButton(
+                            onClick = onOpenAdvancedEngine,
+                            modifier = Modifier.align(Alignment.End)
+                        ) {
+                            Text(
+                                text = "Advanced reader settings",
+                                style = MaterialTheme.typography.labelMedium
+                            )
+                        }
+                    }
+                }
+            }
+
             Spacer(Modifier.height(24.dp))
         }
+    }
+}
+
+@Composable
+private fun AppInfoRow(label: String, value: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.Top
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(Modifier.width(12.dp))
+        Text(
+            text = value,
+            style = MaterialTheme.typography.bodySmall,
+            fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.onSurface
+        )
     }
 }
 

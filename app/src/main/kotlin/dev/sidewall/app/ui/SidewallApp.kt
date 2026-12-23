@@ -111,7 +111,14 @@ fun SidewallApp(viewModel: SidewallViewModel = viewModel()) {
 
         when {
             showSizingHelp -> {
-                SizingHelpScreen(onBack = { showSizingHelp = false })
+                SizingHelpScreen(
+                    onBack = { showSizingHelp = false },
+                    activeModelLabel = state.selectedEngine.label,
+                    onOpenAdvancedEngine = {
+                        viewModel.refreshStatuses()
+                        showEngineSheet = true
+                    }
+                )
             }
 
             mechanicCard != null -> {
