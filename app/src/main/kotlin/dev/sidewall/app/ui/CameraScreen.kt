@@ -422,85 +422,103 @@ fun CameraScreen(
                 }
             }
 
-            // Row 2: its own row so the label never truncates on narrow screens / large fonts
-            Surface(
-                onClick = onOpenFieldGuide,
-                modifier = Modifier.heightIn(min = 48.dp),
-                shape = RoundedCornerShape(20.dp),
-                color = Color(0xCC181A1F)
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically
+            val whereToLookPill: @Composable () -> Unit = {
+                Surface(
+                    onClick = onOpenFieldGuide,
+                    modifier = Modifier.heightIn(min = 48.dp),
+                    shape = RoundedCornerShape(20.dp),
+                    color = Color(0xCC181A1F)
                 ) {
-                    Icon(
-                        Icons.AutoMirrored.Rounded.HelpOutline,
-                        contentDescription = null,
-                        tint = Color(0xFFE6FF5C),
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(Modifier.width(5.dp))
-                    Text(
-                        text = "Where to look?",
-                        color = Color(0xFFE6FF5C),
-                        style = MaterialTheme.typography.labelLarge,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            Icons.AutoMirrored.Rounded.HelpOutline,
+                            contentDescription = null,
+                            tint = Color(0xFFE6FF5C),
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(Modifier.width(5.dp))
+                        Text(
+                            text = "Where to look?",
+                            color = Color(0xFFE6FF5C),
+                            style = MaterialTheme.typography.labelLarge,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
             }
 
-            // Live viewfinder feedback pill (card/ID scanner style)
-            if (hasCameraPermission) {
-                when (liveScanHint) {
-                    is LiveScanHint.SizeLocked -> {
-                        Surface(
-                            onClick = { onAcceptLiveLock(liveScanHint.rawText) },
-                            shape = RoundedCornerShape(14.dp),
-                            color = Color(0xEE1B3A24),
-                            modifier = Modifier
-                                .align(Alignment.CenterHorizontally)
-                                .heightIn(min = 48.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically
+            val liveHintBadge: @Composable () -> Unit = {
+                if (hasCameraPermission) {
+                    when (liveScanHint) {
+                        is LiveScanHint.SizeLocked -> {
+                            Surface(
+                                onClick = { onAcceptLiveLock(liveScanHint.rawText) },
+                                shape = RoundedCornerShape(14.dp),
+                                color = Color(0xEE1B3A24),
+                                modifier = Modifier.heightIn(min = 48.dp)
                             ) {
-                                Icon(
-                                    Icons.Rounded.CheckCircle,
-                                    contentDescription = null,
-                                    tint = Color(0xFF7CE89B),
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(Modifier.width(6.dp))
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        Icons.Rounded.CheckCircle,
+                                        contentDescription = null,
+                                        tint = Color(0xFF7CE89B),
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(
+                                        text = "Spotted ${liveScanHint.displayLabel} — tap to open",
+                                        color = Color.White,
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
+
+                        LiveScanHint.TextSpotted -> {
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = Color(0xDD173142)
+                            ) {
                                 Text(
-                                    text = "Spotted ${liveScanHint.displayLabel} — tap to open or snap photo",
-                                    color = Color.White,
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.Bold,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis
+                                    text = "Text spotted — hold steady",
+                                    color = Color(0xFFD2F0FF),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                                 )
                             }
                         }
-                    }
 
-                    LiveScanHint.TextSpotted -> {
-                        Surface(
-                            shape = RoundedCornerShape(14.dp),
-                            color = Color(0xDD173142),
-                            modifier = Modifier.align(Alignment.CenterHorizontally)
-                        ) {
-                            Text(
-                                text = "Text spotted — hold steady or spin wheel slightly",
-                                color = Color(0xFFD2F0FF),
-                                style = MaterialTheme.typography.labelMedium,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                            )
-                        }
+                        LiveScanHint.Idle -> Unit
                     }
+                }
+            }
 
-                    LiveScanHint.Idle -> Unit
+            if (isLandscape) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    whereToLookPill()
+                    liveHintBadge()
+                }
+            } else {
+                whereToLookPill()
+                Box(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    liveHintBadge()
                 }
             }
 

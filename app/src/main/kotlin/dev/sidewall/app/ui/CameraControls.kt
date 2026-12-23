@@ -104,9 +104,9 @@ import java.util.concurrent.atomic.AtomicLong
 
 internal fun cameraTip(torchOn: Boolean): String =
     if (torchOn) {
-        "Tilt phone slightly so light rakes sideways across raised black lettering."
+        "Tilt slightly so light rakes sideways across raised text"
     } else {
-        "Hold near tire text inside the yellow box • Tap to focus • Turn on flash for dark rubber."
+        "Line up tire text · Tap to focus · Flash helps on black rubber"
     }
 
 internal val RAIL_WIDTH = 96.dp

@@ -114,11 +114,14 @@ fun ResultScreen(
 ) {
     var editing by rememberSaveable(analysis.rawInput) { mutableStateOf(false) }
     var draftText by rememberSaveable(analysis.rawInput) { mutableStateOf(analysis.rawInput) }
+    var showTireDetails by rememberSaveable(analysis.rawInput) { mutableStateOf(false) }
+    var showTubeDetails by rememberSaveable(analysis.rawInput) { mutableStateOf(false) }
+    var showValveGuide by rememberSaveable(analysis.rawInput) { mutableStateOf(false) }
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(activeFixture?.id ?: "Tire & Tube Result", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                title = { Text(activeFixture?.id ?: "Scan Result", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back to camera")
@@ -197,7 +200,7 @@ fun ResultScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(210.dp)
+                        .height(190.dp)
                         .clip(RoundedCornerShape(16.dp))
                         .background(Color.Black)
                 ) {
@@ -220,7 +223,7 @@ fun ResultScreen(
                     FilterChip(
                         selected = showEnhancedPreview,
                         onClick = onToggleEnhanced,
-                        label = { Text(if (showEnhancedPreview) "CLAHE Enhanced" else "Original") },
+                        label = { Text(if (showEnhancedPreview) "Enhanced" else "Original") },
                         leadingIcon = {
                             Icon(Icons.Rounded.Contrast, contentDescription = null, modifier = Modifier.size(16.dp))
                         },
@@ -236,7 +239,6 @@ fun ResultScreen(
                 }
             }
 
-            // Primary tire card, wheel-rim fallback card, or guided "no size found" prompt
             val tire = analysis.primaryTire
             val rim = rimAnalysis?.rimSpec
             val activeWarnings = if (tire != null) analysis.warnings else rimAnalysis?.warnings.orEmpty() + analysis.warnings
@@ -274,73 +276,144 @@ fun ResultScreen(
                 }
             }
 
+            // ── SECTION 1: TIRE (or WHEEL RIM fallback) ─────────────────────
             if (tire != null) {
+                val friendlySubtitle = buildList {
+                    tire.equivalentLabels.french?.let { add(it) } ?: add(tire.equivalentLabels.imperial)
+                    add("${tire.widthMm} mm wide")
+                }.joinToString(" · ")
+
                 Card(
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = PartKind.TIRE.cardTint),
+                    shape = RoundedCornerShape(18.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
-                        Text(
-                            text = if (tire.confidence == MatchConfidence.EXACT) {
-                                "YOUR TIRE SIZE (ISO / ETRTO)"
-                            } else {
-                                "YOUR TIRE SIZE • ${tire.confidence.label.uppercase()}"
-                            },
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
-                        )
-                        Spacer(Modifier.height(4.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            PartBadge(kind = PartKind.TIRE)
+                            Surface(
+                                shape = RoundedCornerShape(999.dp),
+                                color = if (tire.confidence == MatchConfidence.EXACT) {
+                                    Color(0xFF1B5E20)
+                                } else {
+                                    Color(0xFF8A4B08)
+                                }
+                            ) {
+                                Text(
+                                    text = if (tire.confidence == MatchConfidence.EXACT) "Confirmed" else "Best guess",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
+
+                        Spacer(Modifier.height(10.dp))
                         Text(
                             text = tire.etrtoCode,
                             style = MaterialTheme.typography.displaySmall,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                            fontWeight = FontWeight.ExtraBold,
+                            color = PartKind.TIRE.contentColor
                         )
+                        Spacer(Modifier.height(2.dp))
                         Text(
-                            text = "${tire.widthMm} mm wide • ${tire.bsdMm} mm bead-seat diameter",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                            text = friendlySubtitle,
+                            style = MaterialTheme.typography.titleSmall,
+                            color = PartKind.TIRE.contentColor.copy(alpha = 0.9f)
                         )
-                        Spacer(Modifier.height(12.dp))
-                        HorizontalDivider(color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.2f))
-                        Spacer(Modifier.height(10.dp))
 
-                        EquivalentRow("Wheel class", tire.equivalentLabels.wheelClass)
-                        tire.equivalentLabels.french?.let { EquivalentRow("French size", it) }
-                        EquivalentRow("Imperial", tire.equivalentLabels.imperial)
-                        EquivalentRow("Read from sidewall", "${tire.sourceMarking} (${tire.sourceSystem.displayName})")
+                        analysis.pressure?.let { p ->
+                            Spacer(Modifier.height(10.dp))
+                            val psiText = if (p.minPsi != null && p.maxPsi != null) {
+                                "${p.minPsi}–${p.maxPsi} PSI"
+                            } else {
+                                "Max ${p.maxPsi ?: p.minPsi} PSI"
+                            }
+                            val barText = if (p.minBar != null && p.maxBar != null) {
+                                "${p.minBar}–${p.maxBar} bar"
+                            } else {
+                                "${p.maxBar ?: p.minBar} bar"
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = Color(0x33000000)
+                            ) {
+                                Text(
+                                    text = "Tire pressure: $psiText ($barText)",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = PartKind.TIRE.contentColor,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                )
+                            }
+                        }
+
+                        Spacer(Modifier.height(8.dp))
+                        HorizontalDivider(color = PartKind.TIRE.contentColor.copy(alpha = 0.16f))
+                        ExpandableDetailsToggle(
+                            label = if (showTireDetails) "Hide tire numbers" else "More tire numbers",
+                            expanded = showTireDetails,
+                            onToggle = { showTireDetails = !showTireDetails },
+                            contentColor = PartKind.TIRE.contentColor.copy(alpha = 0.85f)
+                        )
+                        if (showTireDetails) {
+                            Spacer(Modifier.height(4.dp))
+                            EquivalentRow("Wheel class", tire.equivalentLabels.wheelClass)
+                            tire.equivalentLabels.french?.let { EquivalentRow("French size", it) }
+                            EquivalentRow("Imperial", tire.equivalentLabels.imperial)
+                            EquivalentRow("Bead-seat diameter", "${tire.bsdMm} mm")
+                            EquivalentRow("Read from sidewall", "${tire.sourceMarking} (${tire.sourceSystem.displayName})")
+                        }
                     }
                 }
             } else if (rim != null) {
                 Card(
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
-                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = PartKind.WHEEL_RIM.cardTint),
+                    shape = RoundedCornerShape(18.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
-                        Text(
-                            text = "WHEEL RIM FALLBACK (DIAMETER LOCKED)",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f)
-                        )
-                        Spacer(Modifier.height(4.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            PartBadge(kind = PartKind.WHEEL_RIM)
+                            Surface(
+                                shape = RoundedCornerShape(999.dp),
+                                color = Color(0xFF8A4B08)
+                            ) {
+                                Text(
+                                    text = "Rim only",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
+                        Spacer(Modifier.height(10.dp))
                         Text(
                             text = rim.etrtoRimCode,
                             style = MaterialTheme.typography.displaySmall,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer
+                            fontWeight = FontWeight.ExtraBold,
+                            color = PartKind.WHEEL_RIM.contentColor
                         )
+                        Spacer(Modifier.height(2.dp))
                         Text(
-                            text = "${rim.beadSeatDiameterMm} mm rim diameter • ${rim.innerRimWidthMm} mm inner rim width",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer
+                            text = "${rim.beadSeatDiameterMm} mm metal rim · ${rim.innerRimWidthMm} mm inner width",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = PartKind.WHEEL_RIM.contentColor.copy(alpha = 0.9f)
                         )
                         Spacer(Modifier.height(8.dp))
                         Text(
-                            text = "Typical tire widths on this rim: ${rim.recommendedTireWidthRangeMm.first}–${rim.recommendedTireWidthRangeMm.last} mm (confirm width visually).",
+                            text = "This locks in wheel size. Check your tire visually — this rim usually fits ${rim.recommendedTireWidthRangeMm.first}–${rim.recommendedTireWidthRangeMm.last} mm tires.",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer
+                            color = PartKind.WHEEL_RIM.contentColor.copy(alpha = 0.85f)
                         )
                     }
                 }
@@ -352,13 +425,13 @@ fun ResultScreen(
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
                         Text(
-                            "No tire size marking found in this photo",
+                            "Couldn't spot a tire size yet",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold
                         )
                         Spacer(Modifier.height(6.dp))
                         Text(
-                            "Spin the wheel slowly, wipe dusty black lettering with a wet finger, or check the other tire. If tire text is completely worn off, check the wheel rim stamp (like 622x19C).",
+                            "Spin the wheel slowly, wipe dusty lettering with a wet finger, or check the metal rim stamp (like 622-19).",
                             style = MaterialTheme.typography.bodyMedium
                         )
                         Spacer(Modifier.height(12.dp))
@@ -386,7 +459,7 @@ fun ResultScreen(
                 }
             }
 
-            // Primary actions when a tire or rim size is identified
+            // Primary actions right below the hero
             if (tire != null || rim != null) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -411,7 +484,7 @@ fun ResultScreen(
                 }
             }
 
-            // Warnings (ambiguity traps like 26x1 3/8, 28x1 1/2, 650B/C, 27" vs 700C, 24x1 1/8, rim-only)
+            // Warnings (ambiguity traps & best-guess double-checks)
             for (warning in activeWarnings) {
                 val isCaution = warning.severity == WarningSeverity.CAUTION
                 Card(
@@ -425,7 +498,7 @@ fun ResultScreen(
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Row(modifier = Modifier.padding(14.dp)) {
+                    Row(modifier = Modifier.padding(12.dp)) {
                         Icon(
                             if (isCaution) Icons.Rounded.Warning else Icons.Rounded.Info,
                             contentDescription = null,
@@ -449,45 +522,53 @@ fun ResultScreen(
                 }
             }
 
-            // Inner tube shopping list (WCAG AA compliant badge contrast + non-squeezed layout)
-            if (activeTubes.isNotEmpty()) {
-                Text(
-                    "Compatible Inner Tubes to Buy",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
-                )
-                for (tube in activeTubes) {
-                    val (badgeBg, badgeFg, badgeText) = when (tube.fitQuality) {
-                        TubeFitQuality.EXACT -> Triple(
-                            MaterialTheme.colorScheme.primary,
-                            MaterialTheme.colorScheme.onPrimary,
-                            "Best Match"
-                        )
-                        TubeFitQuality.COMPATIBLE_ALIAS -> Triple(
-                            MaterialTheme.colorScheme.tertiary,
-                            MaterialTheme.colorScheme.onTertiary,
-                            "Also Fits"
-                        )
-                        TubeFitQuality.EMERGENCY_STRETCH -> Triple(
-                            MaterialTheme.colorScheme.secondary,
-                            MaterialTheme.colorScheme.onSecondary,
-                            "Close Stretch"
-                        )
-                    }
-                    Card(
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(modifier = Modifier.padding(14.dp)) {
+            // ── SECTION 2: INNER TUBE (Box label + Valve) ───────────────────
+            PartSectionHeader(
+                kind = PartKind.INNER_TUBE,
+                subtitle = "Box label & valve to buy"
+            )
+
+            Card(
+                colors = CardDefaults.cardColors(containerColor = PartKind.INNER_TUBE.cardTint),
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    if (activeTubes.isNotEmpty()) {
+                        for ((idx, tube) in activeTubes.withIndex()) {
+                            if (idx > 0) {
+                                HorizontalDivider(color = PartKind.INNER_TUBE.contentColor.copy(alpha = 0.14f))
+                            }
+                            val (badgeBg, badgeFg, badgeText) = when (tube.fitQuality) {
+                                TubeFitQuality.EXACT -> Triple(
+                                    MaterialTheme.colorScheme.primary,
+                                    MaterialTheme.colorScheme.onPrimary,
+                                    "Best Match"
+                                )
+                                TubeFitQuality.COMPATIBLE_ALIAS -> Triple(
+                                    MaterialTheme.colorScheme.tertiary,
+                                    MaterialTheme.colorScheme.onTertiary,
+                                    "Also Fits"
+                                )
+                                TubeFitQuality.EMERGENCY_STRETCH -> Triple(
+                                    MaterialTheme.colorScheme.secondary,
+                                    MaterialTheme.colorScheme.onSecondary,
+                                    "Close Fit"
+                                )
+                            }
                             FlowRow(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 Text(
-                                    tube.boxLabel,
+                                    text = tube.boxLabel,
                                     style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.SemiBold
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White
                                 )
                                 Surface(
                                     shape = RoundedCornerShape(8.dp),
@@ -502,62 +583,30 @@ fun ResultScreen(
                                     )
                                 }
                             }
-                            Spacer(Modifier.height(4.dp))
-                            Text(
-                                "ETRTO range: ${tube.etrtoRange}",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                            Spacer(Modifier.height(2.dp))
-                            Text(tube.notes, style = MaterialTheme.typography.bodySmall)
+                            if (showTubeDetails) {
+                                Text(
+                                    text = "ETRTO range: ${tube.etrtoRange} · ${tube.notes}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = PartKind.INNER_TUBE.contentColor.copy(alpha = 0.85f)
+                                )
+                            }
                         }
-                    }
-                }
-            }
 
-            // Tire pressure card (if detected)
-            analysis.pressure?.let { p ->
-                Card(
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(modifier = Modifier.padding(14.dp)) {
-                        Text(
-                            "Sidewall Pressure Rating",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold
+                        ExpandableDetailsToggle(
+                            label = if (showTubeDetails) "Hide tube ranges" else "Show ETRTO ranges & notes",
+                            expanded = showTubeDetails,
+                            onToggle = { showTubeDetails = !showTubeDetails },
+                            contentColor = PartKind.INNER_TUBE.contentColor.copy(alpha = 0.85f)
                         )
-                        Spacer(Modifier.height(4.dp))
-                        val psiText = if (p.minPsi != null && p.maxPsi != null) {
-                            "${p.minPsi}–${p.maxPsi} PSI"
-                        } else {
-                            "Max ${p.maxPsi ?: p.minPsi} PSI"
-                        }
-                        val barText = if (p.minBar != null && p.maxBar != null) {
-                            "${p.minBar}–${p.maxBar} BAR"
-                        } else {
-                            "${p.maxBar ?: p.minBar} BAR"
-                        }
-                        Text("$psiText  ($barText)", style = MaterialTheme.typography.titleMedium)
+                        HorizontalDivider(color = PartKind.INNER_TUBE.contentColor.copy(alpha = 0.18f))
                     }
-                }
-            }
 
-            // Step 2: Interactive Valve Visual Guide + Valve Photo Capture
-            Text(
-                "Step 2: Check & Snap Your Valve Stem",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold
-            )
-            Card(shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
-                Column(
-                    modifier = Modifier.padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
+                    // Valve stem picker (part of choosing the right inner tube)
                     Text(
-                        "Tap the valve that matches your wheel (or snap a quick photo of your valve stem so the shop mechanic can confirm type & stem length).",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        text = "Pick your valve & snap a quick photo",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color.White
                     )
                     ValveVisualComparisonRow(
                         selectedValve = selectedValveType,
@@ -596,40 +645,89 @@ fun ResultScreen(
                             Text("Gallery")
                         }
                     }
-                    HorizontalDivider()
-                    TireStandards.valveGuide.forEachIndexed { idx, v ->
-                        if (idx > 0) HorizontalDivider()
+
+                    ExpandableDetailsToggle(
+                        label = if (showValveGuide) "Hide valve & tubeless help" else "Valve & tubeless help",
+                        expanded = showValveGuide,
+                        onToggle = { showValveGuide = !showValveGuide },
+                        contentColor = PartKind.INNER_TUBE.contentColor.copy(alpha = 0.85f)
+                    )
+                    if (showValveGuide) {
+                        TireStandards.valveGuide.forEachIndexed { idx, v ->
+                            if (idx > 0) HorizontalDivider(color = PartKind.INNER_TUBE.contentColor.copy(alpha = 0.14f))
+                            Column {
+                                Text(
+                                    "${v.name} · ${v.rimHoleMm}",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = Color.White
+                                )
+                                Text(v.howToSpot, style = MaterialTheme.typography.bodySmall, color = PartKind.INNER_TUBE.contentColor)
+                                Text(
+                                    v.tip,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = PartKind.INNER_TUBE.contentColor.copy(alpha = 0.78f)
+                                )
+                            }
+                        }
+                        HorizontalDivider(color = PartKind.INNER_TUBE.contentColor.copy(alpha = 0.14f))
                         Column {
                             Text(
-                                "${v.name} • ${v.rimHoleMm}",
+                                "Not sure if your wheel is Tubeless?",
                                 style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.SemiBold
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color.White
                             )
-                            Text(v.howToSpot, style = MaterialTheme.typography.bodySmall)
                             Text(
-                                v.tip,
+                                "Even if a tire says TLR/TR/Tubeless Ready, it may still have a tube inside. Clues you're running tubeless: a Presta valve with a rubber O-ring under the rim locknut and milky sealant when you briefly press the tip. Either way, a matching inner tube still works as a spare.",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = PartKind.INNER_TUBE.contentColor.copy(alpha = 0.85f)
                             )
                         }
-                    }
-                    HorizontalDivider()
-                    Column {
-                        Text(
-                            "Not sure if your wheel is Tubeless?",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        Text(
-                            "Even if a tire says TLR/TR/Tubeless Ready, it may still have a tube inside. Clues you're running tubeless: a Presta valve with a rubber O-ring under the rim locknut and milky sealant when you briefly press the tip. Either way, a matching inner tube still works as a spare.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
                     }
                 }
             }
 
-            // Quick-correct detected text + local AI diagnostics
+            // ── SECTION 3: WHEEL RIM (clearly separated from Tire & Tube) ───
+            if (tire != null) {
+                PartSectionHeader(
+                    kind = PartKind.WHEEL_RIM,
+                    subtitle = "The metal hoop the tire sits on"
+                )
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = PartKind.WHEEL_RIM.cardTint),
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(14.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "${tire.bsdMm} mm rim diameter",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = PartKind.WHEEL_RIM.contentColor
+                            )
+                            Text(
+                                text = tire.equivalentLabels.wheelClass,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = PartKind.WHEEL_RIM.contentColor.copy(alpha = 0.82f)
+                            )
+                        }
+                        Spacer(Modifier.width(8.dp))
+                        OutlinedButton(onClick = onCheckRim) {
+                            Text("Check rim")
+                        }
+                    }
+                }
+            }
+
+            // Compact scanned text + Fix typo card
             Card(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
                 shape = RoundedCornerShape(14.dp),
@@ -641,22 +739,33 @@ fun ResultScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("Detected Sidewall Text", style = MaterialTheme.typography.titleSmall)
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Text we read", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(
+                                text = analysis.rawInput.ifBlank { "(empty)" },
+                                fontFamily = FontFamily.Monospace,
+                                style = MaterialTheme.typography.bodySmall,
+                                maxLines = if (editing) 3 else 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Spacer(Modifier.width(8.dp))
                         AssistChip(
                             onClick = { editing = !editing },
                             label = { Text(if (editing) "Cancel" else "Fix typo") },
                             leadingIcon = { Icon(Icons.Rounded.Edit, null, Modifier.size(16.dp)) }
                         )
                     }
-                    readResult?.let { rr ->
-                        Text(
-                            text = rr.diagnostics,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Spacer(Modifier.height(6.dp))
-                    }
                     if (editing) {
+                        Spacer(Modifier.height(8.dp))
+                        readResult?.let { rr ->
+                            Text(
+                                text = rr.diagnostics,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Spacer(Modifier.height(6.dp))
+                        }
                         OutlinedTextField(
                             value = draftText,
                             onValueChange = { draftText = it },
@@ -678,12 +787,6 @@ fun ResultScreen(
                                 AssistChip(onClick = { draftText = ex }, label = { Text(ex) })
                             }
                         }
-                    } else {
-                        Text(
-                            text = analysis.rawInput.ifBlank { "(empty)" },
-                            fontFamily = FontFamily.Monospace,
-                            style = MaterialTheme.typography.bodySmall
-                        )
                     }
                 }
             }
@@ -704,14 +807,14 @@ private fun EquivalentRow(label: String, value: String) {
         Text(
             label,
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.75f)
+            color = PartKind.TIRE.contentColor.copy(alpha = 0.75f)
         )
         Spacer(Modifier.width(12.dp))
         Text(
             value,
             style = MaterialTheme.typography.bodySmall,
             fontWeight = FontWeight.Medium,
-            color = MaterialTheme.colorScheme.onPrimaryContainer
+            color = PartKind.TIRE.contentColor
         )
     }
 }

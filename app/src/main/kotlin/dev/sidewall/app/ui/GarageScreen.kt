@@ -4,6 +4,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -254,6 +256,7 @@ fun GarageScreen(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun BikeProfileCard(
     bike: BikeProfile,
@@ -301,35 +304,49 @@ private fun BikeProfileCard(
                 }
             }
 
-            // Wheel specs + single non-nested Show Mechanic button per wheel
+            // Wheel specs with clear Tire / Tube / Rim pills
             for (wheel in bike.wheels) {
-                val sizeLabel = wheel.etrtoCode ?: "ISO ${wheel.bsdMm} mm Rim"
-                Row(
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(12.dp))
                         .background(MaterialTheme.colorScheme.surface)
                         .padding(12.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         Text(
-                            text = "${wheel.position.displayName} • $sizeLabel",
+                            text = wheel.position.displayName,
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold
                         )
-                        Text(
-                            text = "${wheel.valveType.displayName} • ${wheel.sourceMarking}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        Button(onClick = { onShowMechanic(wheel) }) {
+                            Icon(Icons.Rounded.Badge, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Mechanic")
+                        }
                     }
-                    Spacer(Modifier.width(8.dp))
-                    Button(onClick = { onShowMechanic(wheel) }) {
-                        Icon(Icons.Rounded.Badge, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("Mechanic")
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        wheel.etrtoCode?.let { code ->
+                            PartBadge(kind = PartKind.TIRE, text = "Tire $code")
+                        }
+                        PartBadge(
+                            kind = PartKind.INNER_TUBE,
+                            text = "Valve: ${wheel.valveType.displayName}"
+                        )
+                        val rimText = if (wheel.innerRimWidthMm != null) {
+                            "Rim ${wheel.bsdMm}×${wheel.innerRimWidthMm}"
+                        } else {
+                            "Rim ${wheel.bsdMm} mm"
+                        }
+                        PartBadge(kind = PartKind.WHEEL_RIM, text = rimText)
                     }
                 }
             }

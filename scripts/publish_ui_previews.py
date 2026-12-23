@@ -16,10 +16,11 @@ COMMITTED_DIR = ROOT / "docs" / "previews"
 SCREENS = [
     ("01-camera-portrait.png", "Camera (Portrait)", "Live viewfinder with green size-lock pill"),
     ("02-camera-landscape.png", "Camera (Landscape)", "96dp right rail with blue text-spotted pill"),
-    ("03-result-confirmed.png", "Result (Confirmed 37-622)", "ISO/ETRTO hero, tubes, pressure & valve guide"),
-    ("04-result-best-guess.png", "Result (Best Guess 52-SS9)", "Plain-English double-check & Presta/Schrader/Dunlop guide"),
-    ("05-garage-my-bikes.png", "My Bikes (Garage)", "Saved bikes + privacy export disclosure toast"),
-    ("06-show-mechanic.png", "Show Mechanic", "High-contrast bike-shop card & copy actions"),
+    ("03-result-confirmed.png", "Result (Tire 37-622)", "Separated Tire, Inner Tube & Wheel Rim sections"),
+    ("04-result-best-guess.png", "Result (Best Guess 52-SS9)", "Friendly double-check with valve picker"),
+    ("07-result-rim-fallback.png", "Result (Wheel Rim 622-19)", "Lavender Wheel Rim card & tube suggestions"),
+    ("05-garage-my-bikes.png", "My Bikes (Garage)", "Color-coded Tire, Valve & Rim chips per wheel"),
+    ("06-show-mechanic.png", "Show Mechanic", "Shop-counter card split into Tire, Tube & Rim"),
 ]
 
 
