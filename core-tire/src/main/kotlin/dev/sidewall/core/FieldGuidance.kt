@@ -56,7 +56,7 @@ object FieldGuidance {
         ),
         GuidanceTip(
             title = "Still missing? Read the wheel rim",
-            detail = "Look for a small sticker or stamp on the metal rim itself (like 622×19C or 559-21). That locks in your exact rim diameter for buying the right inner tube."
+            detail = "Look for a small sticker or stamp on the metal rim itself (like 622×19C or 559-21). That gives your exact wheel size so you can buy the right inner tube."
         )
     )
 }

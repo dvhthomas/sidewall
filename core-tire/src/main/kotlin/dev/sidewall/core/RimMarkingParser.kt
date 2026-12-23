@@ -119,7 +119,7 @@ object RimMarkingParser {
         val warnings = listOf(
             TireWarning(
                 title = "Tire width not confirmed (rim-only reading)",
-                detail = "Rim ${matched.etrtoRimCode} locks in wheel diameter (ISO ${matched.beadSeatDiameterMm} mm) for buying tubes, but exact tire width couldn't be read from the rubber. This ${matched.innerRimWidthMm} mm rim normally runs ${matched.recommendedTireWidthRangeMm.first}–${matched.recommendedTireWidthRangeMm.last} mm tires—confirm width visually or with a quick ruler check.",
+                detail = "Rim ${matched.etrtoRimCode} tells us your wheel size (${matched.beadSeatDiameterMm} mm), but we couldn't read the tire width from the rubber. A ${matched.innerRimWidthMm} mm rim usually fits ${matched.recommendedTireWidthRangeMm.first}–${matched.recommendedTireWidthRangeMm.last} mm tires — check the tire width visually or with a quick ruler.",
                 severity = WarningSeverity.CAUTION
             )
         )

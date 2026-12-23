@@ -341,8 +341,8 @@ object SidewallParser {
             if (tubelessDetected) {
                 add(
                     TireWarning(
-                        title = "Tubeless-ready marking detected — check if running sealant or a tube",
-                        detail = "Many tubeless-ready (TLR/TR/TCS) tires still have an inner tube inside from the factory. Clues you're running tubeless: a Presta valve with a rubber O-ring under the rim nut and wet/milky sealant if you tap the valve tip briefly. Good news: a matching inner tube still works as a spare if you unscrew the tubeless valve.",
+                        title = "Tubeless-ready tire — check for sealant or a tube",
+                        detail = "Many tubeless-ready (TLR/TR/TCS) tires still come with an inner tube inside. Clues your wheel is set up tubeless: a Presta valve with a rubber O-ring under the rim nut and wet/milky sealant if you briefly press the valve tip. Good news: a matching inner tube still works as a spare if you unscrew the tubeless valve.",
                         severity = WarningSeverity.INFO
                     )
                 )
