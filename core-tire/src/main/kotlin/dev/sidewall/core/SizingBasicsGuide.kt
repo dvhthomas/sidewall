@@ -40,7 +40,7 @@ object SizingBasicsGuide {
             id = "tire-sizing-basics",
             category = GuideCategory.TIRE,
             title = "Tire Sizing Basics",
-            summary = "Every modern tire has a two-number code like 37-622 — that dash code is the one number that never lies.",
+            summary = "Every modern tire has a two-number millimeter code like 37-622. It is the most reliable size to match.",
             points = listOf(
                 "First number (37): tire width in millimeters when inflated.",
                 "Second number (622): wheel rim diameter in millimeters (the bead-seat diameter). Your replacement tire must match this number exactly.",

@@ -48,5 +48,6 @@ class SizingBasicsGuideTest {
         assertFalse(allText.contains("locks in"), "Avoid 'locks in' in rider-facing copy")
         assertFalse(allText.contains("normally runs"), "Avoid 'normally runs' in rider-facing copy")
         assertFalse(allText.contains("running tubeless"), "Avoid 'running tubeless' in rider-facing copy")
+        assertFalse(allText.contains("never lies"), "Avoid 'never lies' in rider-facing copy")
     }
 }
