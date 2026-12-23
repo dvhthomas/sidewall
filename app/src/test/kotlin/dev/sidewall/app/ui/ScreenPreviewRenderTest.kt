@@ -316,10 +316,10 @@ class ScreenPreviewRenderTest {
     fun renderSizingHelpBasics() {
         composeRule.setContent {
             MaterialTheme(colorScheme = SidewallDarkColors) {
-                SizingHelpScreen(onBack = {})
+                SizingHelpScreen(onBack = {}, initialTab = HelpTab.SIZING_BASICS)
             }
         }
-        composeRule.onNodeWithText("Tire, Rim & Fit Basics").assertIsDisplayed()
+        composeRule.onNodeWithText("Help & Info").assertIsDisplayed()
         captureScreen("08-help-sizing-basics.png")
     }
 

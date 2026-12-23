@@ -327,7 +327,7 @@ private fun BikeProfileCard(
                         Button(onClick = { onShowMechanic(wheel) }) {
                             Icon(Icons.Rounded.Badge, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text("Mechanic")
+                            Text("Shop Card")
                         }
                     }
                     FlowRow(
@@ -337,9 +337,10 @@ private fun BikeProfileCard(
                         wheel.etrtoCode?.let { code ->
                             PartBadge(kind = PartKind.TIRE, text = "Tire $code")
                         }
+                        val friendlyValve = wheel.valveType.displayName.substringBefore(" (")
                         PartBadge(
                             kind = PartKind.INNER_TUBE,
-                            text = "Valve: ${wheel.valveType.displayName}"
+                            text = friendlyValve
                         )
                         val rimText = if (wheel.innerRimWidthMm != null) {
                             "Rim ${wheel.bsdMm}×${wheel.innerRimWidthMm}"
@@ -370,7 +371,7 @@ private fun BikeProfileCard(
             ) {
                 Icon(Icons.Rounded.AddPhotoAlternate, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(6.dp))
-                Text("Attach Photo from Gallery")
+                Text("Add Photo")
             }
         }
     }

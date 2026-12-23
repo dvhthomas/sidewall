@@ -382,13 +382,13 @@ fun CameraScreen(
 
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     FilledTonalIconButton(
-                        onClick = onOpenManualEntry,
+                        onClick = onOpenFieldGuide,
                         colors = IconButtonDefaults.filledTonalIconButtonColors(
                             containerColor = Color(0xCC181A1F),
-                            contentColor = Color.White
+                            contentColor = Color(0xFFE6FF5C)
                         )
                     ) {
-                        Icon(Icons.Rounded.Keyboard, contentDescription = "Type size manually")
+                        Icon(Icons.AutoMirrored.Rounded.HelpOutline, contentDescription = "Help and sizing guide")
                     }
 
                     FilledTonalIconButton(
@@ -409,37 +409,11 @@ fun CameraScreen(
                 }
             }
 
-            val whereToLookPill: @Composable () -> Unit = {
-                Surface(
-                    onClick = onOpenFieldGuide,
-                    modifier = Modifier.heightIn(min = 48.dp),
-                    shape = RoundedCornerShape(20.dp),
-                    color = Color(0xCC181A1F)
+            if (hasCameraPermission) {
+                Box(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            Icons.AutoMirrored.Rounded.HelpOutline,
-                            contentDescription = null,
-                            tint = Color(0xFFE6FF5C),
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(Modifier.width(5.dp))
-                        Text(
-                            text = "Where to look?",
-                            color = Color(0xFFE6FF5C),
-                            style = MaterialTheme.typography.labelLarge,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-            }
-
-            val liveHintBadge: @Composable () -> Unit = {
-                if (hasCameraPermission) {
                     when (liveScanHint) {
                         is LiveScanHint.SizeLocked -> {
                             Surface(
@@ -487,25 +461,6 @@ fun CameraScreen(
 
                         LiveScanHint.Idle -> Unit
                     }
-                }
-            }
-
-            if (isLandscape) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    whereToLookPill()
-                    liveHintBadge()
-                }
-            } else {
-                whereToLookPill()
-                Box(
-                    modifier = Modifier.fillMaxWidth(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    liveHintBadge()
                 }
             }
 
@@ -598,15 +553,15 @@ fun CameraScreen(
 
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     FilledTonalIconButton(
-                        onClick = onOpenSamples,
+                        onClick = onOpenManualEntry,
                         colors = IconButtonDefaults.filledTonalIconButtonColors(
                             containerColor = Color(0xFF232730),
-                            contentColor = Color(0xFFE6FF5C)
+                            contentColor = Color.White
                         )
                     ) {
-                        Icon(Icons.Rounded.Science, contentDescription = "Canonical test photos")
+                        Icon(Icons.Rounded.Keyboard, contentDescription = "Type a tire or rim size")
                     }
-                    Text("Test ($sampleCount)", color = Color(0xFFB8C0CC), style = MaterialTheme.typography.labelSmall)
+                    Text("Type size", color = Color(0xFFB8C0CC), style = MaterialTheme.typography.labelSmall)
                 }
             }
             }
@@ -658,15 +613,15 @@ fun CameraScreen(
 
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         FilledTonalIconButton(
-                            onClick = onOpenSamples,
+                            onClick = onOpenManualEntry,
                             colors = IconButtonDefaults.filledTonalIconButtonColors(
                                 containerColor = Color(0xFF232730),
-                                contentColor = Color(0xFFE6FF5C)
+                                contentColor = Color.White
                             )
                         ) {
-                            Icon(Icons.Rounded.Science, contentDescription = "Canonical test photos")
+                            Icon(Icons.Rounded.Keyboard, contentDescription = "Type a tire or rim size")
                         }
-                        Text("Test ($sampleCount)", color = Color(0xFFB8C0CC), style = MaterialTheme.typography.labelSmall)
+                        Text("Type size", color = Color(0xFFB8C0CC), style = MaterialTheme.typography.labelSmall)
                     }
                 }
             }

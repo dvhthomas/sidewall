@@ -111,30 +111,6 @@ fun SaveToBikeDialog(
                         )
                     }
                 }
-
-                Text("Valve type", style = MaterialTheme.typography.labelMedium)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    ValveType.entries.forEach { v ->
-                        FilterChip(
-                            selected = valve == v,
-                            onClick = { valve = v },
-                            label = { Text(v.name.lowercase().replaceFirstChar { it.uppercase() }) }
-                        )
-                    }
-                }
-
-                if (hasPhoto) {
-                    Text("Attach captured photo as:", style = MaterialTheme.typography.labelMedium)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        BikePhotoKind.entries.forEach { kind ->
-                            FilterChip(
-                                selected = photoKind == kind,
-                                onClick = { photoKind = kind },
-                                label = { Text(kind.displayName) }
-                            )
-                        }
-                    }
-                }
                 Spacer(Modifier.height(2.dp))
             }
         },
@@ -142,7 +118,7 @@ fun SaveToBikeDialog(
             Button(
                 onClick = {
                     val clean = bikeName.trim().ifEmpty { "My Bike" }
-                    onConfirm(selectedBikeId, clean, position, valve, photoKind)
+                    onConfirm(selectedBikeId, clean, position, defaultValve, defaultPhotoKind)
                 }
             ) {
                 Text("Save")
