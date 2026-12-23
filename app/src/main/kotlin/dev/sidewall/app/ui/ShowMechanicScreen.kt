@@ -108,7 +108,8 @@ fun ShowMechanicScreen(
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // High-contrast shop-counter hero card — distinct amber header when width is unconfirmed
+            // High-contrast shop-counter hero card — clearly badged TIRE or WHEEL RIM
+            val isRimOnly = !card.widthConfirmed && card.primaryHeadline.contains("×", ignoreCase = true)
             val heroBg = if (card.widthConfirmed) Color(0xFFFAFDF5) else Color(0xFFFFF6E5)
             Surface(
                 shape = RoundedCornerShape(18.dp),
@@ -116,66 +117,60 @@ fun ShowMechanicScreen(
                 contentColor = Color(0xFF111418),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Column(modifier = Modifier.padding(20.dp)) {
+                Column(modifier = Modifier.padding(18.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = card.title.uppercase(),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = Color(0xFF3E4B24),
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.weight(1f)
-                        )
+                        PartBadge(kind = if (isRimOnly) PartKind.WHEEL_RIM else PartKind.TIRE)
                         Surface(
-                            shape = RoundedCornerShape(8.dp),
+                            shape = RoundedCornerShape(999.dp),
                             color = if (card.widthConfirmed) Color(0xFF1B5E20) else Color(0xFFB45309)
                         ) {
                             Text(
-                                text = if (card.widthConfirmed) "CONFIRMED SIZE" else "VERIFY WIDTH",
+                                text = if (card.widthConfirmed) "CONFIRMED" else "CHECK WIDTH",
                                 color = Color.White,
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                             )
                         }
                     }
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = card.title,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = Color(0xFF3E4B24),
+                        fontWeight = FontWeight.Bold
+                    )
                     Text(
                         text = card.primaryHeadline,
                         style = MaterialTheme.typography.displayMedium,
                         fontWeight = FontWeight.ExtraBold,
                         color = Color(0xFF111418)
                     )
-                    Spacer(Modifier.height(4.dp))
+                    Spacer(Modifier.height(2.dp))
                     Text(
                         text = card.secondaryLabel,
-                        style = MaterialTheme.typography.titleMedium,
+                        style = MaterialTheme.typography.titleSmall,
                         color = Color(0xFF2B323A)
                     )
-                    Spacer(Modifier.height(12.dp))
-                    HorizontalDivider(color = Color(0x22000000))
-                    Spacer(Modifier.height(10.dp))
-                    Text(
-                        text = "Valve: ${card.valveLabel}",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = Color(0xFF111418)
-                    )
                     card.pressureLabel?.let { pressure ->
-                        Spacer(Modifier.height(2.dp))
+                        Spacer(Modifier.height(10.dp))
+                        HorizontalDivider(color = Color(0x22000000))
+                        Spacer(Modifier.height(8.dp))
                         Text(
                             text = "Pressure: $pressure",
                             style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Medium,
                             color = Color(0xFF2B323A)
                         )
                     }
                 }
             }
 
-            // Warnings appear IMMEDIATELY below the hero card (above photos) so traps & unconfirmed widths are never missed
+            // Warnings appear IMMEDIATELY below the hero card so traps & unconfirmed widths are never missed
             for (warning in card.warnings) {
                 val isCaution = warning.severity == WarningSeverity.CAUTION
                 Card(
@@ -189,7 +184,7 @@ fun ShowMechanicScreen(
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Row(modifier = Modifier.padding(14.dp)) {
+                    Row(modifier = Modifier.padding(12.dp)) {
                         Icon(
                             if (isCaution) Icons.Rounded.Warning else Icons.Rounded.Info,
                             contentDescription = null,
@@ -212,8 +207,8 @@ fun ShowMechanicScreen(
             // Attached tire / rim / valve / tube-box photos decoded asynchronously off the Main thread
             if (photos.isNotEmpty()) {
                 Text(
-                    text = "Photos on File (Tap to Enlarge)",
-                    style = MaterialTheme.typography.titleMedium,
+                    text = "Photos (Tap to zoom)",
+                    style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold
                 )
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -226,18 +221,30 @@ fun ShowMechanicScreen(
                 }
             }
 
-            // Tube box labels to look for on the shop shelf
-            if (card.tubeBoxLabels.isNotEmpty()) {
-                Card(shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+            // INNER TUBE card: box labels + valve together
+            Card(
+                colors = CardDefaults.cardColors(containerColor = PartKind.INNER_TUBE.cardTint),
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
+                        PartBadge(kind = PartKind.INNER_TUBE)
                         Text(
-                            text = "Inner Tube Box Labels to Look For",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
+                            text = "Valve: ${card.valveLabel}",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = PartKind.INNER_TUBE.contentColor
                         )
+                    }
+                    if (card.tubeBoxLabels.isNotEmpty()) {
                         card.tubeBoxLabels.forEach { label ->
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Icon(
@@ -250,7 +257,8 @@ fun ShowMechanicScreen(
                                 Text(
                                     text = label,
                                     style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.SemiBold
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = Color.White
                                 )
                             }
                         }
@@ -258,18 +266,21 @@ fun ShowMechanicScreen(
                 }
             }
 
-            // Replacement tire guidance
-            Card(shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Text(
-                        text = "Replacement Tire Guidance",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Spacer(Modifier.height(4.dp))
+            // WHEEL RIM & replacement tire guidance card
+            Card(
+                colors = CardDefaults.cardColors(containerColor = PartKind.WHEEL_RIM.cardTint),
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    PartBadge(kind = PartKind.WHEEL_RIM, text = "RIM & REPLACEMENT TIRE")
                     Text(
                         text = card.replacementTireGuidance,
-                        style = MaterialTheme.typography.bodyMedium
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = PartKind.WHEEL_RIM.contentColor
                     )
                 }
             }
@@ -293,7 +304,7 @@ fun ShowMechanicScreen(
             ) {
                 Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
-                Text("Copy Shopping Spec (For Online / Bike Shop)")
+                Text("Copy Shopping Spec")
             }
 
             OutlinedButton(
@@ -303,7 +314,7 @@ fun ShowMechanicScreen(
                 },
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text("Copy Full Mechanic Checklist")
+                Text("Copy Full Checklist")
             }
 
             Spacer(Modifier.height(24.dp))

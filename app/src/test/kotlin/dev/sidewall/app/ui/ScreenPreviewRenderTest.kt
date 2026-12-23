@@ -272,6 +272,46 @@ class ScreenPreviewRenderTest {
         captureScreen("06-show-mechanic.png")
     }
 
+    @Test
+    fun renderResultRimFallback() {
+        val analysis = SidewallParser.analyze("ETRTO 622-19 ALLOY 6061")
+        val rimAnalysis = dev.sidewall.core.RimMarkingParser.analyze("ETRTO 622-19 ALLOY 6061")
+        composeRule.setContent {
+            MaterialTheme(colorScheme = SidewallDarkColors) {
+                ResultScreen(
+                    analysis = analysis,
+                    rimAnalysis = rimAnalysis,
+                    readResult = null,
+                    capturedBitmap = null,
+                    enhancedBitmap = null,
+                    valveBitmap = null,
+                    selectedValveType = ValveType.PRESTA,
+                    showEnhancedPreview = false,
+                    isScanning = false,
+                    selectedEngine = ReaderEngine.AUTO,
+                    activeFixture = null,
+                    statusToast = null,
+                    errorMessage = null,
+                    onBack = {},
+                    onToggleEnhanced = {},
+                    onRescan = {},
+                    onOpenEngineSettings = {},
+                    onEditText = {},
+                    onOpenManualEntry = {},
+                    onSelectValveType = {},
+                    onSnapValvePhoto = {},
+                    onPickValvePhoto = {},
+                    onSaveToBike = {},
+                    onShowMechanic = {},
+                    onOpenFieldGuide = {},
+                    onCheckRim = {}
+                )
+            }
+        }
+        composeRule.onAllNodesWithText("622", substring = true).onFirst().assertIsDisplayed()
+        captureScreen("07-result-rim-fallback.png")
+    }
+
     private fun sampleBikes(): List<BikeProfile> = listOf(
         BikeProfile(
             id = "bike-1",
