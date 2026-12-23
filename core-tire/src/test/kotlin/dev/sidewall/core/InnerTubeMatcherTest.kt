@@ -49,10 +49,10 @@ class InnerTubeMatcherTest {
     }
 
     @Test
-    fun `valve guide includes Presta, Schrader, and Dunlop`() {
+    fun `valve guide includes Presta and Schrader`() {
         val names = TireStandards.valveGuide.map { it.name }
         assertTrue(names.any { it.contains("Presta") })
         assertTrue(names.any { it.contains("Schrader") })
-        assertTrue(names.any { it.contains("Dunlop") })
+        assertTrue(names.none { it.contains("Dunlop") })
     }
 }

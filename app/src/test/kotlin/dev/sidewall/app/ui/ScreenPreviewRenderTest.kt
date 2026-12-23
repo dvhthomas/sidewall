@@ -320,6 +320,8 @@ class ScreenPreviewRenderTest {
             }
         }
         composeRule.onNodeWithText("Help & Info").assertIsDisplayed()
+        Thread.sleep(250)
+        composeRule.waitForIdle()
         captureScreen("08-help-sizing-basics.png")
     }
 

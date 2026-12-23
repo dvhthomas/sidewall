@@ -30,7 +30,7 @@ import androidx.compose.ui.unit.dp
 import dev.sidewall.core.ValveType
 
 /**
- * Clean visual comparison diagram of Presta, Schrader, and Dunlop bicycle valves
+ * Clean visual comparison diagram of Presta and Schrader bicycle valves
  * so riders can spot their valve stem immediately (or tap to select it).
  */
 @Composable
@@ -40,13 +40,12 @@ fun ValveVisualComparisonRow(
 ) {
     val items = listOf(
         Triple(ValveType.PRESTA, "Presta", "Skinny (6mm)\nTip locknut"),
-        Triple(ValveType.SCHRADER, "Schrader", "Car-style (8mm)\nCenter pin"),
-        Triple(ValveType.DUNLOP, "Dunlop", "Collar nut\nDutch / city")
+        Triple(ValveType.SCHRADER, "Schrader", "Car-style (8mm)\nCenter pin")
     )
 
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         items.forEach { (type, title, caption) ->
             val isSelected = selectedValve == type
@@ -69,7 +68,7 @@ fun ValveVisualComparisonRow(
                             Modifier
                         }
                     )
-                    .padding(vertical = 10.dp, horizontal = 6.dp),
+                    .padding(vertical = 10.dp, horizontal = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 ValveSilhouette(valveType = type, highlight = isSelected)
@@ -112,29 +111,20 @@ private fun ValveSilhouette(valveType: ValveType, highlight: Boolean) {
             cornerRadius = CornerRadius(6f, 6f)
         )
 
-        when (valveType) {
-            ValveType.PRESTA -> {
-                // Rim locknut
-                drawRect(accent, Offset(cx - 12f, rimY - 7f), Size(24f, 7f))
-                // Skinny 6mm stem
-                drawRect(metal, Offset(cx - 6f, size.height * 0.28f), Size(12f, rimY - size.height * 0.28f))
-                // Narrow threaded tip + tiny locknut at top
-                drawRect(metal, Offset(cx - 3f, size.height * 0.14f), Size(6f, size.height * 0.14f))
-                drawRoundRect(accent, Offset(cx - 6f, size.height * 0.06f), Size(12f, size.height * 0.10f), CornerRadius(3f, 3f))
-            }
-            ValveType.SCHRADER -> {
-                // Thick 8mm car-style rubber/metal stem
-                drawRoundRect(metal, Offset(cx - 11f, size.height * 0.18f), Size(22f, rimY - size.height * 0.18f), CornerRadius(4f, 4f))
-                // Recessed inner bore + center pin
-                drawRect(Color(0xFF15181F), Offset(cx - 6f, size.height * 0.18f), Size(12f, size.height * 0.14f))
-                drawRect(accent, Offset(cx - 2f, size.height * 0.21f), Size(4f, size.height * 0.11f))
-            }
-            else -> {
-                // Dunlop: thick base + knurled collar nut + narrow top neck
-                drawRect(metal, Offset(cx - 10f, size.height * 0.44f), Size(20f, rimY - size.height * 0.44f))
-                drawRoundRect(accent, Offset(cx - 13f, size.height * 0.32f), Size(26f, size.height * 0.12f), CornerRadius(3f, 3f))
-                drawRect(metal, Offset(cx - 5f, size.height * 0.12f), Size(10f, size.height * 0.20f))
-            }
+        if (valveType == ValveType.PRESTA) {
+            // Rim locknut
+            drawRect(accent, Offset(cx - 12f, rimY - 7f), Size(24f, 7f))
+            // Skinny 6mm stem
+            drawRect(metal, Offset(cx - 6f, size.height * 0.28f), Size(12f, rimY - size.height * 0.28f))
+            // Narrow threaded tip + tiny locknut at top
+            drawRect(metal, Offset(cx - 3f, size.height * 0.14f), Size(6f, size.height * 0.14f))
+            drawRoundRect(accent, Offset(cx - 6f, size.height * 0.06f), Size(12f, size.height * 0.10f), CornerRadius(3f, 3f))
+        } else {
+            // Thick 8mm car-style rubber/metal stem
+            drawRoundRect(metal, Offset(cx - 11f, size.height * 0.18f), Size(22f, rimY - size.height * 0.18f), CornerRadius(4f, 4f))
+            // Recessed inner bore + center pin
+            drawRect(Color(0xFF15181F), Offset(cx - 6f, size.height * 0.18f), Size(12f, size.height * 0.14f))
+            drawRect(accent, Offset(cx - 2f, size.height * 0.21f), Size(4f, size.height * 0.11f))
         }
     }
 }

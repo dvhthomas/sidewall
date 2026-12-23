@@ -283,13 +283,6 @@ object TireStandards {
             rimHoleMm = "8 mm (wider)",
             howToSpot = "Thicker stem (~8 mm) identical to a car tire, with a recessed center pin inside.",
             tip = "A Schrader stem will NOT fit through a narrow Presta rim hole (though a Presta tube can fit a Schrader rim with a grommet)."
-        ),
-        ValveGuideItem(
-            name = "Dunlop / Woods (DV)",
-            aliases = "English / Dutch / Blitz valve",
-            rimHoleMm = "8 mm (same as Schrader)",
-            howToSpot = "Thick base like Schrader with a knurled collar nut and narrow top neck; common on Dutch and Japanese city bikes.",
-            tip = "Schrader tubes use the same 8 mm rim hole and are an easy drop-in replacement if Dunlop tubes aren't sold locally."
         )
     )
 }

@@ -54,7 +54,7 @@ object SizingBasicsGuide {
             summary = "Unlike tires, one inner tube fits several nearby tire widths as long as the wheel diameter and valve match.",
             points = listOf(
                 "A tube labeled 700 × 28–38c fits a 32 mm, 35 mm, or 37 mm tire on a 622 mm wheel.",
-                "Match the valve stem (skinny Presta vs. thicker car-style Schrader vs. Dunlop) to the hole drilled in your wheel rim."
+                "Match the valve stem (skinny Presta vs. thicker car-style Schrader) to the hole drilled in your wheel rim."
             )
         ),
         SizingGuideTopic(

@@ -52,7 +52,7 @@ object FieldGuidance {
         ),
         GuidanceTip(
             title = "Also snap a quick photo of your valve stem",
-            detail = "The right tube size won't fit if the valve doesn't match your rim hole (skinny Presta vs. thicker car-style Schrader vs. Dunlop). A valve photo lets you or a mechanic confirm type and stem length in one glance."
+            detail = "The right tube size won't fit if the valve doesn't match your rim hole (skinny Presta vs. thicker car-style Schrader). A valve photo lets you or a mechanic confirm type and stem length in one glance."
         ),
         GuidanceTip(
             title = "Still missing? Read the wheel rim",
