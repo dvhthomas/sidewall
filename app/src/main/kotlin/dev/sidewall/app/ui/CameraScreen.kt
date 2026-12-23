@@ -382,19 +382,6 @@ fun CameraScreen(
 
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     FilledTonalIconButton(
-                        onClick = onOpenEngineSettings,
-                        colors = IconButtonDefaults.filledTonalIconButtonColors(
-                            containerColor = Color(0xCC181A1F),
-                            contentColor = Color(0xFFE6FF5C)
-                        )
-                    ) {
-                        Icon(
-                            Icons.Rounded.AutoAwesome,
-                            contentDescription = "AI Engine (${selectedEngine.shortLabel})"
-                        )
-                    }
-
-                    FilledTonalIconButton(
                         onClick = onOpenManualEntry,
                         colors = IconButtonDefaults.filledTonalIconButtonColors(
                             containerColor = Color(0xCC181A1F),
