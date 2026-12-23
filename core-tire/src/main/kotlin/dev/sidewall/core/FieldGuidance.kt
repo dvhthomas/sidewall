@@ -48,7 +48,7 @@ object FieldGuidance {
         ),
         GuidanceTip(
             title = "Check the other tire (front or rear)",
-            detail = "If your flat tire is scuffed, weathered, or unreadable, look at the other tire on the bike—most bikes run the same wheel diameter front and rear."
+            detail = "If your flat tire is scuffed, weathered, or unreadable, look at the other tire on the bike — most bikes use the same wheel diameter front and rear."
         ),
         GuidanceTip(
             title = "Also snap a quick photo of your valve stem",

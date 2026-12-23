@@ -312,6 +312,17 @@ class ScreenPreviewRenderTest {
         captureScreen("07-result-rim-fallback.png")
     }
 
+    @Test
+    fun renderSizingHelpBasics() {
+        composeRule.setContent {
+            MaterialTheme(colorScheme = SidewallDarkColors) {
+                SizingHelpScreen(onBack = {})
+            }
+        }
+        composeRule.onNodeWithText("Tire, Rim & Fit Basics").assertIsDisplayed()
+        captureScreen("08-help-sizing-basics.png")
+    }
+
     private fun sampleBikes(): List<BikeProfile> = listOf(
         BikeProfile(
             id = "bike-1",
