@@ -23,8 +23,8 @@ class GarageAndMechanicCardTest {
         assertTrue(card.widthConfirmed)
         assertEquals("Presta (SV)", card.valveLabel)
         assertTrue(card.tubeBoxLabels.isNotEmpty())
-        assertTrue(card.shoppingSearchQuery.contains("37-622"))
-        assertTrue(card.shoppingSearchQuery.contains("Presta"))
+        assertEquals("700x28-38c Presta valve bike inner tube", card.shoppingSearchQuery)
+        assertTrue(card.shopChecklistLines.any { it.contains("37-622") })
         assertTrue(card.replacementTireGuidance.contains("622"))
     }
 
@@ -41,8 +41,8 @@ class GarageAndMechanicCardTest {
         assertFalse(card.widthConfirmed)
         assertTrue(card.warnings.any { it.title.contains("width", ignoreCase = true) })
         assertTrue(card.replacementTireGuidance.contains("28"))
-        assertTrue(card.shoppingSearchQuery.contains("622"))
-        assertTrue(card.shoppingSearchQuery.contains("Schrader"))
+        assertEquals("700C Schrader valve bike inner tube", card.shoppingSearchQuery)
+        assertTrue(card.shopChecklistLines.any { it.contains("622") })
     }
 
     @Test

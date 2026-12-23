@@ -37,7 +37,7 @@ object MechanicCardFormatter {
                 tubeBoxLabels = emptyList(),
                 replacementTireGuidance = "Read the 3-digit ISO bead-seat diameter on the tire or rim first.",
                 warnings = analysis.warnings,
-                shoppingSearchQuery = "bike inner tube ${valveType.searchTerm}".trim(),
+                shoppingSearchQuery = buildShoppingQuery(sizeToken = null, valveType = valveType),
                 shopChecklistLines = listOf("Bike: $title", "Valve: ${valveType.displayName}")
             )
         }
@@ -45,20 +45,14 @@ object MechanicCardFormatter {
         val labels = tire.equivalentLabels
         val secondary = listOfNotNull(labels.french, labels.imperial).joinToString(" • ")
         val topTubes = analysis.tubeRecommendations.map { it.boxLabel }.take(3)
-        val primaryTube = topTubes.firstOrNull() ?: tire.etrtoCode
+        val primaryTube = topTubes.firstOrNull()?.let(::cleanShoppingTubeLabel) ?: tire.etrtoCode
         val pressureLabel = formatPressure(analysis.pressure)
         val replacementMin = (tire.widthMm - 3).coerceAtLeast(18)
         val replacementMax = tire.widthMm + 3
         val replacementGuidance =
             "Match ISO ${tire.bsdMm} mm rim (${labels.wheelClass}); similar replacement widths: ${replacementMin}–${replacementMax} mm."
 
-        val searchParts = buildList {
-            add("Bike inner tube")
-            add(primaryTube)
-            add("(${tire.etrtoCode})")
-            if (valveType != ValveType.UNKNOWN) add(valveType.searchTerm)
-        }
-        val query = searchParts.joinToString(" ")
+        val query = buildShoppingQuery(sizeToken = primaryTube, valveType = valveType)
 
         val checklist = buildList {
             add("Bike: $title")
@@ -105,26 +99,22 @@ object MechanicCardFormatter {
                 tubeBoxLabels = emptyList(),
                 replacementTireGuidance = "Read the 3-digit rim diameter first.",
                 warnings = rimAnalysis.warnings,
-                shoppingSearchQuery = "bike inner tube ${valveType.searchTerm}".trim(),
+                shoppingSearchQuery = buildShoppingQuery(sizeToken = null, valveType = valveType),
                 shopChecklistLines = listOf("Bike: $title", "Valve: ${valveType.displayName}")
             )
         }
 
-        val stdName = rim.matchedStandard?.commonName ?: "ISO ${rim.beadSeatDiameterMm} mm"
+        val stdName = rim.matchedStandard?.commonName ?: "${rim.beadSeatDiameterMm}mm"
         val topTubes = rimAnalysis.tubeRecommendations.map { it.boxLabel }.take(3)
         val widthRange = rim.recommendedTireWidthRangeMm
         val replacementGuidance =
             "Rim ${rim.etrtoRimCode} supports ~${widthRange.first}–${widthRange.last} mm wide tires (check frame clearance & current tire width)."
-        val query = buildList {
-            add("Bike inner tube")
-            add("ISO ${rim.beadSeatDiameterMm}mm")
-            add(stdName.substringBefore(" "))
-            if (valveType != ValveType.UNKNOWN) add(valveType.searchTerm)
-        }.joinToString(" ")
+        val rimSearchToken = stdName.substringBefore(" ").ifBlank { "${rim.beadSeatDiameterMm}mm" }
+        val query = buildShoppingQuery(sizeToken = rimSearchToken, valveType = valveType)
 
         val checklist = buildList {
             add("Bike: $title")
-            add("Rim Marking (Diameter Locked): ${rim.etrtoRimCode} • $stdName")
+            add("Rim Marking: ${rim.etrtoRimCode} • $stdName")
             add("Note: Tire width not confirmed from rim alone")
             add("Valve: ${valveType.displayName}")
             if (topTubes.isNotEmpty()) add("Likely Tubes: ${topTubes.joinToString(" / ")}")
@@ -200,4 +190,21 @@ object MechanicCardFormatter {
         }
         return listOfNotNull(psi, bar?.let { "($it)" }).joinToString(" ").ifBlank { null }
     }
+
+    internal fun cleanShoppingTubeLabel(rawLabel: String): String =
+        rawLabel
+            .replace(Regex("\\s*\\([^)]*\\)"), "")
+            .replace('×', 'x')
+            .replace('–', '-')
+            .replace('—', '-')
+            .replace(Regex("\\s*x\\s*", RegexOption.IGNORE_CASE), "x")
+            .replace(Regex("\\s+"), " ")
+            .trim()
+
+    private fun buildShoppingQuery(sizeToken: String?, valveType: ValveType): String =
+        buildList {
+            sizeToken?.takeIf { it.isNotBlank() }?.let { add(it) }
+            if (valveType != ValveType.UNKNOWN) add(valveType.searchTerm)
+            add("bike inner tube")
+        }.joinToString(" ")
 }
