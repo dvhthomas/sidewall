@@ -411,7 +411,7 @@ fun ResultScreen(
                         )
                         Spacer(Modifier.height(8.dp))
                         Text(
-                            text = "This locks in wheel size. Check your tire visually — this rim usually fits ${rim.recommendedTireWidthRangeMm.first}–${rim.recommendedTireWidthRangeMm.last} mm tires.",
+                            text = "This tells us your wheel size. Check your tire width visually — this rim usually fits ${rim.recommendedTireWidthRangeMm.first}–${rim.recommendedTireWidthRangeMm.last} mm tires.",
                             style = MaterialTheme.typography.bodySmall,
                             color = PartKind.WHEEL_RIM.contentColor.copy(alpha = 0.85f)
                         )
@@ -679,7 +679,7 @@ fun ResultScreen(
                                 color = Color.White
                             )
                             Text(
-                                "Even if a tire says TLR/TR/Tubeless Ready, it may still have a tube inside. Clues you're running tubeless: a Presta valve with a rubber O-ring under the rim locknut and milky sealant when you briefly press the tip. Either way, a matching inner tube still works as a spare.",
+                                "Even if a tire says TLR/TR/Tubeless Ready, it may still have a tube inside. Clues your wheel is set up tubeless: a Presta valve with a rubber O-ring under the rim locknut and milky sealant when you briefly press the tip. Either way, a matching inner tube still works as a spare.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = PartKind.INNER_TUBE.contentColor.copy(alpha = 0.85f)
                             )

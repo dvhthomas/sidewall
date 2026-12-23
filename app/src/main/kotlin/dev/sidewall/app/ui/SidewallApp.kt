@@ -296,7 +296,7 @@ fun SidewallApp(viewModel: SidewallViewModel = viewModel()) {
                 text = {
                     Column {
                         Text(
-                            "Look for a small sticker or stamp on the metal rim itself—like 622x19C, 559-21, or 584×25. This locks in your tube diameter even when tire text is gone.",
+                            "Look for a small sticker or stamp on the metal rim itself — like 622-19, 559-21, or 584×25. That gives your wheel size even when the tire text is worn off.",
                             style = MaterialTheme.typography.bodySmall
                         )
                         Spacer(Modifier.height(10.dp))
