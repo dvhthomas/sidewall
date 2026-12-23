@@ -268,7 +268,7 @@ class ReviewFindingsRegressionTest {
         assertTrue(rearCard.secondaryLabel.contains("622×25TSS"))
 
         // Empty analysis / empty rim / single-bound pressure formatting branches
-        val emptyTireCard = MechanicCardFormatter.fromSidewallAnalysis(SidewallParser.analyze("NO SIZE"), ValveType.DUNLOP, "")
+        val emptyTireCard = MechanicCardFormatter.fromSidewallAnalysis(SidewallParser.analyze("NO SIZE"), ValveType.PRESTA, "")
         assertEquals("Tire & Tube Card", emptyTireCard.title)
         assertFalse(emptyTireCard.widthConfirmed)
 

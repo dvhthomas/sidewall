@@ -6,7 +6,6 @@ import kotlinx.serialization.Serializable
 enum class ValveType(val displayName: String, val searchTerm: String) {
     PRESTA("Presta (SV)", "Presta valve"),
     SCHRADER("Schrader (AV)", "Schrader valve"),
-    DUNLOP("Dunlop / Woods (DV)", "Dunlop valve"),
     UNKNOWN("Check valve on rim", "check valve")
 }
 

@@ -401,6 +401,7 @@ private fun AppInfoRow(label: String, value: String) {
 
 @Composable
 private fun TireRimFitDiagramCard() {
+    val diagramBmp = rememberDecodedAssetBitmap("guides/tire_rim_fork_cutaway.jpg", maxEdgePx = 1024)
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
         shape = RoundedCornerShape(16.dp),
@@ -408,79 +409,29 @@ private fun TireRimFitDiagramCard() {
     ) {
         Column(
             modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Text(
-                text = "How the Parts Fit Together (Cross-Section)",
+                text = "Front Fork, Tire, Rim & Valve (Cutaway)",
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold
             )
-            Canvas(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(140.dp)
-            ) {
-                val cx = size.width / 2f
-                val tireColor = Color(0xFFD9F95B)
-                val tubeColor = Color(0xFF7FD4FF)
-                val rimColor = Color(0xFFC5B3FF)
-                val forkColor = Color(0xFFFFB74D)
-
-                val forkHalfGap = size.width * 0.28f
-                val forkTop = size.height * 0.08f
-                val forkBottom = size.height * 0.88f
-                drawLine(forkColor, Offset(cx - forkHalfGap, forkTop), Offset(cx - forkHalfGap, forkBottom), strokeWidth = 10f, cap = StrokeCap.Round)
-                drawLine(forkColor, Offset(cx + forkHalfGap, forkTop), Offset(cx + forkHalfGap, forkBottom), strokeWidth = 10f, cap = StrokeCap.Round)
-                drawLine(forkColor, Offset(cx - forkHalfGap, forkTop), Offset(cx + forkHalfGap, forkTop), strokeWidth = 10f, cap = StrokeCap.Round)
-
-                val tireW = size.width * 0.34f
-                val tireH = size.height * 0.56f
-                drawArc(
-                    color = tireColor,
-                    startAngle = 155f,
-                    sweepAngle = 230f,
-                    useCenter = false,
-                    topLeft = Offset(cx - tireW / 2f, size.height * 0.22f),
-                    size = Size(tireW, tireH),
-                    style = Stroke(width = 11f, cap = StrokeCap.Round)
+            if (diagramBmp != null) {
+                Image(
+                    bitmap = diagramBmp.asImageBitmap(),
+                    contentDescription = "Cutaway diagram of a bicycle front fork, tubeless tire width, rim inner width, and valve stem exiting the rim",
+                    contentScale = ContentScale.FillWidth,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
                 )
-
-                val tubeW = tireW * 0.72f
-                val tubeH = tireH * 0.72f
-                drawOval(
-                    color = tubeColor,
-                    topLeft = Offset(cx - tubeW / 2f, size.height * 0.30f),
-                    size = Size(tubeW, tubeH),
-                    style = Stroke(width = 5f)
-                )
-
-                val rimHalf = size.width * 0.11f
-                val rimTop = size.height * 0.66f
-                val rimBot = size.height * 0.90f
-                drawLine(rimColor, Offset(cx - rimHalf, rimTop), Offset(cx - rimHalf, rimBot), strokeWidth = 8f, cap = StrokeCap.Round)
-                drawLine(rimColor, Offset(cx + rimHalf, rimTop), Offset(cx + rimHalf, rimBot), strokeWidth = 8f, cap = StrokeCap.Round)
-                drawLine(rimColor, Offset(cx - rimHalf, rimBot), Offset(cx + rimHalf, rimBot), strokeWidth = 8f, cap = StrokeCap.Round)
-
-                drawLine(rimColor.copy(alpha = 0.75f), Offset(cx - rimHalf + 10f, rimTop + 10f), Offset(cx + rimHalf - 10f, rimTop + 10f), strokeWidth = 3f)
             }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                LegendDot("Tire width", Color(0xFFD9F95B))
-                LegendDot("Inner tube", Color(0xFF7FD4FF))
-                LegendDot("Rim inner width", Color(0xFFC5B3FF))
-                LegendDot("Fork/frame", Color(0xFFFFB74D))
-            }
+            Text(
+                text = "Even a tubeless rim has a valve stem coming through the rim bed — check the valve base for a rubber O-ring and locknut if you're unsure whether there's a tube inside.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
-    }
-}
-
-@Composable
-private fun LegendDot(label: String, color: Color) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        Canvas(modifier = Modifier.size(8.dp)) { drawCircle(color = color) }
-        Text(text = label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
