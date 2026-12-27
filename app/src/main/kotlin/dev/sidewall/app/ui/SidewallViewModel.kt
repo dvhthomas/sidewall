@@ -86,6 +86,8 @@ data class SidewallUiState(
     val bikePhotoFiles: Map<String, File> = emptyMap(),
     val showGarage: Boolean = false,
     val activeMechanicCard: MechanicCardModel? = null,
+    val activeMechanicBikeId: String? = null,
+    val activeMechanicWheelId: String? = null,
     val mechanicPhotos: List<MechanicPhotoItem> = emptyList(),
     val pendingShareIntent: Intent? = null,
     val statusToast: String? = null,
@@ -188,7 +190,16 @@ class SidewallViewModel(application: Application) : AndroidViewModel(application
 
     fun openGarage() {
         refreshBikes()
-        _uiState.update { it.copy(showGarage = true, activeMechanicCard = null, statusToast = null, errorMessage = null) }
+        _uiState.update {
+            it.copy(
+                showGarage = true,
+                activeMechanicCard = null,
+                activeMechanicBikeId = null,
+                activeMechanicWheelId = null,
+                statusToast = null,
+                errorMessage = null
+            )
+        }
     }
 
     fun closeGarage() {
@@ -196,7 +207,14 @@ class SidewallViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun closeMechanicCard() {
-        _uiState.update { it.copy(activeMechanicCard = null, mechanicPhotos = emptyList()) }
+        _uiState.update {
+            it.copy(
+                activeMechanicCard = null,
+                activeMechanicBikeId = null,
+                activeMechanicWheelId = null,
+                mechanicPhotos = emptyList()
+            )
+        }
     }
 
     fun consumeShareIntent() {
@@ -423,11 +441,19 @@ class SidewallViewModel(application: Application) : AndroidViewModel(application
                 add(MechanicPhotoItem(label = "Valve Stem", bitmap = bmp))
             }
         }
-        _uiState.update { it.copy(activeMechanicCard = card, mechanicPhotos = photos) }
+        _uiState.update {
+            it.copy(
+                activeMechanicCard = card,
+                activeMechanicBikeId = null,
+                activeMechanicWheelId = null,
+                mechanicPhotos = photos
+            )
+        }
     }
 
     fun openMechanicFromBike(bike: BikeProfile, wheel: WheelSpecRecord) {
         val card = MechanicCardFormatter.fromBikeWheel(bike, wheel)
+        val wheelKey = wheel.id.ifBlank { "${wheel.position.name}_${wheel.sourceMarking}" }
         viewModelScope.launch {
             val photos = withContext(Dispatchers.IO) {
                 bike.photos.mapNotNull { photo ->
@@ -435,7 +461,14 @@ class SidewallViewModel(application: Application) : AndroidViewModel(application
                     if (file != null) MechanicPhotoItem(label = photo.kind.displayName, file = file) else null
                 }
             }
-            _uiState.update { it.copy(activeMechanicCard = card, mechanicPhotos = photos) }
+            _uiState.update {
+                it.copy(
+                    activeMechanicCard = card,
+                    activeMechanicBikeId = bike.id,
+                    activeMechanicWheelId = wheelKey,
+                    mechanicPhotos = photos
+                )
+            }
         }
     }
 
@@ -538,8 +571,18 @@ class SidewallViewModel(application: Application) : AndroidViewModel(application
 
     fun renameBike(bikeId: String, newName: String) {
         launchGuarded("Could not rename bike") {
-            withContext(Dispatchers.IO) { garageRepo.renameBike(bikeId, newName) }
+            val updated = withContext(Dispatchers.IO) { garageRepo.renameBike(bikeId, newName) }
             refreshBikes()
+            if (updated != null && _uiState.value.activeMechanicBikeId == bikeId) {
+                val activeWheelId = _uiState.value.activeMechanicWheelId
+                val wheel = updated.wheels.firstOrNull { w ->
+                    val key = w.id.ifBlank { "${w.position.name}_${w.sourceMarking}" }
+                    key == activeWheelId || w.id == activeWheelId
+                }
+                if (wheel != null) {
+                    _uiState.update { it.copy(activeMechanicCard = MechanicCardFormatter.fromBikeWheel(updated, wheel)) }
+                }
+            }
         }
     }
 
@@ -547,14 +590,32 @@ class SidewallViewModel(application: Application) : AndroidViewModel(application
         launchGuarded("Could not delete bike") {
             withContext(Dispatchers.IO) { garageRepo.deleteBike(bikeId) }
             refreshBikes()
-            _uiState.update { it.copy(statusToast = "Deleted bike from My Bikes") }
+            _uiState.update {
+                val closing = it.activeMechanicBikeId == bikeId
+                it.copy(
+                    activeMechanicCard = if (closing) null else it.activeMechanicCard,
+                    activeMechanicBikeId = if (closing) null else it.activeMechanicBikeId,
+                    activeMechanicWheelId = if (closing) null else it.activeMechanicWheelId,
+                    mechanicPhotos = if (closing) emptyList() else it.mechanicPhotos,
+                    statusToast = "Deleted bike from My Bikes"
+                )
+            }
         }
     }
 
     fun renameWheel(bikeId: String, wheelId: String, newLabel: String) {
         launchGuarded("Could not update wheelset label") {
-            withContext(Dispatchers.IO) { garageRepo.renameWheel(bikeId, wheelId, newLabel) }
+            val updated = withContext(Dispatchers.IO) { garageRepo.renameWheel(bikeId, wheelId, newLabel) }
             refreshBikes()
+            if (updated != null && _uiState.value.activeMechanicBikeId == bikeId) {
+                val wheel = updated.wheels.firstOrNull { w ->
+                    val key = w.id.ifBlank { "${w.position.name}_${w.sourceMarking}" }
+                    key == wheelId || w.id == wheelId
+                }
+                if (wheel != null) {
+                    _uiState.update { it.copy(activeMechanicCard = MechanicCardFormatter.fromBikeWheel(updated, wheel)) }
+                }
+            }
         }
     }
 
@@ -562,7 +623,16 @@ class SidewallViewModel(application: Application) : AndroidViewModel(application
         launchGuarded("Could not remove wheelset") {
             withContext(Dispatchers.IO) { garageRepo.deleteWheel(bikeId, wheelId) }
             refreshBikes()
-            _uiState.update { it.copy(statusToast = "Removed tire/wheelset entry") }
+            _uiState.update {
+                val closing = it.activeMechanicBikeId == bikeId && it.activeMechanicWheelId == wheelId
+                it.copy(
+                    activeMechanicCard = if (closing) null else it.activeMechanicCard,
+                    activeMechanicBikeId = if (closing) null else it.activeMechanicBikeId,
+                    activeMechanicWheelId = if (closing) null else it.activeMechanicWheelId,
+                    mechanicPhotos = if (closing) emptyList() else it.mechanicPhotos,
+                    statusToast = "Removed wheelset entry"
+                )
+            }
         }
     }
 

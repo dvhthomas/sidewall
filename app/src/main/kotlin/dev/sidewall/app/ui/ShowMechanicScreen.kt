@@ -31,11 +31,15 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Warning
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
@@ -44,9 +48,11 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -72,9 +78,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import dev.sidewall.app.BuildConfig
+import dev.sidewall.core.BikeProfile
 import dev.sidewall.core.MechanicCardModel
 import dev.sidewall.core.ShoppingLinkBuilder
 import dev.sidewall.core.WarningSeverity
+import dev.sidewall.core.WheelSpecRecord
 import java.io.File
 
 data class MechanicPhotoItem(
@@ -88,7 +96,13 @@ data class MechanicPhotoItem(
 fun ShowMechanicScreen(
     card: MechanicCardModel,
     photos: List<MechanicPhotoItem>,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    savedBike: BikeProfile? = null,
+    savedWheel: WheelSpecRecord? = null,
+    onRenameBike: ((String) -> Unit)? = null,
+    onRenameWheel: ((String) -> Unit)? = null,
+    onDeleteWheel: (() -> Unit)? = null,
+    onDeleteBike: (() -> Unit)? = null
 ) {
     @Suppress("DEPRECATION")
     val clipboard = LocalClipboardManager.current
@@ -103,6 +117,12 @@ fun ShowMechanicScreen(
     }
     var copiedMessage by remember { mutableStateOf<String?>(null) }
     var zoomedPhotoIndex by rememberSaveable { mutableStateOf<Int?>(null) }
+    var menuExpanded by remember { mutableStateOf(false) }
+    var showRenameBikeDialog by rememberSaveable { mutableStateOf(false) }
+    var showRenameWheelDialog by rememberSaveable { mutableStateOf(false) }
+    var showDeleteWheelDialog by rememberSaveable { mutableStateOf(false) }
+    var showDeleteBikeDialog by rememberSaveable { mutableStateOf(false) }
+
     val palette = SidewallTheme.palette
     val cardBorder = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     val neutralOutlined = ButtonDefaults.outlinedButtonColors(
@@ -119,6 +139,56 @@ fun ShowMechanicScreen(
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
+                    }
+                },
+                actions = {
+                    if (savedBike != null && savedWheel != null) {
+                        Box {
+                            IconButton(onClick = { menuExpanded = true }) {
+                                Icon(Icons.Rounded.MoreVert, contentDescription = "Manage saved bike")
+                            }
+                            DropdownMenu(
+                                expanded = menuExpanded,
+                                onDismissRequest = { menuExpanded = false }
+                            ) {
+                                if (onRenameWheel != null) {
+                                    DropdownMenuItem(
+                                        text = { Text("Label wheelset") },
+                                        onClick = {
+                                            menuExpanded = false
+                                            showRenameWheelDialog = true
+                                        }
+                                    )
+                                }
+                                if (onRenameBike != null) {
+                                    DropdownMenuItem(
+                                        text = { Text("Rename bike") },
+                                        onClick = {
+                                            menuExpanded = false
+                                            showRenameBikeDialog = true
+                                        }
+                                    )
+                                }
+                                if (onDeleteWheel != null) {
+                                    DropdownMenuItem(
+                                        text = { Text("Remove this wheelset") },
+                                        onClick = {
+                                            menuExpanded = false
+                                            showDeleteWheelDialog = true
+                                        }
+                                    )
+                                }
+                                if (onDeleteBike != null) {
+                                    DropdownMenuItem(
+                                        text = { Text("Delete bike", color = MaterialTheme.colorScheme.error) },
+                                        onClick = {
+                                            menuExpanded = false
+                                            showDeleteBikeDialog = true
+                                        }
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             )
@@ -366,6 +436,111 @@ fun ShowMechanicScreen(
 
             Spacer(Modifier.height(24.dp))
         }
+    }
+
+    if (showRenameBikeDialog && savedBike != null && onRenameBike != null) {
+        var draft by rememberSaveable(savedBike.id) { mutableStateOf(savedBike.name) }
+        AlertDialog(
+            onDismissRequest = { showRenameBikeDialog = false },
+            title = { Text("Rename Bike") },
+            text = {
+                OutlinedTextField(
+                    value = draft,
+                    onValueChange = { draft = it },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            confirmButton = {
+                Button(
+                    enabled = draft.isNotBlank(),
+                    onClick = {
+                        onRenameBike(draft.trim())
+                        showRenameBikeDialog = false
+                    }
+                ) { Text("Save") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showRenameBikeDialog = false }) { Text("Cancel") }
+            }
+        )
+    }
+
+    if (showRenameWheelDialog && savedWheel != null && onRenameWheel != null) {
+        var draftLabel by rememberSaveable(savedWheel.id, savedWheel.label) { mutableStateOf(savedWheel.label) }
+        AlertDialog(
+            onDismissRequest = { showRenameWheelDialog = false },
+            title = { Text("Label Wheelset or Tire Set") },
+            text = {
+                OutlinedTextField(
+                    value = draftLabel,
+                    onValueChange = { draftLabel = it },
+                    label = { Text("Label (leave blank for default)") },
+                    placeholder = { Text("e.g. Gravel wheelset, Winter tires") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onRenameWheel(draftLabel.trim())
+                        showRenameWheelDialog = false
+                    }
+                ) { Text("Save") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showRenameWheelDialog = false }) { Text("Cancel") }
+            }
+        )
+    }
+
+    if (showDeleteWheelDialog && savedBike != null && savedWheel != null && onDeleteWheel != null) {
+        AlertDialog(
+            onDismissRequest = { showDeleteWheelDialog = false },
+            title = { Text("Remove ${savedWheel.displayHeading}?") },
+            text = { Text("Removes this wheelset entry from ${savedBike.name}.") },
+            confirmButton = {
+                Button(
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error,
+                        contentColor = MaterialTheme.colorScheme.onError
+                    ),
+                    onClick = {
+                        showDeleteWheelDialog = false
+                        onDeleteWheel()
+                    }
+                ) { Text("Remove") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteWheelDialog = false }) { Text("Cancel") }
+            }
+        )
+    }
+
+    if (showDeleteBikeDialog && savedBike != null && onDeleteBike != null) {
+        AlertDialog(
+            onDismissRequest = { showDeleteBikeDialog = false },
+            title = { Text("Delete ${savedBike.name}?") },
+            text = {
+                Text("This removes ${savedBike.name} and its ${savedBike.photos.size} saved photo(s) from this phone. This cannot be undone.")
+            },
+            confirmButton = {
+                Button(
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error,
+                        contentColor = MaterialTheme.colorScheme.onError
+                    ),
+                    onClick = {
+                        showDeleteBikeDialog = false
+                        onDeleteBike()
+                    }
+                ) { Text("Delete") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteBikeDialog = false }) { Text("Cancel") }
+            }
+        )
     }
 
     zoomedPhotoIndex?.let { index ->
