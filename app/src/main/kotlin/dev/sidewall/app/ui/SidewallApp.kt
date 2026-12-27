@@ -109,10 +109,26 @@ fun SidewallApp(viewModel: SidewallViewModel = viewModel()) {
             }
 
             mechanicCard != null -> {
+                val savedBike = state.activeMechanicBikeId?.let { id -> state.bikes.firstOrNull { it.id == id } }
+                val savedWheel = savedBike?.wheels?.firstOrNull { wheel ->
+                    val key = wheel.id.ifBlank { "${wheel.position.name}_${wheel.sourceMarking}" }
+                    key == state.activeMechanicWheelId || wheel.id == state.activeMechanicWheelId
+                }
+                val savedWheelId = state.activeMechanicWheelId
                 ShowMechanicScreen(
                     card = mechanicCard,
                     photos = state.mechanicPhotos,
-                    onBack = { viewModel.closeMechanicCard() }
+                    onBack = { viewModel.closeMechanicCard() },
+                    savedBike = savedBike,
+                    savedWheel = savedWheel,
+                    onRenameBike = savedBike?.let { bike -> { newName -> viewModel.renameBike(bike.id, newName) } },
+                    onRenameWheel = if (savedBike != null && savedWheelId != null) {
+                        { newLabel -> viewModel.renameWheel(savedBike.id, savedWheelId, newLabel) }
+                    } else null,
+                    onDeleteWheel = if (savedBike != null && savedWheelId != null) {
+                        { viewModel.deleteWheel(savedBike.id, savedWheelId) }
+                    } else null,
+                    onDeleteBike = savedBike?.let { bike -> { viewModel.deleteBike(bike.id) } }
                 )
             }
 

@@ -258,13 +258,20 @@ class ScreenPreviewRenderTest {
     @Test
     fun renderShowMechanic() {
         val bike = sampleBikes().first()
-        val card = MechanicCardFormatter.fromBikeWheel(bike, bike.wheels.first())
+        val wheel = bike.wheels.first()
+        val card = MechanicCardFormatter.fromBikeWheel(bike, wheel)
         composeRule.setContent {
             SidewallTheme {
                 ShowMechanicScreen(
                     card = card,
                     photos = emptyList(),
-                    onBack = {}
+                    onBack = {},
+                    savedBike = bike,
+                    savedWheel = wheel,
+                    onRenameBike = {},
+                    onRenameWheel = {},
+                    onDeleteWheel = {},
+                    onDeleteBike = {}
                 )
             }
         }
