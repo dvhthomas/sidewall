@@ -49,8 +49,8 @@ fun ValveVisualComparisonRow(
     ) {
         items.forEach { (type, title, caption) ->
             val isSelected = selectedValve == type
-            val borderColor = if (isSelected) MaterialTheme.colorScheme.primary else Color(0x33FFFFFF)
-            val bgColor = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface
+            val borderColor = if (isSelected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline
+            val bgColor = if (isSelected) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface
             Column(
                 modifier = Modifier
                     .weight(1f)
@@ -77,17 +77,13 @@ fun ValveVisualComparisonRow(
                     text = title,
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold,
-                    color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
+                    color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
                     text = caption,
                     style = MaterialTheme.typography.labelSmall,
                     textAlign = TextAlign.Center,
-                    color = if (isSelected) {
-                        MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    }
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
@@ -96,9 +92,10 @@ fun ValveVisualComparisonRow(
 
 @Composable
 private fun ValveSilhouette(valveType: ValveType, highlight: Boolean) {
-    val metal = if (highlight) Color(0xFFD9F95B) else Color(0xFFD0D7E2)
-    val rim = Color(0xFF4B5565)
-    val accent = Color(0xFF7FD4FF)
+    val palette = SidewallTheme.palette
+    val metal = if (highlight) palette.valveMetalDark else palette.valveMetalLight
+    val rim = palette.valveRim
+    val accent = palette.valveAccent
 
     Canvas(modifier = Modifier.size(width = 56.dp, height = 64.dp)) {
         val cx = size.width / 2f
@@ -123,7 +120,7 @@ private fun ValveSilhouette(valveType: ValveType, highlight: Boolean) {
             // Thick 8mm car-style rubber/metal stem
             drawRoundRect(metal, Offset(cx - 11f, size.height * 0.18f), Size(22f, rimY - size.height * 0.18f), CornerRadius(4f, 4f))
             // Recessed inner bore + center pin
-            drawRect(Color(0xFF15181F), Offset(cx - 6f, size.height * 0.18f), Size(12f, size.height * 0.14f))
+            drawRect(Color(0xFFF3F4F6), Offset(cx - 6f, size.height * 0.18f), Size(12f, size.height * 0.14f))
             drawRect(accent, Offset(cx - 2f, size.height * 0.21f), Size(4f, size.height * 0.11f))
         }
     }

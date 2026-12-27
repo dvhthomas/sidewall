@@ -34,32 +34,28 @@ import androidx.compose.ui.unit.dp
  */
 internal enum class PartKind(
     val label: String,
-    val icon: ImageVector,
-    val containerColor: Color,
-    val contentColor: Color,
-    val cardTint: Color
+    val icon: ImageVector
 ) {
-    TIRE(
-        label = "TIRE",
-        icon = Icons.Rounded.RadioButtonChecked,
-        containerColor = Color(0xFF334714),
-        contentColor = Color(0xFFECFF9E),
-        cardTint = Color(0xFF243010)
-    ),
-    INNER_TUBE(
-        label = "INNER TUBE",
-        icon = Icons.Rounded.ShoppingBag,
-        containerColor = Color(0xFF173142),
-        contentColor = Color(0xFFD2F0FF),
-        cardTint = Color(0xFF13222E)
-    ),
-    WHEEL_RIM(
-        label = "WHEEL RIM",
-        icon = Icons.Rounded.Album,
-        containerColor = Color(0xFF31254A),
-        contentColor = Color(0xFFE3D7FF),
-        cardTint = Color(0xFF211A30)
-    )
+    TIRE(label = "TIRE", icon = Icons.Rounded.RadioButtonChecked),
+    INNER_TUBE(label = "INNER TUBE", icon = Icons.Rounded.ShoppingBag),
+    WHEEL_RIM(label = "WHEEL RIM", icon = Icons.Rounded.Album);
+
+    @Composable
+    fun badgeContainerColor(): Color = when (this) {
+        TIRE -> SidewallTheme.palette.tireBadgeBg
+        INNER_TUBE -> SidewallTheme.palette.tubeBadgeBg
+        WHEEL_RIM -> SidewallTheme.palette.rimBadgeBg
+    }
+
+    @Composable
+    fun badgeContentColor(): Color = when (this) {
+        TIRE -> SidewallTheme.palette.tireBadgeInk
+        INNER_TUBE -> SidewallTheme.palette.tubeBadgeInk
+        WHEEL_RIM -> SidewallTheme.palette.rimBadgeInk
+    }
+
+    @Composable
+    fun cardContainerColor(): Color = MaterialTheme.colorScheme.surface
 }
 
 @Composable
@@ -70,8 +66,8 @@ internal fun PartBadge(
 ) {
     Surface(
         shape = RoundedCornerShape(999.dp),
-        color = kind.containerColor,
-        contentColor = kind.contentColor,
+        color = kind.badgeContainerColor(),
+        contentColor = kind.badgeContentColor(),
         modifier = modifier
     ) {
         Row(

@@ -199,8 +199,8 @@ fun CameraScreen(
 
     val reticleColor = when (liveScanHint) {
         is LiveScanHint.SizeLocked -> Color(0xFF7CE89B)
-        LiveScanHint.TextSpotted -> Color(0xFF7FD4FF)
-        LiveScanHint.Idle -> Color(0xFFE6FF5C)
+        LiveScanHint.TextSpotted -> Color(0xFF9BD4F5)
+        LiveScanHint.Idle -> Color(0xDDFFFFFF)
     }
 
     Box(
@@ -364,7 +364,7 @@ fun CameraScreen(
                             Icon(
                                 Icons.AutoMirrored.Rounded.DirectionsBike,
                                 contentDescription = null,
-                                tint = Color(0xFF7FD4FF),
+                                tint = Color.White,
                                 modifier = Modifier.size(16.dp)
                             )
                             Spacer(Modifier.width(5.dp))
@@ -385,7 +385,7 @@ fun CameraScreen(
                         onClick = onOpenFieldGuide,
                         colors = IconButtonDefaults.filledTonalIconButtonColors(
                             containerColor = Color(0xCC181A1F),
-                            contentColor = Color(0xFFE6FF5C)
+                            contentColor = Color.White
                         )
                     ) {
                         Icon(Icons.AutoMirrored.Rounded.HelpOutline, contentDescription = "Help and sizing guide")
@@ -397,8 +397,8 @@ fun CameraScreen(
                             camera?.cameraControl?.enableTorch(torchOn)
                         },
                         colors = IconButtonDefaults.filledTonalIconButtonColors(
-                            containerColor = if (torchOn) Color(0xFFE6FF5C) else Color(0xCC181A1F),
-                            contentColor = if (torchOn) Color.Black else Color.White
+                            containerColor = if (torchOn) Color.White else Color(0xCC181A1F),
+                            contentColor = if (torchOn) Color(0xFF1C1E21) else Color.White
                         )
                     ) {
                         Icon(

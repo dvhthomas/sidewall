@@ -1,6 +1,6 @@
 package dev.sidewall.app.ui
 
-import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -23,6 +23,7 @@ import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Straighten
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -35,9 +36,12 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
+import androidx.compose.material3.TabRowDefaults
+import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -46,12 +50,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
@@ -84,6 +84,9 @@ fun SizingHelpScreen(
     Scaffold(
         topBar = {
             TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background
+                ),
                 title = { Text("Help & Info") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
@@ -98,11 +101,25 @@ fun SizingHelpScreen(
                 .fillMaxSize()
                 .padding(padding)
         ) {
-            TabRow(selectedTabIndex = selectedTab) {
+            TabRow(
+                selectedTabIndex = selectedTab,
+                containerColor = MaterialTheme.colorScheme.background,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+                indicator = { tabPositions ->
+                    if (selectedTab < tabPositions.size) {
+                        TabRowDefaults.SecondaryIndicator(
+                            modifier = Modifier.tabIndicatorOffset(tabPositions[selectedTab]),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                }
+            ) {
                 HelpTab.entries.forEachIndexed { idx, tab ->
                     Tab(
                         selected = selectedTab == idx,
                         onClick = { selectedTab = idx },
+                        selectedContentColor = MaterialTheme.colorScheme.onSurface,
+                        unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                         text = { Text(tab.title, maxLines = 1) }
                     )
                 }
@@ -139,6 +156,7 @@ private fun HowToScanContent(
     onCheckWheelRim: (() -> Unit)?,
     onBack: () -> Unit
 ) {
+    val cardBorder = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     Text(
         text = "Here are the two kinds of tire markings you'll see on a sidewall:",
         style = MaterialTheme.typography.bodyMedium,
@@ -149,7 +167,8 @@ private fun HowToScanContent(
         val bmp = rememberDecodedAssetBitmap("samples/${example.sampleAssetFile}", maxEdgePx = 720)
         Card(
             shape = RoundedCornerShape(14.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            border = cardBorder,
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(12.dp)) {
@@ -162,7 +181,7 @@ private fun HowToScanContent(
                             .fillMaxWidth()
                             .height(110.dp)
                             .clip(RoundedCornerShape(10.dp))
-                            .background(Color.Black)
+                            .background(SidewallTheme.palette.mediaBackdrop)
                     )
                     Spacer(Modifier.height(8.dp))
                 }
@@ -201,7 +220,7 @@ private fun HowToScanContent(
             Icon(
                 imageVector = Icons.Rounded.Lightbulb,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier
                     .padding(top = 2.dp)
                     .size(18.dp)
@@ -238,6 +257,7 @@ private fun HowToScanContent(
 @Composable
 private fun SizingBasicsContent() {
     val uriHandler = LocalUriHandler.current
+    val cardBorder = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
 
     Text(
         text = "A plain-English guide to how tire width, wheel rim inner width, and frame clearance fit together.",
@@ -253,7 +273,8 @@ private fun SizingBasicsContent() {
 
     val article = SizingBasicsGuide.sourceArticle
     Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = cardBorder,
         shape = RoundedCornerShape(16.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -265,7 +286,7 @@ private fun SizingBasicsContent() {
                 Icon(
                     imageVector = Icons.Rounded.MenuBook,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(20.dp)
                 )
                 Spacer(Modifier.width(8.dp))
@@ -313,8 +334,14 @@ private fun AppInfoContent(
     onOpenAdvancedEngine: (() -> Unit)?,
     onOpenSamples: (() -> Unit)?
 ) {
+    val cardBorder = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    val neutralOutlined = ButtonDefaults.outlinedButtonColors(
+        contentColor = MaterialTheme.colorScheme.onSurface
+    )
+
     Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = cardBorder,
         shape = RoundedCornerShape(16.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -337,7 +364,8 @@ private fun AppInfoContent(
 
     if (onOpenAdvancedEngine != null || onOpenSamples != null) {
         Card(
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            border = cardBorder,
             shape = RoundedCornerShape(16.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
@@ -355,10 +383,11 @@ private fun AppInfoContent(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                HorizontalDivider()
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 if (onOpenAdvancedEngine != null) {
                     OutlinedButton(
                         onClick = onOpenAdvancedEngine,
+                        colors = neutralOutlined,
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text("On-device reader settings")
@@ -367,6 +396,7 @@ private fun AppInfoContent(
                 if (onOpenSamples != null) {
                     TextButton(
                         onClick = onOpenSamples,
+                        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text("Sample photo validation bench ($sampleCount)")
@@ -403,7 +433,8 @@ private fun AppInfoRow(label: String, value: String) {
 private fun TireRimFitDiagramCard() {
     val diagramBmp = rememberDecodedAssetBitmap("guides/tire_rim_fork_cutaway.jpg", maxEdgePx = 1024)
     Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         shape = RoundedCornerShape(16.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -437,21 +468,9 @@ private fun TireRimFitDiagramCard() {
 
 @Composable
 private fun SizingTopicCard(topic: SizingGuideTopic) {
-    val cardColor = when (topic.category) {
-        GuideCategory.TIRE -> PartKind.TIRE.cardTint
-        GuideCategory.INNER_TUBE -> PartKind.INNER_TUBE.cardTint
-        GuideCategory.WHEEL_RIM -> PartKind.WHEEL_RIM.cardTint
-        GuideCategory.FRAME_CLEARANCE -> Color(0xFF2B2316)
-    }
-    val textColor = when (topic.category) {
-        GuideCategory.TIRE -> PartKind.TIRE.contentColor
-        GuideCategory.INNER_TUBE -> PartKind.INNER_TUBE.contentColor
-        GuideCategory.WHEEL_RIM -> PartKind.WHEEL_RIM.contentColor
-        GuideCategory.FRAME_CLEARANCE -> Color(0xFFFFE0B2)
-    }
-
     Card(
-        colors = CardDefaults.cardColors(containerColor = cardColor),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         shape = RoundedCornerShape(16.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -466,8 +485,8 @@ private fun SizingTopicCard(topic: SizingGuideTopic) {
                 GuideCategory.FRAME_CLEARANCE -> {
                     Surface(
                         shape = RoundedCornerShape(999.dp),
-                        color = Color(0xFF4A3414),
-                        contentColor = Color(0xFFFFE0B2)
+                        color = SidewallTheme.palette.frameBadgeBg,
+                        contentColor = SidewallTheme.palette.frameBadgeInk
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
@@ -488,18 +507,18 @@ private fun SizingTopicCard(topic: SizingGuideTopic) {
                 text = topic.title,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
-                color = Color.White
+                color = MaterialTheme.colorScheme.onSurface
             )
             Text(
                 text = topic.summary,
                 style = MaterialTheme.typography.bodyMedium,
-                color = textColor
+                color = MaterialTheme.colorScheme.onSurface
             )
             topic.points.forEach { point ->
                 Text(
                     text = "• $point",
                     style = MaterialTheme.typography.bodySmall,
-                    color = textColor.copy(alpha = 0.88f)
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }

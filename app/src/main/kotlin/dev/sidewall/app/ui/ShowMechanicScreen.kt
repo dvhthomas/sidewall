@@ -1,6 +1,7 @@
 package dev.sidewall.app.ui
 
 import android.graphics.Bitmap
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -32,6 +33,7 @@ import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -46,6 +48,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.liveRegion
@@ -100,10 +103,18 @@ fun ShowMechanicScreen(
     }
     var copiedMessage by remember { mutableStateOf<String?>(null) }
     var zoomedPhotoIndex by rememberSaveable { mutableStateOf<Int?>(null) }
+    val palette = SidewallTheme.palette
+    val cardBorder = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    val neutralOutlined = ButtonDefaults.outlinedButtonColors(
+        contentColor = MaterialTheme.colorScheme.onSurface
+    )
 
     Scaffold(
         topBar = {
             TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background
+                ),
                 title = { Text("Show Mechanic") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
@@ -123,11 +134,11 @@ fun ShowMechanicScreen(
         ) {
             // High-contrast shop-counter hero card — clearly badged TIRE or WHEEL RIM
             val isRimOnly = !card.widthConfirmed && card.primaryHeadline.contains("×", ignoreCase = true)
-            val heroBg = if (card.widthConfirmed) Color(0xFFFAFDF5) else Color(0xFFFFF6E5)
             Surface(
                 shape = RoundedCornerShape(18.dp),
-                color = heroBg,
-                contentColor = Color(0xFF111418),
+                color = MaterialTheme.colorScheme.surface,
+                border = cardBorder,
+                contentColor = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(18.dp)) {
@@ -139,13 +150,13 @@ fun ShowMechanicScreen(
                         PartBadge(kind = if (isRimOnly) PartKind.WHEEL_RIM else PartKind.TIRE)
                         Surface(
                             shape = RoundedCornerShape(999.dp),
-                            color = if (card.widthConfirmed) Color(0xFF1B5E20) else Color(0xFFB45309)
+                            color = if (card.widthConfirmed) palette.confirmedBg else palette.cautionBg
                         ) {
                             Text(
                                 text = if (card.widthConfirmed) "CONFIRMED" else "CHECK WIDTH",
-                                color = Color.White,
+                                color = if (card.widthConfirmed) palette.confirmedInk else palette.cautionInk,
                                 style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
+                                fontWeight = FontWeight.SemiBold,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                             )
                         }
@@ -154,30 +165,30 @@ fun ShowMechanicScreen(
                     Text(
                         text = card.title,
                         style = MaterialTheme.typography.labelLarge,
-                        color = Color(0xFF3E4B24),
-                        fontWeight = FontWeight.Bold
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontWeight = FontWeight.SemiBold
                     )
                     Text(
                         text = card.primaryHeadline,
                         style = MaterialTheme.typography.displayMedium,
                         fontWeight = FontWeight.ExtraBold,
-                        color = Color(0xFF111418)
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                     Spacer(Modifier.height(2.dp))
                     Text(
                         text = card.secondaryLabel,
                         style = MaterialTheme.typography.titleSmall,
-                        color = Color(0xFF2B323A)
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     card.pressureLabel?.let { pressure ->
                         Spacer(Modifier.height(10.dp))
-                        HorizontalDivider(color = Color(0x22000000))
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                         Spacer(Modifier.height(8.dp))
                         Text(
                             text = "Pressure: $pressure",
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.Medium,
-                            color = Color(0xFF2B323A)
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                     }
                 }
@@ -236,7 +247,8 @@ fun ShowMechanicScreen(
 
             // INNER TUBE card: box labels + valve together
             Card(
-                colors = CardDefaults.cardColors(containerColor = PartKind.INNER_TUBE.cardTint),
+                colors = CardDefaults.cardColors(containerColor = PartKind.INNER_TUBE.cardContainerColor()),
+                border = cardBorder,
                 shape = RoundedCornerShape(16.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -253,8 +265,8 @@ fun ShowMechanicScreen(
                         Text(
                             text = "Valve: ${card.valveLabel}",
                             style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = PartKind.INNER_TUBE.contentColor
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                     }
                     if (card.tubeBoxLabels.isNotEmpty()) {
@@ -263,7 +275,7 @@ fun ShowMechanicScreen(
                                 Icon(
                                     Icons.Rounded.CheckCircle,
                                     contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
+                                    tint = PartKind.INNER_TUBE.badgeContentColor(),
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Spacer(Modifier.width(8.dp))
@@ -271,7 +283,7 @@ fun ShowMechanicScreen(
                                     text = label,
                                     style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = Color.White
+                                    color = MaterialTheme.colorScheme.onSurface
                                 )
                             }
                         }
@@ -281,7 +293,8 @@ fun ShowMechanicScreen(
 
             // WHEEL RIM & replacement tire guidance card
             Card(
-                colors = CardDefaults.cardColors(containerColor = PartKind.WHEEL_RIM.cardTint),
+                colors = CardDefaults.cardColors(containerColor = PartKind.WHEEL_RIM.cardContainerColor()),
+                border = cardBorder,
                 shape = RoundedCornerShape(16.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -293,7 +306,7 @@ fun ShowMechanicScreen(
                     Text(
                         text = card.replacementTireGuidance,
                         style = MaterialTheme.typography.bodyMedium,
-                        color = PartKind.WHEEL_RIM.contentColor
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                 }
             }
@@ -302,12 +315,12 @@ fun ShowMechanicScreen(
                 Text(
                     text = msg,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
                 )
             }
 
-            // Offline-safe shopping spec copy + browser search buttons
+            // Offline-safe shopping spec copy (single brand-color CTA) + calm neutral secondary actions
             Button(
                 onClick = {
                     clipboard.setText(AnnotatedString(card.shoppingSearchQuery))
@@ -322,6 +335,7 @@ fun ShowMechanicScreen(
 
             OutlinedButton(
                 onClick = { runCatching { uriHandler.openUri(shoppingLink.url) } },
+                colors = neutralOutlined,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -344,6 +358,7 @@ fun ShowMechanicScreen(
                     clipboard.setText(AnnotatedString(card.shopChecklistLines.joinToString("\n")))
                     copiedMessage = "Copied full mechanic checklist to clipboard"
                 },
+                colors = neutralOutlined,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text("Copy Full Checklist")

@@ -36,6 +36,8 @@ data class BikePhotoRecord(
 
 @Serializable
 data class WheelSpecRecord(
+    val id: String = "",
+    val label: String = "",
     val position: WheelPosition = WheelPosition.BOTH,
     val etrtoWidthMm: Int? = null,
     val bsdMm: Int,
@@ -47,6 +49,9 @@ data class WheelSpecRecord(
 ) {
     val etrtoCode: String?
         get() = etrtoWidthMm?.let { "$it-$bsdMm" }
+
+    val displayHeading: String
+        get() = if (label.isNotBlank()) "${label.trim()} · ${position.displayName}" else position.displayName
 }
 
 /**
