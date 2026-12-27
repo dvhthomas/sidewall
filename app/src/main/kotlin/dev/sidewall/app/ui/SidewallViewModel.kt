@@ -106,11 +106,16 @@ class SidewallViewModel(application: Application) : AndroidViewModel(application
 
     // Rotation-safe target for attaching gallery photos to a bike in Garage
     private var pendingPhotoTarget: Pair<String, BikePhotoKind>? = null
+    // Uncropped, full-resolution original photo bytes kept locally for mechanic inspection
+    private var originalCaptureJpegBytes: ByteArray? = null
+    private var originalValveJpegBytes: ByteArray? = null
+    private var pendingValveCaptureFile: File? = null
     private val liveFrameBusy = AtomicBoolean(false)
 
     init {
         viewModelScope.launch(Dispatchers.IO) {
             runCatching { TrainingSampleExporter.clearExports(File(getApplication<Application>().cacheDir, "exports")) }
+            runCatching { File(getApplication<Application>().cacheDir, "captures").deleteRecursively() }
         }
         refreshStatuses()
         refreshBikes()
@@ -164,20 +169,63 @@ class SidewallViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    fun prepareValveCaptureUri(): Uri {
+        val app = getApplication<Application>()
+        val capturesDir = File(app.cacheDir, "captures").apply { mkdirs() }
+        val file = File(capturesDir, "valve_${System.currentTimeMillis()}.jpg")
+        pendingValveCaptureFile = file
+        return androidx.core.content.FileProvider.getUriForFile(
+            app,
+            "${app.packageName}.fileprovider",
+            file
+        )
+    }
+
+    fun onValveCaptureFinished(success: Boolean) {
+        val file = pendingValveCaptureFile
+        pendingValveCaptureFile = null
+        if (!success || file == null || !file.isFile) {
+            file?.delete()
+            return
+        }
+        viewModelScope.launch {
+            try {
+                val (originalBytes, previewBmp) = withContext(Dispatchers.IO) {
+                    val uri = Uri.fromFile(file)
+                    val oriented = decodeOrientedBitmap(uri) ?: error("Could not decode valve photo")
+                    val bytes = encodeJpeg(oriented, quality = 95)
+                    val preview = ImageEnhancer.scaleDownForAnalysis(oriented)
+                    file.delete()
+                    bytes to preview
+                }
+                originalValveJpegBytes = originalBytes
+                _uiState.update { it.copy(valveBitmap = previewBmp, statusToast = "Original valve stem photo attached") }
+            } catch (t: Throwable) {
+                file.delete()
+                _uiState.update { it.copy(statusToast = "Could not open valve photo: ${t.message}") }
+            }
+        }
+    }
+
     fun attachValveBitmap(bitmap: Bitmap) {
         viewModelScope.launch {
-            val scaled = withContext(Dispatchers.Default) { ImageEnhancer.scaleDownForAnalysis(bitmap) }
-            _uiState.update { it.copy(valveBitmap = scaled, statusToast = "Valve stem photo attached") }
+            val (originalBytes, scaled) = withContext(Dispatchers.Default) {
+                encodeJpeg(bitmap, quality = 95) to ImageEnhancer.scaleDownForAnalysis(bitmap)
+            }
+            originalValveJpegBytes = originalBytes
+            _uiState.update { it.copy(valveBitmap = scaled, statusToast = "Original valve stem photo attached") }
         }
     }
 
     fun attachValveGalleryUri(uri: Uri) {
         viewModelScope.launch {
             try {
-                val bmp = withContext(Dispatchers.IO) { decodeOrientedBitmap(uri) }
-                    ?: error("Could not decode valve photo")
-                val scaled = withContext(Dispatchers.Default) { ImageEnhancer.scaleDownForAnalysis(bmp) }
-                _uiState.update { it.copy(valveBitmap = scaled, statusToast = "Valve stem photo attached") }
+                val (originalBytes, scaled) = withContext(Dispatchers.IO) {
+                    val bmp = decodeOrientedBitmap(uri) ?: error("Could not decode valve photo")
+                    encodeJpeg(bmp, quality = 95) to ImageEnhancer.scaleDownForAnalysis(bmp)
+                }
+                originalValveJpegBytes = originalBytes
+                _uiState.update { it.copy(valveBitmap = scaled, statusToast = "Original valve stem photo attached") }
             } catch (t: Throwable) {
                 _uiState.update { it.copy(statusToast = "Could not open valve photo: ${t.message}") }
             }
@@ -242,6 +290,8 @@ class SidewallViewModel(application: Application) : AndroidViewModel(application
     fun clearResult() {
         scanJob?.cancel()
         scanJob = null
+        originalCaptureJpegBytes = null
+        originalValveJpegBytes = null
         _uiState.update {
             it.copy(
                 capturedBitmap = null,
@@ -253,6 +303,8 @@ class SidewallViewModel(application: Application) : AndroidViewModel(application
                 lastReadResult = null,
                 activeFixture = null,
                 activeMechanicCard = null,
+                activeMechanicBikeId = null,
+                activeMechanicWheelId = null,
                 mechanicPhotos = emptyList(),
                 liveScanHint = LiveScanHint.Idle,
                 statusToast = null,
@@ -317,11 +369,14 @@ class SidewallViewModel(application: Application) : AndroidViewModel(application
                 it.copy(isScanning = true, errorMessage = null, statusToast = null, activeFixture = null, rimAnalysis = null)
             }
             try {
-                val prepared = withContext(Dispatchers.Default) {
+                val (originalBytes, displayUncropped, ocrBitmap) = withContext(Dispatchers.Default) {
+                    val rawBytes = encodeJpeg(bitmap, quality = 95)
                     val scaled = ImageEnhancer.scaleDownForAnalysis(bitmap)
-                    if (cropStrip) ImageEnhancer.cropSidewallStrip(scaled, heightFraction = 0.48f) else scaled
+                    val ocr = if (cropStrip) ImageEnhancer.cropSidewallStrip(scaled, heightFraction = 0.48f) else scaled
+                    Triple(rawBytes, scaled, ocr)
                 }
-                runScanOnBitmap(prepared, fixture = null)
+                originalCaptureJpegBytes = originalBytes
+                runScanOnBitmap(ocrBitmap, displayBitmap = displayUncropped, fixture = null)
             } catch (t: Throwable) {
                 _uiState.update { it.copy(isScanning = false, errorMessage = t.message ?: "Scan failed") }
             }
@@ -335,12 +390,12 @@ class SidewallViewModel(application: Application) : AndroidViewModel(application
                 it.copy(isScanning = true, errorMessage = null, statusToast = null, activeFixture = null, rimAnalysis = null)
             }
             try {
-                val bitmap = withContext(Dispatchers.IO) { decodeOrientedBitmap(uri) }
-                    ?: error("Could not decode selected photo")
-                val scaled = withContext(Dispatchers.Default) {
-                    ImageEnhancer.scaleDownForAnalysis(bitmap)
+                val (originalBytes, scaled) = withContext(Dispatchers.IO) {
+                    val bitmap = decodeOrientedBitmap(uri) ?: error("Could not decode selected photo")
+                    encodeJpeg(bitmap, quality = 95) to ImageEnhancer.scaleDownForAnalysis(bitmap)
                 }
-                runScanOnBitmap(scaled, fixture = null)
+                originalCaptureJpegBytes = originalBytes
+                runScanOnBitmap(scaled, displayBitmap = scaled, fixture = null)
             } catch (t: Throwable) {
                 _uiState.update { it.copy(isScanning = false, errorMessage = t.message ?: "Could not open image") }
             }
@@ -354,11 +409,12 @@ class SidewallViewModel(application: Application) : AndroidViewModel(application
                 it.copy(isScanning = true, errorMessage = null, statusToast = null, activeFixture = fixture, rimAnalysis = null)
             }
             try {
-                val bitmap = sampleRepo.loadBitmap(fixture)
-                val scaled = withContext(Dispatchers.Default) {
-                    ImageEnhancer.scaleDownForAnalysis(bitmap)
+                val (originalBytes, scaled) = withContext(Dispatchers.Default) {
+                    val bitmap = sampleRepo.loadBitmap(fixture)
+                    encodeJpeg(bitmap, quality = 95) to ImageEnhancer.scaleDownForAnalysis(bitmap)
                 }
-                runScanOnBitmap(scaled, fixture = fixture)
+                originalCaptureJpegBytes = originalBytes
+                runScanOnBitmap(scaled, displayBitmap = scaled, fixture = fixture)
             } catch (t: Throwable) {
                 _uiState.update { it.copy(isScanning = false, errorMessage = t.message ?: "Failed to scan sample") }
             }
@@ -510,15 +566,12 @@ class SidewallViewModel(application: Application) : AndroidViewModel(application
 
         val bitmap = state.capturedBitmap
         val valveBitmap = state.valveBitmap
+        val cachedOriginalBytes = originalCaptureJpegBytes
+        val cachedValveBytes = originalValveJpegBytes
         val rawText = state.analysis?.rawInput ?: state.rimAnalysis?.rawInput.orEmpty()
         launchGuarded("Could not save to My Bikes") {
             val saved = withContext(Dispatchers.IO) {
-                val jpegBytes = bitmap?.let { bmp ->
-                    ByteArrayOutputStream().use { out ->
-                        bmp.compress(Bitmap.CompressFormat.JPEG, 90, out)
-                        out.toByteArray()
-                    }
-                }
+                val jpegBytes = cachedOriginalBytes ?: bitmap?.let { encodeJpeg(it, quality = 95) }
                 var profile = garageRepo.saveBikeWheel(
                     bikeId = bikeId,
                     bikeName = bikeName,
@@ -528,11 +581,8 @@ class SidewallViewModel(application: Application) : AndroidViewModel(application
                     parsedRawText = rawText,
                     addAsSeparateSet = addAsSeparateSet
                 )
-                if (valveBitmap != null) {
-                    val valveBytes = ByteArrayOutputStream().use { out ->
-                        valveBitmap.compress(Bitmap.CompressFormat.JPEG, 90, out)
-                        out.toByteArray()
-                    }
+                val valveBytes = cachedValveBytes ?: valveBitmap?.let { encodeJpeg(it, quality = 95) }
+                if (valveBytes != null) {
                     profile = garageRepo.attachPhoto(
                         bikeId = profile.id,
                         kind = BikePhotoKind.VALVE,
@@ -543,7 +593,7 @@ class SidewallViewModel(application: Application) : AndroidViewModel(application
                 profile
             }
             refreshBikes()
-            _uiState.update { it.copy(statusToast = "Saved to ${saved.name}") }
+            _uiState.update { it.copy(statusToast = "Saved original photo(s) locally to ${saved.name}") }
         }
     }
 
@@ -552,16 +602,12 @@ class SidewallViewModel(application: Application) : AndroidViewModel(application
             try {
                 val updated = withContext(Dispatchers.IO) {
                     val bmp = decodeOrientedBitmap(uri) ?: error("Could not decode photo")
-                    val scaled = ImageEnhancer.scaleDownForAnalysis(bmp)
-                    val bytes = ByteArrayOutputStream().use { out ->
-                        scaled.compress(Bitmap.CompressFormat.JPEG, 90, out)
-                        out.toByteArray()
-                    }
+                    val bytes = encodeJpeg(bmp, quality = 95)
                     garageRepo.attachPhoto(bikeId = bikeId, kind = kind, photoBytes = bytes)
                 }
                 if (updated != null) {
                     refreshBikes()
-                    _uiState.update { it.copy(statusToast = "Added ${kind.displayName} photo to ${updated.name}") }
+                    _uiState.update { it.copy(statusToast = "Saved original ${kind.displayName} photo to ${updated.name}") }
                 }
             } catch (t: Throwable) {
                 _uiState.update { it.copy(statusToast = "Could not attach photo: ${t.message}") }
@@ -774,7 +820,11 @@ class SidewallViewModel(application: Application) : AndroidViewModel(application
     private fun resolveTireOrRim(analysis: SidewallAnalysis, text: String): Pair<SidewallAnalysis, RimAnalysis?> =
         RimMarkingParser.resolveTireOrRim(analysis, text).let { it.analysis to it.rim }
 
-    private suspend fun runScanOnBitmap(preparedBitmap: Bitmap, fixture: CanonicalFixture?) {
+    private suspend fun runScanOnBitmap(
+        preparedBitmap: Bitmap,
+        fixture: CanonicalFixture?,
+        displayBitmap: Bitmap = preparedBitmap
+    ) {
         val enhanced = withContext(Dispatchers.Default) {
             ImageEnhancer.enhanceEmbossedSidewall(preparedBitmap)
         }
@@ -787,7 +837,7 @@ class SidewallViewModel(application: Application) : AndroidViewModel(application
         _uiState.update {
             it.copy(
                 isScanning = false,
-                capturedBitmap = preparedBitmap,
+                capturedBitmap = displayBitmap,
                 enhancedBitmap = outcome.enhancedBitmap,
                 analysis = resolvedAnalysis,
                 rimAnalysis = rimFallback,
@@ -797,6 +847,12 @@ class SidewallViewModel(application: Application) : AndroidViewModel(application
             )
         }
     }
+
+    private fun encodeJpeg(bitmap: Bitmap, quality: Int = 95): ByteArray =
+        ByteArrayOutputStream().use { out ->
+            bitmap.compress(Bitmap.CompressFormat.JPEG, quality, out)
+            out.toByteArray()
+        }
 
     private fun decodeOrientedBitmap(uri: Uri): Bitmap? =
         UriBitmapDecoder.decodeOriented(getApplication<Application>().contentResolver, uri)

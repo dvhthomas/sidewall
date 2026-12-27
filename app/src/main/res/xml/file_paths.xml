@@ -4,4 +4,8 @@
     <cache-path
         name="sample_exports"
         path="exports/" />
+    <!-- Temporary full-resolution valve photo capture before saving locally into garage/photos/ -->
+    <cache-path
+        name="valve_captures"
+        path="captures/" />
 </paths>
