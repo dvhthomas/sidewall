@@ -237,4 +237,19 @@ class BikeGarageRepositoryTest {
         assertEquals(2, afterDelete.wheels.size)
         assertEquals(1, repo.listBikes().size)
     }
+
+    @Test
+    fun `preserves original photo bytes unmodified on local disk for mechanic inspection`() {
+        val repo = LocalBikeGarageRepository(tempDir) { nowMs }
+        val originalBytes = ByteArray(8192) { i -> ((i * 31) and 0xFF).toByte() }
+        val saved = repo.saveBikeWheel(
+            bikeId = null,
+            bikeName = "Touring Bike",
+            wheel = wheel(),
+            photoBytes = originalBytes,
+            photoKind = BikePhotoKind.SIDEWALL
+        )
+        val storedFile = assertNotNull(repo.resolvePhotoFile(saved.photos.single()))
+        assertTrue(storedFile.readBytes().contentEquals(originalBytes))
+    }
 }

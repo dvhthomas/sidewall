@@ -58,9 +58,9 @@ fun SidewallApp(viewModel: SidewallViewModel = viewModel()) {
     }
 
     val valveCameraLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.TakePicturePreview()
-    ) { bmp ->
-        if (bmp != null) viewModel.attachValveBitmap(bmp)
+        ActivityResultContracts.TakePicture()
+    ) { success ->
+        viewModel.onValveCaptureFinished(success)
     }
 
     val valveGalleryPicker = rememberLauncherForActivityResult(
@@ -178,7 +178,7 @@ fun SidewallApp(viewModel: SidewallViewModel = viewModel()) {
                     onEditText = { viewModel.analyzeManualInput(it) },
                     onOpenManualEntry = { showManualDialog = true },
                     onSelectValveType = { viewModel.selectValveType(it) },
-                    onSnapValvePhoto = { valveCameraLauncher.launch(null) },
+                    onSnapValvePhoto = { valveCameraLauncher.launch(viewModel.prepareValveCaptureUri()) },
                     onPickValvePhoto = {
                         valveGalleryPicker.launch(
                             PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
