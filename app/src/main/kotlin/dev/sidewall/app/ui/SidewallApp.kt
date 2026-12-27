@@ -15,7 +15,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -23,28 +22,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.sidewall.core.BikePhotoKind
-
-internal val SidewallDarkColors = darkColorScheme(
-    primary = Color(0xFFD9F95B),
-    onPrimary = Color(0xFF151908),
-    primaryContainer = Color(0xFF243010),
-    onPrimaryContainer = Color(0xFFECFF9E),
-    secondary = Color(0xFF7FD4FF),
-    onSecondary = Color(0xFF0A1D29),
-    secondaryContainer = Color(0xFF173142),
-    onSecondaryContainer = Color(0xFFD2F0FF),
-    tertiary = Color(0xFFC5B3FF),
-    onTertiary = Color(0xFF1E1433),
-    background = Color(0xFF0E1014),
-    surface = Color(0xFF15181F),
-    surfaceVariant = Color(0xFF202530)
-)
 
 @Composable
 fun SidewallApp(viewModel: SidewallViewModel = viewModel()) {
@@ -93,7 +75,7 @@ fun SidewallApp(viewModel: SidewallViewModel = viewModel()) {
         if (uri != null) viewModel.importLiteRtModel(uri)
     }
 
-    MaterialTheme(colorScheme = SidewallDarkColors) {
+    SidewallTheme {
         val mechanicCard = state.activeMechanicCard
         val analysis = state.analysis
 
@@ -149,7 +131,9 @@ fun SidewallApp(viewModel: SidewallViewModel = viewModel()) {
                     },
                     onExportSample = { bike, photo -> viewModel.requestSampleExport(bike, photo) },
                     onRenameBike = { bike, newName -> viewModel.renameBike(bike.id, newName) },
-                    onDeleteBike = { bike -> viewModel.deleteBike(bike.id) }
+                    onDeleteBike = { bike -> viewModel.deleteBike(bike.id) },
+                    onRenameWheel = { bike, wheelId, newLabel -> viewModel.renameWheel(bike.id, wheelId, newLabel) },
+                    onDeleteWheel = { bike, wheelId -> viewModel.deleteWheel(bike.id, wheelId) }
                 )
             }
 
@@ -227,8 +211,16 @@ fun SidewallApp(viewModel: SidewallViewModel = viewModel()) {
                 defaultPhotoKind = if (state.rimAnalysis?.hasRimSize == true) BikePhotoKind.RIM else BikePhotoKind.SIDEWALL,
                 defaultValve = state.selectedValveType,
                 hasPhoto = state.capturedBitmap != null,
-                onConfirm = { bikeId, bikeName, position, valve, photoKind ->
-                    viewModel.saveCurrentResultToBike(bikeId, bikeName, position, valve, photoKind)
+                onConfirm = { bikeId, bikeName, position, valve, photoKind, wheelLabel, addAsSeparateSet ->
+                    viewModel.saveCurrentResultToBike(
+                        bikeId = bikeId,
+                        bikeName = bikeName,
+                        position = position,
+                        valve = valve,
+                        photoKind = photoKind,
+                        wheelLabel = wheelLabel,
+                        addAsSeparateSet = addAsSeparateSet
+                    )
                     showSaveBikeDialog = false
                 },
                 onDismiss = { showSaveBikeDialog = false }

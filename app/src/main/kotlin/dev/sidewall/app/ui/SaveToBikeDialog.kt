@@ -45,15 +45,20 @@ fun SaveToBikeDialog(
         bikeName: String,
         position: WheelPosition,
         valve: ValveType,
-        photoKind: BikePhotoKind
+        photoKind: BikePhotoKind,
+        wheelLabel: String,
+        addAsSeparateSet: Boolean
     ) -> Unit,
     onDismiss: () -> Unit
 ) {
     var selectedBikeId by rememberSaveable { mutableStateOf<String?>(null) }
     var bikeName by rememberSaveable { mutableStateOf("") }
     var position by rememberSaveable { mutableStateOf(WheelPosition.BOTH) }
-    var valve by rememberSaveable { mutableStateOf(defaultValve) }
-    var photoKind by rememberSaveable { mutableStateOf(defaultPhotoKind) }
+    var wheelLabel by rememberSaveable { mutableStateOf("") }
+    var addAsSeparateSet by rememberSaveable { mutableStateOf(false) }
+
+    val targetBike = selectedBikeId?.let { id -> existingBikes.firstOrNull { it.id == id } }
+        ?: GarageNaming.findBikeByName(existingBikes, bikeName)
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -91,12 +96,11 @@ fun SaveToBikeDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                val mergeTarget = GarageNaming.findBikeByName(existingBikes, bikeName)
-                if (mergeTarget != null && selectedBikeId == null) {
+                if (targetBike != null && selectedBikeId == null) {
                     Text(
-                        "This adds to your existing bike \"${mergeTarget.name}\".",
+                        "Saves to your existing bike \"${targetBike.name}\".",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.primary,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
                     )
                 }
@@ -111,6 +115,24 @@ fun SaveToBikeDialog(
                         )
                     }
                 }
+
+                OutlinedTextField(
+                    value = wheelLabel,
+                    onValueChange = { wheelLabel = it },
+                    label = { Text("Wheelset or tire set (optional)") },
+                    placeholder = { Text("e.g. Gravel wheelset, Winter tires") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                if (targetBike != null && targetBike.wheels.isNotEmpty() && wheelLabel.isBlank()) {
+                    FilterChip(
+                        selected = addAsSeparateSet,
+                        onClick = { addAsSeparateSet = !addAsSeparateSet },
+                        label = { Text("Keep existing & add as another set") }
+                    )
+                }
+
                 Spacer(Modifier.height(2.dp))
             }
         },
@@ -118,7 +140,15 @@ fun SaveToBikeDialog(
             Button(
                 onClick = {
                     val clean = bikeName.trim().ifEmpty { "My Bike" }
-                    onConfirm(selectedBikeId, clean, position, defaultValve, defaultPhotoKind)
+                    onConfirm(
+                        selectedBikeId,
+                        clean,
+                        position,
+                        defaultValve,
+                        defaultPhotoKind,
+                        wheelLabel.trim(),
+                        addAsSeparateSet
+                    )
                 }
             ) {
                 Text("Save")

@@ -200,4 +200,41 @@ class BikeGarageRepositoryTest {
         assertEquals(saved.id, GarageNaming.findBikeByName(repo.listBikes(), " mom's BIKE")?.id)
         assertNull(GarageNaming.findBikeByName(repo.listBikes(), "Dad's bike"))
     }
+
+    @Test
+    fun `supports multiple labeled wheelsets or tire sets on one bike with rename and delete`() {
+        val repo = LocalBikeGarageRepository(tempDir) { nowMs }
+        val bike = repo.saveBikeWheel(
+            bikeId = null,
+            bikeName = "Gravel Bike",
+            wheel = wheel().copy(label = "Road wheelset", etrtoWidthMm = 32, bsdMm = 622, sourceMarking = "32-622")
+        )
+        val withSecondSet = repo.saveBikeWheel(
+            bikeId = bike.id,
+            bikeName = bike.name,
+            wheel = wheel().copy(label = "Gravel wheelset", etrtoWidthMm = 47, bsdMm = 584, sourceMarking = "47-584")
+        )
+        assertEquals(2, withSecondSet.wheels.size)
+        assertEquals("Road wheelset · Both Wheels", withSecondSet.wheels[0].displayHeading)
+        assertEquals("Gravel wheelset · Both Wheels", withSecondSet.wheels[1].displayHeading)
+
+        // Adding an unlabeled separate set preserves existing wheelsets
+        val withThirdSet = repo.saveBikeWheel(
+            bikeId = bike.id,
+            bikeName = bike.name,
+            wheel = wheel().copy(label = "", etrtoWidthMm = 38, bsdMm = 622, sourceMarking = "38-622"),
+            addAsSeparateSet = true
+        )
+        assertEquals(3, withThirdSet.wheels.size)
+
+        // Rename one wheelset label
+        val targetWheelId = withThirdSet.wheels.last().id
+        val renamed = assertNotNull(repo.renameWheel(bike.id, targetWheelId, "Winter studded"))
+        assertEquals("Winter studded", renamed.wheels.first { it.id == targetWheelId }.label)
+
+        // Delete one wheelset without removing the bike or other sets
+        val afterDelete = assertNotNull(repo.deleteWheel(bike.id, targetWheelId))
+        assertEquals(2, afterDelete.wheels.size)
+        assertEquals(1, repo.listBikes().size)
+    }
 }

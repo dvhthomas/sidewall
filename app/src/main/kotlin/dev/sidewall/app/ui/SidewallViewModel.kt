@@ -444,13 +444,16 @@ class SidewallViewModel(application: Application) : AndroidViewModel(application
         bikeName: String,
         position: WheelPosition,
         valve: ValveType,
-        photoKind: BikePhotoKind
+        photoKind: BikePhotoKind,
+        wheelLabel: String = "",
+        addAsSeparateSet: Boolean = false
     ) {
         val state = _uiState.value
         val tire = state.analysis?.primaryTire
         val rim = state.rimAnalysis?.rimSpec
         val wheel = when {
             tire != null -> WheelSpecRecord(
+                label = wheelLabel.trim(),
                 position = position,
                 etrtoWidthMm = tire.widthMm,
                 bsdMm = tire.bsdMm,
@@ -460,6 +463,7 @@ class SidewallViewModel(application: Application) : AndroidViewModel(application
                 pressureSummary = MechanicCardFormatter.formatPressure(state.analysis.pressure)
             )
             rim != null -> WheelSpecRecord(
+                label = wheelLabel.trim(),
                 position = position,
                 etrtoWidthMm = null,
                 bsdMm = rim.beadSeatDiameterMm,
@@ -488,7 +492,8 @@ class SidewallViewModel(application: Application) : AndroidViewModel(application
                     wheel = wheel,
                     photoBytes = jpegBytes,
                     photoKind = photoKind,
-                    parsedRawText = rawText
+                    parsedRawText = rawText,
+                    addAsSeparateSet = addAsSeparateSet
                 )
                 if (valveBitmap != null) {
                     val valveBytes = ByteArrayOutputStream().use { out ->
@@ -543,6 +548,21 @@ class SidewallViewModel(application: Application) : AndroidViewModel(application
             withContext(Dispatchers.IO) { garageRepo.deleteBike(bikeId) }
             refreshBikes()
             _uiState.update { it.copy(statusToast = "Deleted bike from My Bikes") }
+        }
+    }
+
+    fun renameWheel(bikeId: String, wheelId: String, newLabel: String) {
+        launchGuarded("Could not update wheelset label") {
+            withContext(Dispatchers.IO) { garageRepo.renameWheel(bikeId, wheelId, newLabel) }
+            refreshBikes()
+        }
+    }
+
+    fun deleteWheel(bikeId: String, wheelId: String) {
+        launchGuarded("Could not remove wheelset") {
+            withContext(Dispatchers.IO) { garageRepo.deleteWheel(bikeId, wheelId) }
+            refreshBikes()
+            _uiState.update { it.copy(statusToast = "Removed tire/wheelset entry") }
         }
     }
 

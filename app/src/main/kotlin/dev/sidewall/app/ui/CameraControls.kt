@@ -66,6 +66,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -123,6 +124,11 @@ internal fun ZoomRow(zoomRatio: Float, onZoomChange: (Float) -> Unit) {
         Slider(
             value = zoomRatio,
             onValueChange = onZoomChange,
+            colors = SliderDefaults.colors(
+                thumbColor = Color.White,
+                activeTrackColor = Color.White,
+                inactiveTrackColor = Color(0x44FFFFFF)
+            ),
             modifier = Modifier
                 .weight(1f)
                 .padding(horizontal = 8.dp)
@@ -137,13 +143,13 @@ internal fun ShutterButton(isScanning: Boolean, onClick: () -> Unit) {
     Box(
         modifier = Modifier
             .size(76.dp)
-            .border(3.dp, Color(0xFFE6FF5C), CircleShape)
+            .border(3.dp, Color.White, CircleShape)
             .padding(6.dp),
         contentAlignment = Alignment.Center
     ) {
         if (isScanning) {
             CircularProgressIndicator(
-                color = Color(0xFFE6FF5C),
+                color = Color.White,
                 modifier = Modifier.size(36.dp),
                 strokeWidth = 3.dp
             )
@@ -152,12 +158,12 @@ internal fun ShutterButton(isScanning: Boolean, onClick: () -> Unit) {
                 onClick = onClick,
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Color.White, CircleShape)
+                    .background(MaterialTheme.colorScheme.primary, CircleShape)
             ) {
                 Icon(
                     Icons.Rounded.CameraAlt,
                     contentDescription = "Scan tire sidewall",
-                    tint = Color.Black,
+                    tint = MaterialTheme.colorScheme.onPrimary,
                     modifier = Modifier.size(30.dp)
                 )
             }

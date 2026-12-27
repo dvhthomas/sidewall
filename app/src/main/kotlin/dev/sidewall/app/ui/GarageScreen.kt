@@ -1,11 +1,13 @@
 package dev.sidewall.app.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -23,6 +25,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.DirectionsBike
 import androidx.compose.material.icons.rounded.AddPhotoAlternate
 import androidx.compose.material.icons.rounded.Badge
+import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Share
@@ -42,6 +45,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -77,23 +81,51 @@ fun GarageScreen(
     onAddPhotoToBike: (BikeProfile, BikePhotoKind) -> Unit,
     onExportSample: (BikeProfile, BikePhotoRecord) -> Unit,
     onRenameBike: (BikeProfile, String) -> Unit,
-    onDeleteBike: (BikeProfile) -> Unit
+    onDeleteBike: (BikeProfile) -> Unit,
+    onRenameWheel: (BikeProfile, String, String) -> Unit = { _, _, _ -> },
+    onDeleteWheel: (BikeProfile, String) -> Unit = { _, _ -> }
 ) {
     // Dialog targets are stored by id so they survive rotation; the bike is re-resolved from the list.
     var renamingBikeId by rememberSaveable { mutableStateOf<String?>(null) }
     var deletingBikeId by rememberSaveable { mutableStateOf<String?>(null) }
     var photoKindTargetId by rememberSaveable { mutableStateOf<String?>(null) }
+    var renamingWheelBikeId by rememberSaveable { mutableStateOf<String?>(null) }
+    var renamingWheelKey by rememberSaveable { mutableStateOf<String?>(null) }
+    var deletingWheelBikeId by rememberSaveable { mutableStateOf<String?>(null) }
+    var deletingWheelKey by rememberSaveable { mutableStateOf<String?>(null) }
+
     val renamingBike = bikes.firstOrNull { it.id == renamingBikeId }
     val deletingBike = bikes.firstOrNull { it.id == deletingBikeId }
     val photoKindTarget = bikes.firstOrNull { it.id == photoKindTargetId }
+    val renamingWheelBike = bikes.firstOrNull { it.id == renamingWheelBikeId }
+    val renamingWheel = renamingWheelBike?.wheels?.firstOrNull { wheelKey(it) == renamingWheelKey }
+    val deletingWheelBike = bikes.firstOrNull { it.id == deletingWheelBikeId }
+    val deletingWheel = deletingWheelBike?.wheels?.firstOrNull { wheelKey(it) == deletingWheelKey }
 
     Scaffold(
         topBar = {
             TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background
+                ),
                 title = { Text("My Bikes (${bikes.size})") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back to camera")
+                    }
+                },
+                actions = {
+                    if (bikes.isNotEmpty()) {
+                        // Single brand-color primary action on My Bikes
+                        Button(
+                            onClick = onBack,
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                            modifier = Modifier.padding(end = 8.dp)
+                        ) {
+                            Icon(Icons.Rounded.CameraAlt, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Scan")
+                        }
                     }
                 }
             )
@@ -111,7 +143,7 @@ fun GarageScreen(
                 Icon(
                     Icons.AutoMirrored.Rounded.DirectionsBike,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(64.dp)
                 )
                 Spacer(Modifier.height(16.dp))
@@ -122,7 +154,7 @@ fun GarageScreen(
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    text = "Scan any tire or wheel rim and tap \"Save to Bike\" to keep sizes for your bikes and family (like \"Peter's bike\" or \"My green bike\") ready for the bike shop—100% offline on this phone.",
+                    text = "Scan any tire or wheel rim and tap \"Save to Bike\" to keep sizes for your bikes, wheelsets, and family ready for the bike shop—100% offline on this phone.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -165,7 +197,15 @@ fun GarageScreen(
                         onAddPhoto = { photoKindTargetId = bike.id },
                         onExportSample = { photo -> onExportSample(bike, photo) },
                         onRename = { renamingBikeId = bike.id },
-                        onDelete = { deletingBikeId = bike.id }
+                        onDelete = { deletingBikeId = bike.id },
+                        onRenameWheel = { wheel ->
+                            renamingWheelBikeId = bike.id
+                            renamingWheelKey = wheelKey(wheel)
+                        },
+                        onDeleteWheel = { wheel ->
+                            deletingWheelBikeId = bike.id
+                            deletingWheelKey = wheelKey(wheel)
+                        }
                     )
                 }
                 item { Spacer(Modifier.height(24.dp)) }
@@ -228,6 +268,80 @@ fun GarageScreen(
         )
     }
 
+    if (renamingWheelBike != null && renamingWheel != null) {
+        var draftLabel by rememberSaveable(renamingWheelBike.id, renamingWheelKey) {
+            mutableStateOf(renamingWheel.label)
+        }
+        AlertDialog(
+            onDismissRequest = {
+                renamingWheelBikeId = null
+                renamingWheelKey = null
+            },
+            title = { Text("Name Wheelset or Tire Set") },
+            text = {
+                OutlinedTextField(
+                    value = draftLabel,
+                    onValueChange = { draftLabel = it },
+                    label = { Text("Label (leave blank for default)") },
+                    placeholder = { Text("e.g. Gravel wheelset, Winter tires") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onRenameWheel(renamingWheelBike, wheelKey(renamingWheel), draftLabel.trim())
+                        renamingWheelBikeId = null
+                        renamingWheelKey = null
+                    }
+                ) { Text("Save") }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        renamingWheelBikeId = null
+                        renamingWheelKey = null
+                    }
+                ) { Text("Cancel") }
+            }
+        )
+    }
+
+    if (deletingWheelBike != null && deletingWheel != null) {
+        AlertDialog(
+            onDismissRequest = {
+                deletingWheelBikeId = null
+                deletingWheelKey = null
+            },
+            title = { Text("Remove ${deletingWheel.displayHeading}?") },
+            text = {
+                Text("Removes this tire/wheelset entry from ${deletingWheelBike.name}.")
+            },
+            confirmButton = {
+                Button(
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error,
+                        contentColor = MaterialTheme.colorScheme.onError
+                    ),
+                    onClick = {
+                        onDeleteWheel(deletingWheelBike, wheelKey(deletingWheel))
+                        deletingWheelBikeId = null
+                        deletingWheelKey = null
+                    }
+                ) { Text("Remove") }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        deletingWheelBikeId = null
+                        deletingWheelKey = null
+                    }
+                ) { Text("Cancel") }
+            }
+        )
+    }
+
     photoKindTarget?.let { target ->
         AlertDialog(
             onDismissRequest = { photoKindTargetId = null },
@@ -241,6 +355,9 @@ fun GarageScreen(
                                 photoKindTargetId = null
                                 onAddPhotoToBike(target, kind)
                             },
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                contentColor = MaterialTheme.colorScheme.onSurface
+                            ),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Text(kind.displayName)
@@ -256,6 +373,9 @@ fun GarageScreen(
     }
 }
 
+private fun wheelKey(wheel: WheelSpecRecord): String =
+    wheel.id.ifBlank { "${wheel.position.name}_${wheel.sourceMarking}" }
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun BikeProfileCard(
@@ -265,11 +385,18 @@ private fun BikeProfileCard(
     onAddPhoto: () -> Unit,
     onExportSample: (BikePhotoRecord) -> Unit,
     onRename: () -> Unit,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    onRenameWheel: (WheelSpecRecord) -> Unit,
+    onDeleteWheel: (WheelSpecRecord) -> Unit
 ) {
+    val neutralOutlined = ButtonDefaults.outlinedButtonColors(
+        contentColor = MaterialTheme.colorScheme.onSurface
+    )
+
     Card(
         shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
@@ -285,7 +412,7 @@ private fun BikeProfileCard(
                     Icon(
                         Icons.AutoMirrored.Rounded.DirectionsBike,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary
+                        tint = MaterialTheme.colorScheme.onSurface
                     )
                     Spacer(Modifier.width(8.dp))
                     Text(
@@ -296,21 +423,29 @@ private fun BikeProfileCard(
                 }
                 Row {
                     IconButton(onClick = onRename) {
-                        Icon(Icons.Rounded.Edit, contentDescription = "Rename ${bike.name}")
+                        Icon(
+                            Icons.Rounded.Edit,
+                            contentDescription = "Rename ${bike.name}",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                     IconButton(onClick = onDelete) {
-                        Icon(Icons.Rounded.Delete, contentDescription = "Delete ${bike.name}")
+                        Icon(
+                            Icons.Rounded.Delete,
+                            contentDescription = "Delete ${bike.name}",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 }
             }
 
-            // Wheel specs with clear Tire / Tube / Rim pills
+            // Wheel / tire sets with clear Tire / Tube / Rim pills and lightweight CRUD
             for (wheel in bike.wheels) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(12.dp))
-                        .background(MaterialTheme.colorScheme.surface)
+                        .background(MaterialTheme.colorScheme.surfaceVariant)
                         .padding(12.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
@@ -320,14 +455,44 @@ private fun BikeProfileCard(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = wheel.position.displayName,
+                            text = wheel.displayHeading,
                             style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.weight(1f)
                         )
-                        Button(onClick = { onShowMechanic(wheel) }) {
-                            Icon(Icons.Rounded.Badge, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Shop Card")
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            IconButton(
+                                onClick = { onRenameWheel(wheel) },
+                                modifier = Modifier.size(34.dp)
+                            ) {
+                                Icon(
+                                    Icons.Rounded.Edit,
+                                    contentDescription = "Label ${wheel.displayHeading}",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                            IconButton(
+                                onClick = { onDeleteWheel(wheel) },
+                                modifier = Modifier.size(34.dp)
+                            ) {
+                                Icon(
+                                    Icons.Rounded.Delete,
+                                    contentDescription = "Remove ${wheel.displayHeading}",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                            Spacer(Modifier.width(4.dp))
+                            OutlinedButton(
+                                onClick = { onShowMechanic(wheel) },
+                                colors = neutralOutlined,
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                            ) {
+                                Icon(Icons.Rounded.Badge, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Shop Card")
+                            }
                         }
                     }
                     FlowRow(
@@ -367,6 +532,7 @@ private fun BikeProfileCard(
 
             OutlinedButton(
                 onClick = onAddPhoto,
+                colors = neutralOutlined,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Icon(Icons.Rounded.AddPhotoAlternate, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -388,7 +554,7 @@ private fun GaragePhotoTile(
         modifier = Modifier
             .width(136.dp)
             .clip(RoundedCornerShape(12.dp))
-            .background(MaterialTheme.colorScheme.surface)
+            .background(MaterialTheme.colorScheme.surfaceVariant)
             .padding(6.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -401,13 +567,14 @@ private fun GaragePhotoTile(
                     .fillMaxWidth()
                     .height(84.dp)
                     .clip(RoundedCornerShape(8.dp))
-                    .background(Color.Black)
+                    .background(SidewallTheme.palette.mediaBackdrop)
             )
         }
         Spacer(Modifier.height(4.dp))
         Text(photo.kind.displayName, style = MaterialTheme.typography.labelSmall)
         TextButton(
             onClick = onExport,
+            colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
             modifier = Modifier.semantics {
                 contentDescription = "Export EXIF-free ${photo.kind.displayName} sample"
             }

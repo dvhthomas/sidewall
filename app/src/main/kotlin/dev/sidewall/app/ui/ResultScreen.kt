@@ -1,6 +1,7 @@
 package dev.sidewall.app.ui
 
 import android.graphics.Bitmap
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -35,6 +36,7 @@ import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -49,6 +51,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -139,9 +142,18 @@ fun ResultScreen(
         )
     }
 
+    val palette = SidewallTheme.palette
+    val cardBorder = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    val neutralOutlined = ButtonDefaults.outlinedButtonColors(
+        contentColor = MaterialTheme.colorScheme.onSurface
+    )
+
     Scaffold(
         topBar = {
             TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background
+                ),
                 title = { Text(activeFixture?.id ?: "Scan Result", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
@@ -185,7 +197,7 @@ fun ResultScreen(
                 }
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = if (matched) Color(0xFF1B3A24) else Color(0xFF442222)
+                    color = if (matched) palette.confirmedBg else MaterialTheme.colorScheme.errorContainer
                 ) {
                     Row(
                         modifier = Modifier
@@ -196,19 +208,19 @@ fun ResultScreen(
                         Icon(
                             if (matched) Icons.Rounded.CheckCircle else Icons.Rounded.Warning,
                             contentDescription = null,
-                            tint = if (matched) Color(0xFF7CE89B) else Color(0xFFFFB4AB)
+                            tint = if (matched) palette.confirmedInk else MaterialTheme.colorScheme.onErrorContainer
                         )
                         Spacer(Modifier.width(10.dp))
                         Column {
                             Text(
                                 text = "Sample [${fix.difficulty}] · Expected: $expectedIso",
                                 style = MaterialTheme.typography.labelLarge,
-                                color = Color.White
+                                color = if (matched) palette.confirmedInk else MaterialTheme.colorScheme.onErrorContainer
                             )
                             Text(
                                 text = fix.notes,
                                 style = MaterialTheme.typography.bodySmall,
-                                color = Color(0xFFDDE3EA)
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
@@ -222,7 +234,7 @@ fun ResultScreen(
                         .fillMaxWidth()
                         .height(175.dp)
                         .clip(RoundedCornerShape(16.dp))
-                        .background(Color.Black)
+                        .background(palette.mediaBackdrop)
                 ) {
                     Image(
                         bitmap = capturedBitmap.asImageBitmap(),
@@ -234,10 +246,10 @@ fun ResultScreen(
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .background(Color(0x88000000)),
+                                .background(palette.mediaBackdrop.copy(alpha = 0.65f)),
                             contentAlignment = Alignment.Center
                         ) {
-                            CircularProgressIndicator()
+                            CircularProgressIndicator(color = Color.White)
                         }
                     }
                 }
@@ -285,7 +297,8 @@ fun ResultScreen(
                 }
 
                 Card(
-                    colors = CardDefaults.cardColors(containerColor = PartKind.TIRE.cardTint),
+                    colors = CardDefaults.cardColors(containerColor = PartKind.TIRE.cardContainerColor()),
+                    border = cardBorder,
                     shape = RoundedCornerShape(18.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -296,19 +309,16 @@ fun ResultScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             PartBadge(kind = PartKind.TIRE, text = "YOUR TIRE")
+                            val exact = tire.confidence == MatchConfidence.EXACT
                             Surface(
                                 shape = RoundedCornerShape(999.dp),
-                                color = if (tire.confidence == MatchConfidence.EXACT) {
-                                    Color(0xFF1B5E20)
-                                } else {
-                                    Color(0xFF8A4B08)
-                                }
+                                color = if (exact) palette.confirmedBg else palette.cautionBg
                             ) {
                                 Text(
-                                    text = if (tire.confidence == MatchConfidence.EXACT) "Confirmed" else "Best guess",
+                                    text = if (exact) "Confirmed" else "Best guess",
                                     style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color.White,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (exact) palette.confirmedInk else palette.cautionInk,
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                                 )
                             }
@@ -319,13 +329,13 @@ fun ResultScreen(
                             text = primaryDisplay,
                             style = MaterialTheme.typography.displaySmall,
                             fontWeight = FontWeight.ExtraBold,
-                            color = PartKind.TIRE.contentColor
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                         Spacer(Modifier.height(2.dp))
                         Text(
                             text = secondaryDisplay,
                             style = MaterialTheme.typography.titleSmall,
-                            color = PartKind.TIRE.contentColor.copy(alpha = 0.88f)
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
 
                         analysis.pressure?.let { p ->
@@ -337,12 +347,12 @@ fun ResultScreen(
                             }
                             Surface(
                                 shape = RoundedCornerShape(10.dp),
-                                color = Color(0x33000000)
+                                color = MaterialTheme.colorScheme.surfaceVariant
                             ) {
                                 Text(
                                     text = "Tire pressure: $psiText",
                                     style = MaterialTheme.typography.labelLarge,
-                                    color = PartKind.TIRE.contentColor,
+                                    color = MaterialTheme.colorScheme.onSurface,
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                                 )
                             }
@@ -351,7 +361,8 @@ fun ResultScreen(
                 }
             } else if (rim != null) {
                 Card(
-                    colors = CardDefaults.cardColors(containerColor = PartKind.WHEEL_RIM.cardTint),
+                    colors = CardDefaults.cardColors(containerColor = PartKind.WHEEL_RIM.cardContainerColor()),
+                    border = cardBorder,
                     shape = RoundedCornerShape(18.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -364,13 +375,13 @@ fun ResultScreen(
                             PartBadge(kind = PartKind.WHEEL_RIM, text = "YOUR WHEEL RIM")
                             Surface(
                                 shape = RoundedCornerShape(999.dp),
-                                color = Color(0xFF8A4B08)
+                                color = palette.cautionBg
                             ) {
                                 Text(
                                     text = "Rim only",
                                     style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color.White,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = palette.cautionInk,
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                                 )
                             }
@@ -380,25 +391,26 @@ fun ResultScreen(
                             text = rim.etrtoRimCode,
                             style = MaterialTheme.typography.displaySmall,
                             fontWeight = FontWeight.ExtraBold,
-                            color = PartKind.WHEEL_RIM.contentColor
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                         Spacer(Modifier.height(2.dp))
                         Text(
                             text = "${rim.beadSeatDiameterMm} mm metal rim · ${rim.innerRimWidthMm} mm inside",
                             style = MaterialTheme.typography.titleSmall,
-                            color = PartKind.WHEEL_RIM.contentColor.copy(alpha = 0.9f)
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Spacer(Modifier.height(6.dp))
                         Text(
                             text = "Usually fits ${rim.recommendedTireWidthRangeMm.first}–${rim.recommendedTireWidthRangeMm.last} mm tires — check your tire width visually.",
                             style = MaterialTheme.typography.bodySmall,
-                            color = PartKind.WHEEL_RIM.contentColor.copy(alpha = 0.85f)
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
             } else {
                 Card(
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = cardBorder,
                     shape = RoundedCornerShape(16.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -411,7 +423,8 @@ fun ResultScreen(
                         Spacer(Modifier.height(6.dp))
                         Text(
                             "Spin the wheel slowly, wipe dusty lettering with a wet finger, or type the number from your tire or metal rim.",
-                            style = MaterialTheme.typography.bodyMedium
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Spacer(Modifier.height(12.dp))
                         FlowRow(
@@ -423,7 +436,10 @@ fun ResultScreen(
                                 Spacer(Modifier.width(6.dp))
                                 Text("Type size")
                             }
-                            OutlinedButton(onClick = onOpenFieldGuide) {
+                            OutlinedButton(
+                                onClick = onOpenFieldGuide,
+                                colors = neutralOutlined
+                            ) {
                                 Icon(Icons.AutoMirrored.Rounded.HelpOutline, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(6.dp))
                                 Text("How to scan")
@@ -470,7 +486,8 @@ fun ResultScreen(
             // ── STEP 2: TUBE TO BUY (1 clear top pick + Valve picker) ───────
             if (tire != null || rim != null) {
                 Card(
-                    colors = CardDefaults.cardColors(containerColor = PartKind.INNER_TUBE.cardTint),
+                    colors = CardDefaults.cardColors(containerColor = PartKind.INNER_TUBE.cardContainerColor()),
+                    border = cardBorder,
                     shape = RoundedCornerShape(18.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -487,13 +504,13 @@ fun ResultScreen(
                             if (activeTubes.isNotEmpty()) {
                                 Surface(
                                     shape = RoundedCornerShape(999.dp),
-                                    color = MaterialTheme.colorScheme.primary
+                                    color = MaterialTheme.colorScheme.surfaceVariant
                                 ) {
                                     Text(
                                         text = "Top Pick",
-                                        color = MaterialTheme.colorScheme.onPrimary,
+                                        color = MaterialTheme.colorScheme.onSurface,
                                         style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.Bold,
+                                        fontWeight = FontWeight.SemiBold,
                                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                                     )
                                 }
@@ -506,17 +523,17 @@ fun ResultScreen(
                                 text = cleanBox,
                                 style = MaterialTheme.typography.headlineSmall,
                                 fontWeight = FontWeight.Bold,
-                                color = Color.White
+                                color = MaterialTheme.colorScheme.onSurface
                             )
                         }
 
-                        HorizontalDivider(color = PartKind.INNER_TUBE.contentColor.copy(alpha = 0.16f))
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
                         Text(
                             text = "Match your valve & snap a photo",
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.SemiBold,
-                            color = Color.White
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                         ValveVisualComparisonRow(
                             selectedValve = selectedValveType,
@@ -531,7 +548,7 @@ fun ResultScreen(
                                     .fillMaxWidth()
                                     .height(100.dp)
                                     .clip(RoundedCornerShape(10.dp))
-                                    .background(Color.Black)
+                                    .background(palette.mediaBackdrop)
                             )
                         }
                         Row(
@@ -540,6 +557,7 @@ fun ResultScreen(
                         ) {
                             OutlinedButton(
                                 onClick = onSnapValvePhoto,
+                                colors = neutralOutlined,
                                 modifier = Modifier.weight(1f)
                             ) {
                                 Icon(Icons.Rounded.CameraAlt, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -548,6 +566,7 @@ fun ResultScreen(
                             }
                             OutlinedButton(
                                 onClick = onPickValvePhoto,
+                                colors = neutralOutlined,
                                 modifier = Modifier.weight(1f)
                             ) {
                                 Icon(Icons.Rounded.PhotoLibrary, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -558,7 +577,7 @@ fun ResultScreen(
                     }
                 }
 
-                // ── STEP 3: DIRECT ACTIONS (Search Online, Save, Big Shop Card) ─
+                // ── STEP 3: DIRECT ACTIONS (Single brand-color CTA: Search Online) ─
                 Button(
                     onClick = { runCatching { uriHandler.openUri(shoppingLink.url) } },
                     modifier = Modifier.fillMaxWidth()
@@ -584,6 +603,7 @@ fun ResultScreen(
                 ) {
                     OutlinedButton(
                         onClick = onSaveToBike,
+                        colors = neutralOutlined,
                         modifier = Modifier.weight(1f)
                     ) {
                         Icon(Icons.Rounded.BookmarkAdd, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -592,6 +612,7 @@ fun ResultScreen(
                     }
                     OutlinedButton(
                         onClick = onShowMechanic,
+                        colors = neutralOutlined,
                         modifier = Modifier.weight(1f)
                     ) {
                         Icon(Icons.Rounded.Badge, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -603,7 +624,8 @@ fun ResultScreen(
 
             // ── SINGLE COLLAPSED DRAWER: MORE DETAILS & FIX TEXT ────────────
             Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = cardBorder,
                 shape = RoundedCornerShape(16.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {

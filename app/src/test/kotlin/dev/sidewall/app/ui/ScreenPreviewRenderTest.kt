@@ -75,7 +75,7 @@ class ScreenPreviewRenderTest {
     @Test
     fun renderCameraPortrait() {
         composeRule.setContent {
-            MaterialTheme(colorScheme = SidewallDarkColors) {
+            SidewallTheme {
                 Surface(modifier = Modifier.fillMaxSize()) {
                     CameraScreen(
                         selectedEngine = ReaderEngine.AUTO,
@@ -117,7 +117,7 @@ class ScreenPreviewRenderTest {
     @Config(sdk = [34], qualifiers = "w915dp-h412dp-land-xxhdpi")
     fun renderCameraLandscape() {
         composeRule.setContent {
-            MaterialTheme(colorScheme = SidewallDarkColors) {
+            SidewallTheme {
                 Surface(modifier = Modifier.fillMaxSize()) {
                     CameraScreen(
                         selectedEngine = ReaderEngine.AUTO,
@@ -159,7 +159,7 @@ class ScreenPreviewRenderTest {
     fun renderResultConfirmed() {
         val analysis = SidewallParser.analyze("37-622 700x35C 50-85 PSI")
         composeRule.setContent {
-            MaterialTheme(colorScheme = SidewallDarkColors) {
+            SidewallTheme {
                 ResultScreen(
                     analysis = analysis,
                     rimAnalysis = null,
@@ -198,7 +198,7 @@ class ScreenPreviewRenderTest {
     fun renderResultBestGuess() {
         val analysis = SidewallParser.analyze("MAXXIS 52-SS9 NYLON")
         composeRule.setContent {
-            MaterialTheme(colorScheme = SidewallDarkColors) {
+            SidewallTheme {
                 ResultScreen(
                     analysis = analysis,
                     rimAnalysis = null,
@@ -237,7 +237,7 @@ class ScreenPreviewRenderTest {
     fun renderGarageMyBikes() {
         val bikes = sampleBikes()
         composeRule.setContent {
-            MaterialTheme(colorScheme = SidewallDarkColors) {
+            SidewallTheme {
                 GarageScreen(
                     bikes = bikes,
                     photoFiles = emptyMap(),
@@ -260,7 +260,7 @@ class ScreenPreviewRenderTest {
         val bike = sampleBikes().first()
         val card = MechanicCardFormatter.fromBikeWheel(bike, bike.wheels.first())
         composeRule.setContent {
-            MaterialTheme(colorScheme = SidewallDarkColors) {
+            SidewallTheme {
                 ShowMechanicScreen(
                     card = card,
                     photos = emptyList(),
@@ -277,7 +277,7 @@ class ScreenPreviewRenderTest {
         val analysis = SidewallParser.analyze("ETRTO 622-19 ALLOY 6061")
         val rimAnalysis = dev.sidewall.core.RimMarkingParser.analyze("ETRTO 622-19 ALLOY 6061")
         composeRule.setContent {
-            MaterialTheme(colorScheme = SidewallDarkColors) {
+            SidewallTheme {
                 ResultScreen(
                     analysis = analysis,
                     rimAnalysis = rimAnalysis,
@@ -315,7 +315,7 @@ class ScreenPreviewRenderTest {
     @Test
     fun renderSizingHelpBasics() {
         composeRule.setContent {
-            MaterialTheme(colorScheme = SidewallDarkColors) {
+            SidewallTheme {
                 SizingHelpScreen(onBack = {}, initialTab = HelpTab.SIZING_BASICS)
             }
         }
@@ -331,6 +331,8 @@ class ScreenPreviewRenderTest {
             name = "Peter's bike",
             wheels = listOf(
                 WheelSpecRecord(
+                    id = "wheel-1",
+                    label = "Road wheelset",
                     position = WheelPosition.BOTH,
                     etrtoWidthMm = 37,
                     bsdMm = 622,
@@ -338,6 +340,16 @@ class ScreenPreviewRenderTest {
                     sourceMarking = "37-622 700x35C",
                     valveType = ValveType.PRESTA,
                     pressureSummary = "50–85 PSI (3.4–5.9 bar)"
+                ),
+                WheelSpecRecord(
+                    id = "wheel-2",
+                    label = "Gravel wheelset",
+                    position = WheelPosition.BOTH,
+                    etrtoWidthMm = 47,
+                    bsdMm = 584,
+                    widthConfirmed = true,
+                    sourceMarking = "47-584 650x47B",
+                    valveType = ValveType.PRESTA
                 )
             ),
             createdAtEpochMs = 1_700_000_000_000L,
@@ -348,6 +360,7 @@ class ScreenPreviewRenderTest {
             name = "My green bike",
             wheels = listOf(
                 WheelSpecRecord(
+                    id = "wheel-3",
                     position = WheelPosition.BOTH,
                     etrtoWidthMm = 54,
                     bsdMm = 622,
