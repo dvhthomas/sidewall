@@ -35,7 +35,7 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "dev.sidewall.app"
+        applicationId = "me.bitsby.sidewall"
         minSdk = 26
         targetSdk = 35
         versionCode = System.getenv("APP_VERSION_CODE")?.toIntOrNull() ?: 1
