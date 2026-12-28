@@ -67,8 +67,8 @@ android {
 
     buildTypes {
         release {
-            // Keep R8 off until JNI/reflection keep rules for LiteRT-LM & ML Kit are device-verified.
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
