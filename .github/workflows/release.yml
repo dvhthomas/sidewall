@@ -81,5 +81,6 @@ jobs:
           serviceAccountJsonPlainText: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
           packageName: me.bitsby.sidewall
           releaseFiles: build/release/*.aab
+          mappingFile: app/build/outputs/mapping/release/mapping.txt
           track: internal
           status: completed
