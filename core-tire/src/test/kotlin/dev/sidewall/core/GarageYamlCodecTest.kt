@@ -68,10 +68,12 @@ class GarageYamlCodecTest {
         assertTrue(yaml.contains("tire: 37-622"))
         assertTrue(yaml.contains("valve: presta"))
 
-        val decoded = GarageYamlCodec.decode(yaml)
-        assertEquals(2, decoded.size)
+        val result = GarageYamlCodec.decodeDetailed(yaml)
+        assertEquals(1, result.schemaVersion)
+        assertTrue(result.warnings.isEmpty())
+        assertEquals(2, result.bikes.size)
 
-        val b1 = decoded[0]
+        val b1 = result.bikes[0]
         assertEquals("Peter's bike: #1", b1.name)
         assertEquals("Commuter & weekend gravel", b1.notes)
         assertEquals(52, b1.maxFrameClearanceMm)
@@ -95,10 +97,67 @@ class GarageYamlCodecTest {
         assertFalse(w2.widthConfirmed)
         assertEquals("650B x 47", w2.sourceMarking)
 
-        val b2 = decoded[1]
+        val b2 = result.bikes[1]
         assertEquals("Kids BMX", b2.name)
         assertNull(b2.maxFrameClearanceMm)
         assertEquals(ValveType.SCHRADER, b2.wheels.single().valveType)
+    }
+
+    @Test
+    fun `handles BOM, CRLF, leading tabs, inline comments, and 0-space or 4-space reformatted YAML`() {
+        val messyYaml = "\uFEFFversion: 1 # exported from notes\r\n" +
+            "bikes:\r\n" +
+            "- name: 'Mom''s #1 Commuter' # favorite\r\n" +
+            "  frame_clearance_mm: 46 # ruler gap\r\n" +
+            "  unknown_future_key: ignored\r\n" +
+            "  wheelsets:\r\n" +
+            "  - position: both\r\n" +
+            "    tire: 35-622 # Schwalbe\r\n" +
+            "    valve: presta\r\n" +
+            "- name: \"Gravel: Rig\"\r\n" +
+            "\twheelsets:\r\n" +
+            "\t\t- label: \"Winter #2\"\r\n" +
+            "\t\t  position: rear\r\n" +
+            "\t\t  rim_mm: 584\r\n" +
+            "\t\t  inner_rim_width_mm: 23\r\n" +
+            "\t\t  valve: schrader\r\n"
+
+        val result = GarageYamlCodec.decodeDetailed(messyYaml)
+        assertEquals(2, result.bikes.size)
+        assertEquals("Mom's #1 Commuter", result.bikes[0].name)
+        assertEquals(46, result.bikes[0].maxFrameClearanceMm)
+        assertEquals(35, result.bikes[0].wheels.single().etrtoWidthMm)
+        assertEquals(622, result.bikes[0].wheels.single().bsdMm)
+
+        assertEquals("Gravel: Rig", result.bikes[1].name)
+        val w = result.bikes[1].wheels.single()
+        assertEquals("Winter #2", w.label)
+        assertEquals(WheelPosition.REAR, w.position)
+        assertEquals(584, w.bsdMm)
+        assertEquals(23, w.innerRimWidthMm)
+        assertEquals(ValveType.SCHRADER, w.valveType)
+    }
+
+    @Test
+    fun `reports warnings for malformed entries while still importing valid bikes`() {
+        val partialYaml = """
+            version: 1
+            bikes:
+              - name: Good Bike
+                frame_clearance_mm: 999
+                wheelsets:
+                  - position: both
+                    tire: 37-622
+                    valve: presta
+                  - position: front
+                    valve: presta
+        """.trimIndent()
+
+        val result = GarageYamlCodec.decodeDetailed(partialYaml)
+        assertEquals(1, result.bikes.size)
+        assertNull(result.bikes.single().maxFrameClearanceMm)
+        assertEquals(1, result.bikes.single().wheels.size)
+        assertTrue(result.warnings.size >= 2)
     }
 
     @Test
@@ -136,10 +195,14 @@ class GarageYamlCodecTest {
     }
 
     @Test
-    fun `rejects oversized YAML input safely`() {
+    fun `rejects oversized, binary, or unsupported future version files safely`() {
         val huge = "a".repeat(GarageYamlCodec.MAX_IMPORT_CHARS + 1)
+        assertFailsWith<IllegalArgumentException> { GarageYamlCodec.decode(huge) }
+
+        assertFailsWith<IllegalArgumentException> { GarageYamlCodec.decode("version: 1\u0000binary") }
+
         assertFailsWith<IllegalArgumentException> {
-            GarageYamlCodec.decode(huge)
+            GarageYamlCodec.decode("version: 99\nbikes: []\n")
         }
     }
 }

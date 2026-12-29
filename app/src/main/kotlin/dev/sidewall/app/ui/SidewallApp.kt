@@ -129,7 +129,8 @@ fun SidewallApp(viewModel: SidewallViewModel = viewModel()) {
                     },
                     onExportYamlFile = { yamlSaveLauncher.launch("sidewall-bikes.yaml") },
                     onShareYamlText = { viewModel.shareGarageYaml() },
-                    onImportYamlFile = { yamlImportLauncher.launch(arrayOf("text/*", "application/x-yaml", "application/yaml", "*/*")) }
+                    onImportYamlFile = { yamlImportLauncher.launch(arrayOf("text/*", "application/x-yaml", "application/yaml", "*/*")) },
+                    onImportYamlText = { viewModel.importGarageYamlText(it) }
                 )
             }
 

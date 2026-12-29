@@ -796,9 +796,14 @@ class SidewallViewModel(application: Application) : AndroidViewModel(application
                 val bikes = garageRepo.listBikes()
                 val yaml = dev.sidewall.core.GarageYamlCodec.encode(bikes)
                 val resolver = getApplication<Application>().contentResolver
-                resolver.openOutputStream(uri)?.use { out ->
+                // Use "wt" so overwriting an existing shorter file always truncates cleanly on Android SAF.
+                val stream = runCatching { resolver.openOutputStream(uri, "wt") }.getOrNull()
+                    ?: resolver.openOutputStream(uri)
+                    ?: error("Could not open destination file")
+                stream.use { out ->
                     out.write(yaml.toByteArray(Charsets.UTF_8))
-                } ?: error("Could not open destination file")
+                    out.flush()
+                }
                 bikes.size
             }
             _uiState.update { it.copy(statusToast = "Saved $count bike(s) as YAML") }
@@ -827,9 +832,9 @@ class SidewallViewModel(application: Application) : AndroidViewModel(application
 
     fun importGarageYamlFromUri(uri: Uri) {
         launchGuarded("Could not import YAML") {
-            val importedCount = withContext(Dispatchers.IO) {
+            val text = withContext(Dispatchers.IO) {
                 val resolver = getApplication<Application>().contentResolver
-                val text = resolver.openInputStream(uri)?.use { input ->
+                resolver.openInputStream(uri)?.use { input ->
                     val maxBytes = dev.sidewall.core.GarageYamlCodec.MAX_IMPORT_CHARS
                     val buffer = ByteArray(maxBytes + 1)
                     var offset = 0
@@ -841,12 +846,22 @@ class SidewallViewModel(application: Application) : AndroidViewModel(application
                     if (offset > maxBytes) error("YAML file is larger than 512 KB.")
                     String(buffer, 0, offset, Charsets.UTF_8)
                 } ?: error("Could not read selected file")
-                val decoded = dev.sidewall.core.GarageYamlCodec.decode(text)
-                if (decoded.isEmpty()) error("No bikes found in that YAML file.")
-                garageRepo.importBikes(decoded)
+            }
+            importGarageYamlText(text)
+        }
+    }
+
+    fun importGarageYamlText(yamlText: String) {
+        launchGuarded("Could not import YAML") {
+            val (importedCount, warningCount) = withContext(Dispatchers.IO) {
+                val parsed = dev.sidewall.core.GarageYamlCodec.decodeDetailed(yamlText)
+                if (parsed.bikes.isEmpty()) error("No bikes found in that YAML.")
+                val count = garageRepo.importBikes(parsed.bikes)
+                count to parsed.warnings.size
             }
             refreshBikes()
-            _uiState.update { it.copy(statusToast = "Imported $importedCount bike(s) from YAML") }
+            val suffix = if (warningCount > 0) " ($warningCount minor line(s) skipped)" else ""
+            _uiState.update { it.copy(statusToast = "Imported $importedCount bike(s) from YAML$suffix") }
         }
     }
 

@@ -1,7 +1,7 @@
 package dev.sidewall.core
 
 /**
- * Dependency-free, human-readable YAML encoder & decoder for backing up and restoring
+ * Dependency-free, bulletproof, human-readable YAML encoder & decoder for backing up and restoring
  * a rider's entire Sidewall bike garage (bikes, wheelsets, tire sizes, valves, rims,
  * and frame/fork clearance) as tiny plain text.
  */
@@ -10,6 +10,12 @@ data class ImportedBike(
     val notes: String = "",
     val maxFrameClearanceMm: Int? = null,
     val wheels: List<WheelSpecRecord> = emptyList()
+)
+
+data class YamlImportResult(
+    val bikes: List<ImportedBike>,
+    val warnings: List<String> = emptyList(),
+    val schemaVersion: Int? = null
 )
 
 object GarageYamlCodec {
@@ -69,23 +75,47 @@ object GarageYamlCodec {
         return sb.toString()
     }
 
+    /** Convenience wrapper returning only the decoded bikes. */
+    fun decode(yamlText: String): List<ImportedBike> = decodeDetailed(yamlText).bikes
+
     /**
-     * Parses a Sidewall YAML garage export back into [ImportedBike] records.
-     * Ignores comments, blank lines, and unknown keys; drops malformed entries safely.
+     * Parses a Sidewall YAML garage export with full tolerance for real-world formatting:
+     * UTF-8 BOM, CRLF, leading tabs, inline `#` comments, 0-/2-/4-space indentation,
+     * unknown future keys, and quoted special characters.
      */
-    fun decode(yamlText: String): List<ImportedBike> {
+    fun decodeDetailed(yamlText: String): YamlImportResult {
         if (yamlText.length > MAX_IMPORT_CHARS) {
             throw IllegalArgumentException("YAML file is too large to import (max 512 KB).")
         }
+        if (yamlText.indexOf('\u0000') >= 0) {
+            throw IllegalArgumentException("Selected file looks like binary data, not YAML text.")
+        }
+
+        val normalized = yamlText
+            .removePrefix("\uFEFF")
+            .replace("\r\n", "\n")
+            .replace('\r', '\n')
+
         val bikes = mutableListOf<BikeBuilder>()
+        val warnings = mutableListOf<String>()
+        var schemaVersion: Int? = null
+        var inBikesSection = false
+        var inWheelsets = false
+        var bikeItemIndent: Int? = null
+        var wheelItemIndent: Int? = null
         var currentBike: BikeBuilder? = null
         var currentWheel: WheelBuilder? = null
-        var inWheelsets = false
 
         fun flushWheel() {
             val wb = currentWheel ?: return
             currentWheel = null
-            wb.buildOrNull()?.let { currentBike?.wheels?.add(it) }
+            val built = wb.buildOrNull()
+            if (built != null) {
+                currentBike?.wheels?.add(built)
+            } else {
+                val bikeName = currentBike?.name?.ifBlank { "unnamed bike" } ?: "bike"
+                warnings.add("Skipped a wheelset on '$bikeName' with no valid wheel size (rim_mm or tire).")
+            }
         }
 
         fun flushBike() {
@@ -94,72 +124,168 @@ object GarageYamlCodec {
             currentBike = null
             if (bb.name.isNotBlank()) {
                 bikes.add(bb)
+            } else {
+                warnings.add("Skipped a bike entry with no name.")
             }
         }
 
-        for (rawLine in yamlText.lineSequence()) {
-            val trimmed = rawLine.trim()
-            if (trimmed.isEmpty() || trimmed.startsWith("#")) continue
-            val indent = rawLine.indexOfFirst { it != ' ' }.let { if (it < 0) 0 else it }
+        for (rawLine in normalized.lineSequence()) {
+            val expanded = expandLeadingTabs(rawLine)
+            val content = stripInlineComment(expanded).trim()
+            if (content.isEmpty()) continue
+            val indent = expanded.indexOfFirst { it != ' ' }.let { if (it < 0) 0 else it }
 
-            when {
-                indent == 0 -> {
-                    if (trimmed.startsWith("bikes:")) {
-                        inWheelsets = false
+            // Top-level keys (version:, bikes:, etc.)
+            if (indent == 0 && !content.startsWith("- ")) {
+                val kv = parseKeyValue(content)
+                if (kv != null) {
+                    when (kv.first) {
+                        "version" -> {
+                            val parsedVer = unquote(kv.second).toIntOrNull()
+                            schemaVersion = parsedVer
+                            if (parsedVer != null && parsedVer > SCHEMA_VERSION) {
+                                throw IllegalArgumentException(
+                                    "This backup uses newer Sidewall YAML version $parsedVer. Update Sidewall to import it."
+                                )
+                            }
+                        }
+                        "bikes" -> {
+                            flushBike()
+                            inBikesSection = kv.second != "[]"
+                            inWheelsets = false
+                            bikeItemIndent = null
+                            wheelItemIndent = null
+                        }
+                        else -> {
+                            // Top-level unknown section closes bikes section
+                            flushBike()
+                            inBikesSection = false
+                            inWheelsets = false
+                        }
                     }
                 }
-                indent in 1..4 && trimmed.startsWith("- ") -> {
-                    flushBike()
-                    inWheelsets = false
-                    val bike = BikeBuilder()
-                    currentBike = bike
-                    parseKeyValue(trimmed.removePrefix("- ").trim())?.let { (k, v) ->
-                        applyBikeField(bike, k, v)
-                    }
-                }
-                indent in 3..5 && currentBike != null -> {
-                    val bike = currentBike ?: continue
-                    val kv = parseKeyValue(trimmed) ?: continue
-                    if (kv.first == "wheelsets") {
-                        flushWheel()
-                        inWheelsets = kv.second != "[]"
-                    } else {
-                        inWheelsets = false
-                        applyBikeField(bike, kv.first, kv.second)
-                    }
-                }
-                indent >= 6 && currentBike != null && inWheelsets && trimmed.startsWith("- ") -> {
+                continue
+            }
+
+            if (!inBikesSection) continue
+
+            // List item (`- ...`) inside `bikes:` or `wheelsets:`
+            if (content.startsWith("- ")) {
+                val itemBody = content.removePrefix("- ").trim()
+                val isWheelItem = inWheelsets &&
+                    currentBike != null &&
+                    (bikeItemIndent == null || indent > bikeItemIndent) &&
+                    (wheelItemIndent == null || indent >= wheelItemIndent)
+
+                if (isWheelItem) {
+                    if (wheelItemIndent == null) wheelItemIndent = indent
                     flushWheel()
                     val wheel = WheelBuilder()
                     currentWheel = wheel
-                    parseKeyValue(trimmed.removePrefix("- ").trim())?.let { (k, v) ->
-                        applyWheelField(wheel, k, v)
-                    }
+                    parseKeyValue(itemBody)?.let { (k, v) -> applyWheelField(wheel, k, v, warnings) }
+                } else {
+                    if (bikeItemIndent == null) bikeItemIndent = indent
+                    flushBike()
+                    inWheelsets = false
+                    wheelItemIndent = null
+                    val bike = BikeBuilder()
+                    currentBike = bike
+                    parseKeyValue(itemBody)?.let { (k, v) -> applyBikeField(bike, k, v, warnings) }
                 }
-                indent >= 7 && currentWheel != null && inWheelsets -> {
-                    val wheel = currentWheel ?: continue
-                    parseKeyValue(trimmed)?.let { (k, v) ->
-                        applyWheelField(wheel, k, v)
-                    }
+                continue
+            }
+
+            // Key-value property under current wheelset or current bike
+            val kv = parseKeyValue(content) ?: continue
+            val activeWheel = currentWheel
+            val activeBike = currentBike
+            val wIndent = wheelItemIndent
+            if (inWheelsets && activeWheel != null && wIndent != null && indent > wIndent) {
+                applyWheelField(activeWheel, kv.first, kv.second, warnings)
+            } else if (activeBike != null) {
+                if (kv.first == "wheelsets") {
+                    flushWheel()
+                    inWheelsets = kv.second != "[]"
+                    wheelItemIndent = null
+                } else {
+                    inWheelsets = false
+                    wheelItemIndent = null
+                    applyBikeField(activeBike, kv.first, kv.second, warnings)
                 }
             }
         }
         flushBike()
-        return bikes.map { it.build() }
+
+        return YamlImportResult(
+            bikes = bikes.map { it.build() },
+            warnings = warnings.toList(),
+            schemaVersion = schemaVersion
+        )
     }
 
-    private fun applyBikeField(bike: BikeBuilder, key: String, rawValue: String) {
+    private fun expandLeadingTabs(line: String): String {
+        var i = 0
+        while (i < line.length && (line[i] == ' ' || line[i] == '\t')) i++
+        if (i == 0 || !line.substring(0, i).contains('\t')) return line
+        val prefix = line.substring(0, i).replace("\t", "  ")
+        return prefix + line.substring(i)
+    }
+
+    internal fun stripInlineComment(line: String): String {
+        var inSingle = false
+        var inDouble = false
+        var escaped = false
+        for (i in line.indices) {
+            val c = line[i]
+            if (escaped) {
+                escaped = false
+                continue
+            }
+            if (inDouble && c == '\\') {
+                escaped = true
+                continue
+            }
+            if (c == '"' && !inSingle) {
+                inDouble = !inDouble
+            } else if (c == '\'' && !inDouble) {
+                inSingle = !inSingle
+            } else if (c == '#' && !inSingle && !inDouble) {
+                if (i == 0 || line[i - 1].isWhitespace()) {
+                    return line.substring(0, i)
+                }
+            }
+        }
+        return line
+    }
+
+    private fun applyBikeField(
+        bike: BikeBuilder,
+        key: String,
+        rawValue: String,
+        warnings: MutableList<String>
+    ) {
         val value = unquote(rawValue)
         when (key) {
             "name" -> bike.name = value.trim()
             "notes" -> bike.notes = value.trim()
             "frame_clearance_mm" -> {
-                bike.maxFrameClearanceMm = TireClearanceCalculator.evaluate(value.toIntOrNull())?.measuredGapMm
+                val parsed = value.toIntOrNull()
+                val valid = TireClearanceCalculator.evaluate(parsed)?.measuredGapMm
+                if (valid != null) {
+                    bike.maxFrameClearanceMm = valid
+                } else if (value.isNotBlank()) {
+                    warnings.add("Ignored out-of-range frame_clearance_mm '$value' on '${bike.name}'.")
+                }
             }
         }
     }
 
-    private fun applyWheelField(wheel: WheelBuilder, key: String, rawValue: String) {
+    private fun applyWheelField(
+        wheel: WheelBuilder,
+        key: String,
+        rawValue: String,
+        warnings: MutableList<String>
+    ) {
         val value = unquote(rawValue)
         when (key) {
             "label" -> wheel.label = value.trim()
@@ -175,9 +301,18 @@ object GarageYamlCodec {
                     val bsd = parts[1].trim().toIntOrNull()
                     if (w != null && w in 15..150) wheel.etrtoWidthMm = w
                     if (bsd != null && bsd in 100..900) wheel.bsdMm = bsd
+                } else if (value.isNotBlank()) {
+                    warnings.add("Ignored unrecognized tire value '$value'.")
                 }
             }
-            "rim_mm" -> value.toIntOrNull()?.takeIf { it in 100..900 }?.let { wheel.bsdMm = it }
+            "rim_mm" -> {
+                val bsd = value.toIntOrNull()
+                if (bsd != null && bsd in 100..900) {
+                    wheel.bsdMm = bsd
+                } else if (value.isNotBlank()) {
+                    warnings.add("Ignored invalid rim_mm '$value'.")
+                }
+            }
             "inner_rim_width_mm" -> value.toIntOrNull()?.takeIf { it in 8..100 }?.let { wheel.innerRimWidthMm = it }
             "width_confirmed" -> wheel.widthConfirmed = !value.equals("false", ignoreCase = true)
             "valve" -> {
