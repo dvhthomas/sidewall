@@ -13,3 +13,6 @@ keystore.properties
 *.task
 captures/
 .cxx/
+
+__pycache__/
+*.pyc
