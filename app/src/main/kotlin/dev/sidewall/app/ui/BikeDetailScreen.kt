@@ -1,0 +1,396 @@
+package dev.sidewall.app.ui
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.AddPhotoAlternate
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import dev.sidewall.core.BikePhotoKind
+import dev.sidewall.core.BikePhotoRecord
+import dev.sidewall.core.BikeProfile
+import dev.sidewall.core.WheelSpecRecord
+import java.io.File
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+fun BikeDetailScreen(
+    bike: BikeProfile,
+    photoFiles: Map<String, File>,
+    statusToast: String?,
+    onBack: () -> Unit,
+    onRenameBike: (String) -> Unit,
+    onDeleteBike: () -> Unit,
+    onShowMechanic: (WheelSpecRecord) -> Unit,
+    onAddPhoto: (BikePhotoKind) -> Unit,
+    onExportSample: (BikePhotoRecord) -> Unit
+) {
+    var showRenameDialog by rememberSaveable(bike.id) { mutableStateOf(false) }
+    var showDeleteDialog by rememberSaveable(bike.id) { mutableStateOf(false) }
+    var showPhotoKindDialog by rememberSaveable(bike.id) { mutableStateOf(false) }
+    var zoomedPhotoIndex by rememberSaveable(bike.id) { mutableStateOf<Int?>(null) }
+
+    val cardBorder = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    val neutralOutlined = ButtonDefaults.outlinedButtonColors(
+        contentColor = MaterialTheme.colorScheme.onSurface
+    )
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background
+                ),
+                title = {
+                    Text(
+                        text = bike.name,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back to My Bikes")
+                    }
+                },
+                actions = {
+                    IconButton(onClick = { showRenameDialog = true }) {
+                        Icon(Icons.Rounded.Edit, contentDescription = "Rename ${bike.name}")
+                    }
+                    IconButton(onClick = { showDeleteDialog = true }) {
+                        Icon(Icons.Rounded.Delete, contentDescription = "Delete ${bike.name}")
+                    }
+                }
+            )
+        }
+    ) { padding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            if (statusToast != null) {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = statusToast,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        modifier = Modifier
+                            .semantics { liveRegion = LiveRegionMode.Polite }
+                            .padding(horizontal = 14.dp, vertical = 10.dp)
+                    )
+                }
+            }
+
+            // Saved wheelsets / tire sets
+            Card(
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = cardBorder,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        text = "Wheelsets & Tires",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    if (bike.wheels.isEmpty()) {
+                        Text(
+                            text = "No wheelsets saved on this bike yet. Scan a tire and tap \"Save to Bike\" to add one.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    } else {
+                        for (wheel in bike.wheels) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                                    .clickable { onShowMechanic(wheel) }
+                                    .padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = wheel.displayHeading,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    Icon(
+                                        Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                        contentDescription = "Open ${wheel.displayHeading} shop card",
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    wheel.etrtoCode?.let { code ->
+                                        PartBadge(kind = PartKind.TIRE, text = "Tire $code")
+                                    }
+                                    val friendlyValve = wheel.valveType.displayName.substringBefore(" (")
+                                    PartBadge(kind = PartKind.INNER_TUBE, text = friendlyValve)
+                                    val rimText = if (wheel.innerRimWidthMm != null) {
+                                        "Rim ${wheel.bsdMm}×${wheel.innerRimWidthMm}"
+                                    } else {
+                                        "Rim ${wheel.bsdMm} mm"
+                                    }
+                                    PartBadge(kind = PartKind.WHEEL_RIM, text = rimText)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Saved original photos (stored locally for mechanics)
+            Card(
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = cardBorder,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        text = "Saved Photos (${bike.photos.size})",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    if (bike.photos.isEmpty()) {
+                        Text(
+                            text = "Keep original tire, rim, or valve photos right here on your phone so a mechanic can inspect them.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    } else {
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            itemsIndexed(bike.photos, key = { _, photo -> photo.id }) { idx, photo ->
+                                val file = photoFiles[photo.id]
+                                val bmp = rememberDecodedFileBitmap(file, maxEdgePx = 320)
+                                Column(
+                                    modifier = Modifier
+                                        .width(140.dp)
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                                        .clickable { zoomedPhotoIndex = idx }
+                                        .padding(6.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
+                                    if (bmp != null) {
+                                        Image(
+                                            bitmap = bmp.asImageBitmap(),
+                                            contentDescription = "${photo.kind.displayName} (tap to zoom)",
+                                            contentScale = ContentScale.Crop,
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(92.dp)
+                                                .clip(RoundedCornerShape(8.dp))
+                                                .background(SidewallTheme.palette.mediaBackdrop)
+                                        )
+                                    }
+                                    Spacer(Modifier.height(4.dp))
+                                    Text(photo.kind.displayName, style = MaterialTheme.typography.labelSmall)
+                                    TextButton(
+                                        onClick = { onExportSample(photo) },
+                                        colors = ButtonDefaults.textButtonColors(
+                                            contentColor = MaterialTheme.colorScheme.onSurface
+                                        ),
+                                        modifier = Modifier.semantics {
+                                            contentDescription = "Export EXIF-free ${photo.kind.displayName} sample"
+                                        }
+                                    ) {
+                                        Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(14.dp))
+                                        Spacer(Modifier.width(4.dp))
+                                        Text("Export", style = MaterialTheme.typography.labelSmall)
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // Single brand-color primary CTA on Bike Detail
+                    Button(
+                        onClick = { showPhotoKindDialog = true },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(Icons.Rounded.AddPhotoAlternate, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Add Photo")
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(24.dp))
+        }
+    }
+
+    if (showRenameDialog) {
+        var draft by rememberSaveable(bike.id, bike.name) { mutableStateOf(bike.name) }
+        AlertDialog(
+            onDismissRequest = { showRenameDialog = false },
+            title = { Text("Rename Bike") },
+            text = {
+                OutlinedTextField(
+                    value = draft,
+                    onValueChange = { draft = it },
+                    label = { Text("Bike name") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            confirmButton = {
+                Button(
+                    enabled = draft.isNotBlank(),
+                    onClick = {
+                        onRenameBike(draft.trim())
+                        showRenameDialog = false
+                    }
+                ) { Text("Save") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showRenameDialog = false }) { Text("Cancel") }
+            }
+        )
+    }
+
+    if (showDeleteDialog) {
+        AlertDialog(
+            onDismissRequest = { showDeleteDialog = false },
+            title = { Text("Delete ${bike.name}?") },
+            text = {
+                Text("This removes ${bike.name} and its ${bike.photos.size} saved photo(s) from this phone. This cannot be undone.")
+            },
+            confirmButton = {
+                Button(
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error,
+                        contentColor = MaterialTheme.colorScheme.onError
+                    ),
+                    onClick = {
+                        showDeleteDialog = false
+                        onDeleteBike()
+                    }
+                ) { Text("Delete") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteDialog = false }) { Text("Cancel") }
+            }
+        )
+    }
+
+    if (showPhotoKindDialog) {
+        AlertDialog(
+            onDismissRequest = { showPhotoKindDialog = false },
+            title = { Text("Attach Photo to ${bike.name}") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Pick a photo from your gallery for:", style = MaterialTheme.typography.bodyMedium)
+                    BikePhotoKind.entries.forEach { kind ->
+                        OutlinedButton(
+                            onClick = {
+                                showPhotoKindDialog = false
+                                onAddPhoto(kind)
+                            },
+                            colors = neutralOutlined,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(kind.displayName)
+                        }
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = {
+                TextButton(onClick = { showPhotoKindDialog = false }) { Text("Cancel") }
+            }
+        )
+    }
+
+    zoomedPhotoIndex?.let { index ->
+        val photo = bike.photos.getOrNull(index)
+        val file = photo?.let { photoFiles[it.id] }
+        ZoomablePhotoDialog(
+            label = photo?.kind?.displayName.orEmpty(),
+            bitmap = null,
+            file = file,
+            onDismiss = { zoomedPhotoIndex = null }
+        )
+    }
+}
