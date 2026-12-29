@@ -163,6 +163,7 @@ fun SidewallApp(viewModel: SidewallViewModel = viewModel()) {
                     statusToast = state.statusToast,
                     onBack = { viewModel.closeGarage() },
                     onOpenBike = { bike -> viewModel.openBikeDetail(bike.id) },
+                    onOpenHelp = { activeHelpTab = HelpTab.SIZING_BASICS },
                     onShowMechanic = { bike, wheel -> viewModel.openMechanicFromBike(bike, wheel) },
                     onAddPhotoToBike = { bike, kind ->
                         viewModel.setPendingPhotoTarget(bike.id, kind)
