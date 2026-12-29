@@ -101,7 +101,7 @@ fun GarageScreen(
                 actions = {
                     if (bikes.isNotEmpty()) {
                         IconButton(onClick = onShareYaml) {
-                            Icon(Icons.Rounded.Share, contentDescription = "Export bikes as YAML")
+                            Icon(Icons.Rounded.Share, contentDescription = "Export bikes")
                         }
                     }
                     TextButton(

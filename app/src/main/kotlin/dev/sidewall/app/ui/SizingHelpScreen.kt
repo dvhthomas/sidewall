@@ -193,12 +193,12 @@ fun SizingHelpScreen(
     if (showPasteYamlDialog && onImportYamlText != null) {
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { showPasteYamlDialog = false },
-            title = { Text("Paste YAML Backup") },
+            title = { Text("Import from Text") },
             text = {
                 androidx.compose.material3.OutlinedTextField(
                     value = pasteYamlDraft,
                     onValueChange = { pasteYamlDraft = it },
-                    label = { Text("Sidewall YAML text") },
+                    label = { Text("Paste exported bike list") },
                     placeholder = { Text("version: 1\nbikes:\n  - name: ...") },
                     minLines = 5,
                     maxLines = 10,
@@ -448,12 +448,12 @@ private fun AppInfoContent(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
-                    text = "Backup & Export (YAML)",
+                    text = "Backup & Restore",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    text = "Save all your bikes, tire sizes, rims, and frame clearance as a tiny human-readable YAML text file—or import from a file or pasted text.",
+                    text = "Export your bikes, tire sizes, rims, and frame clearance to a small text file—or import them on another phone.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -468,7 +468,7 @@ private fun AppInfoContent(
                             colors = neutralOutlined,
                             modifier = Modifier.weight(1f)
                         ) {
-                            Text("Save YAML")
+                            Text("Export")
                         }
                     }
                     if (onShareYamlText != null) {
@@ -478,7 +478,7 @@ private fun AppInfoContent(
                             colors = neutralOutlined,
                             modifier = Modifier.weight(1f)
                         ) {
-                            Text("Share YAML")
+                            Text("Share")
                         }
                     }
                 }
@@ -493,7 +493,7 @@ private fun AppInfoContent(
                                 colors = neutralOutlined,
                                 modifier = Modifier.weight(1f)
                             ) {
-                                Text("Import File")
+                                Text("Import")
                             }
                         }
                         if (onOpenPasteYaml != null) {
@@ -502,7 +502,7 @@ private fun AppInfoContent(
                                 colors = neutralOutlined,
                                 modifier = Modifier.weight(1f)
                             ) {
-                                Text("Paste YAML")
+                                Text("Paste")
                             }
                         }
                     }
