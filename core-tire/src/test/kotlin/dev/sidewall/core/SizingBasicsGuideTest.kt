@@ -49,5 +49,12 @@ class SizingBasicsGuideTest {
         assertFalse(allText.contains("normally runs"), "Avoid 'normally runs' in rider-facing copy")
         assertFalse(allText.contains("running tubeless"), "Avoid 'running tubeless' in rider-facing copy")
         assertFalse(allText.contains("never lies"), "Avoid 'never lies' in rider-facing copy")
+
+        val guideText = SizingBasicsGuide.topics.flatMap { listOf(it.title, it.summary) + it.points }
+            .joinToString("\n")
+            .lowercase()
+        assertFalse(guideText.contains("bead-seat diameter"), "Keep Help guide free of 'bead-seat diameter' jargon")
+        assertFalse(guideText.contains("bead hooks"), "Keep Help guide free of 'bead hooks' jargon")
+        assertFalse(guideText.contains("calipers"), "Keep Help guide free of 'calipers' jargon")
     }
 }

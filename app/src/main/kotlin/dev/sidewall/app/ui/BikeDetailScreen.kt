@@ -78,6 +78,7 @@ fun BikeDetailScreen(
     photoFiles: Map<String, File>,
     statusToast: String?,
     onBack: () -> Unit,
+    onOpenHelp: () -> Unit = {},
     onRenameBike: (String) -> Unit,
     onDeleteBike: () -> Unit,
     onShowMechanic: (WheelSpecRecord) -> Unit,
@@ -115,6 +116,12 @@ fun BikeDetailScreen(
                     }
                 },
                 actions = {
+                    TextButton(
+                        onClick = onOpenHelp,
+                        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface)
+                    ) {
+                        Text("Help")
+                    }
                     IconButton(onClick = { showRenameDialog = true }) {
                         Icon(Icons.Rounded.Edit, contentDescription = "Rename ${bike.name}")
                     }
@@ -125,10 +132,14 @@ fun BikeDetailScreen(
             )
         }
     ) { padding ->
-        Column(
+        ResponsiveContentBox(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
+        ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -354,6 +365,7 @@ fun BikeDetailScreen(
             }
 
             Spacer(Modifier.height(24.dp))
+        }
         }
     }
 

@@ -39,53 +39,54 @@ object SizingBasicsGuide {
         SizingGuideTopic(
             id = "tire-sizing-basics",
             category = GuideCategory.TIRE,
-            title = "Tire Sizing Basics",
-            summary = "Every modern tire has a two-number millimeter code like 37-622. It is the most reliable size to match.",
+            title = "The Two Numbers on Your Tire",
+            summary = "Look for two numbers separated by a dash, like 37-622. That's the easiest size to match.",
             points = listOf(
-                "First number (37): tire width in millimeters when inflated.",
-                "Second number (622): wheel rim diameter in millimeters (the bead-seat diameter). Your replacement tire must match this number exactly.",
-                "Old inch and French labels (like 26 × 1 3/8\" vs 26 × 1.5\") can refer to completely different wheel sizes — always double-check the dash code."
+                "First number (37): how wide the tire is in millimeters.",
+                "Second number (622): how big the wheel circle is. Any new tire must match this exact number.",
+                "Old inch labels (like 26 × 1 3/8\" vs 26 × 1.5\") can actually be different wheel sizes — always trust the dash number."
             )
         ),
         SizingGuideTopic(
             id = "inner-tube-vs-tire",
             category = GuideCategory.INNER_TUBE,
-            title = "Inner Tubes Stretch to Fit a Range",
-            summary = "Unlike tires, one inner tube fits several nearby tire widths as long as the wheel diameter and valve match.",
+            title = "One Inner Tube Fits Several Widths",
+            summary = "Inner tubes stretch, so one tube covers a small range of tire widths.",
             points = listOf(
                 "A tube labeled 700 × 28–38c fits a 32 mm, 35 mm, or 37 mm tire on a 622 mm wheel.",
-                "Match the valve stem (skinny Presta vs. thicker car-style Schrader) to the hole drilled in your wheel rim."
+                "Match the valve stem (skinny Presta or thicker car-style Schrader) to the hole in your rim."
             )
         ),
         SizingGuideTopic(
             id = "tire-width",
             category = GuideCategory.TIRE,
-            title = "Tire Width Explained",
-            summary = "Wider tires give a softer ride and more grip; narrower tires are lighter and feel quicker on smooth roads.",
+            title = "Wider vs. Narrower Tires",
+            summary = "Wider tires feel softer and grip better. Narrower tires feel lighter and faster on smooth roads.",
             points = listOf(
-                "A wider tire holds more air volume, so you inflate it to a lower PSI for comfort without pinch flats.",
-                "The exact same tire measures slightly wider on a wider rim and slightly narrower on a narrow rim."
+                "Wider tires hold more air, so you can pump them a little softer for a smoother ride.",
+                "A tire looks a touch wider on a wide rim and slightly narrower on a narrow rim."
             )
         ),
         SizingGuideTopic(
             id = "rim-bead-width",
             category = GuideCategory.WHEEL_RIM,
-            title = "Wheel Rim & Inner Bead Width",
-            summary = "A rim stamp like 622×19 gives two measurements: 622 mm wheel diameter and 19 mm inside width between the bead hooks.",
+            title = "Inside Width of Your Metal Rim",
+            summary = "A rim stamp like 622×19 means a 622 wheel with a 19 mm inside gap between the metal walls.",
             points = listOf(
-                "Inner bead width is the inside gap where the edges (beads) of the tire sit — not the wider outside edge of the rim.",
-                "Sweet spot: a tire width roughly 1.4× to 2.2× the inner rim width usually seats securely and corners predictably (e.g. a 19 mm inner rim fits roughly 28–42 mm tires, and often up to ~50 mm on modern rims).",
-                "Too narrow for the rim increases pinch-flat and rim-damage risk; too wide for a narrow rim can feel squirmy in turns."
+                "Always measure the inside gap where the tire sits — not the wider outside edge of the rim.",
+                "Wider inside rims hold wider tires comfortably; narrow rims work best with narrower tires.",
+                "Scan or type your rim stamp in Sidewall and we'll calculate the safe tire widths automatically."
             )
         ),
         SizingGuideTopic(
             id = "frame-fork-clearance",
             category = GuideCategory.FRAME_CLEARANCE,
-            title = "Frame & Fork Clearance",
-            summary = "Even if a wider tire fits your rim, it still has to spin freely past your fork, frame, brakes, and fenders.",
+            title = "Checking Space Around the Tire",
+            summary = "A wider tire still needs enough open space to spin without rubbing your fork or frame.",
             points = listOf(
-                "Check the tightest spots around your current tire: the front fork crown, the rear stays near the pedals and seat tube, and any rim-brake calipers or fenders.",
-                "Leave at least 4–6 mm of open space on each side so small pebbles, mud, or a slightly wobbly wheel will not rub the frame or fork."
+                "Use a ruler to measure the tightest gap between your front fork or rear frame tubes.",
+                "Leave a small finger-tip gap (about 4–6 mm) on each side so dirt or a slight wobble won't rub.",
+                "Save that gap on your bike in Sidewall and we'll cap tire suggestions to what actually fits."
             )
         )
     )

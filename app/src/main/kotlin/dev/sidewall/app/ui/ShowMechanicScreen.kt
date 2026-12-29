@@ -30,6 +30,7 @@ import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Warning
@@ -97,6 +98,8 @@ fun ShowMechanicScreen(
     card: MechanicCardModel,
     photos: List<MechanicPhotoItem>,
     onBack: () -> Unit,
+    onGoHome: () -> Unit = onBack,
+    onOpenHelp: () -> Unit = {},
     savedBike: BikeProfile? = null,
     savedWheel: WheelSpecRecord? = null,
     onRenameBike: ((String) -> Unit)? = null,
@@ -142,6 +145,15 @@ fun ShowMechanicScreen(
                     }
                 },
                 actions = {
+                    IconButton(onClick = onGoHome) {
+                        Icon(androidx.compose.material.icons.Icons.Rounded.Home, contentDescription = "Home")
+                    }
+                    TextButton(
+                        onClick = onOpenHelp,
+                        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface)
+                    ) {
+                        Text("Help")
+                    }
                     if (savedBike != null && savedWheel != null) {
                         Box {
                             IconButton(onClick = { menuExpanded = true }) {
@@ -194,10 +206,14 @@ fun ShowMechanicScreen(
             )
         }
     ) { padding ->
-        Column(
+        ResponsiveContentBox(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
+        ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -435,6 +451,7 @@ fun ShowMechanicScreen(
             }
 
             Spacer(Modifier.height(24.dp))
+        }
         }
     }
 
