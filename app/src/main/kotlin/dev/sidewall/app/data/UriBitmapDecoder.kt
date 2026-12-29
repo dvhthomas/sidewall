@@ -59,8 +59,11 @@ object UriBitmapDecoder {
 
     fun declaredSizeBytes(resolver: ContentResolver, uri: Uri): Long? =
         runCatching {
-            resolver.query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)?.use { c ->
-                if (c.moveToFirst() && !c.isNull(0)) c.getLong(0) else null
+            val cursor = resolver.query(uri, arrayOf(OpenableColumns.SIZE), null, null, null) ?: return@runCatching null
+            try {
+                if (cursor.moveToFirst() && !cursor.isNull(0)) cursor.getLong(0) else null
+            } finally {
+                cursor.close()
             }
         }.getOrNull()
 }
