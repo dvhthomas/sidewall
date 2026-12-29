@@ -252,4 +252,38 @@ class BikeGarageRepositoryTest {
         val storedFile = assertNotNull(repo.resolvePhotoFile(saved.photos.single()))
         assertTrue(storedFile.readBytes().contentEquals(originalBytes))
     }
+
+    @Test
+    fun `persists optional frame clearance, preserves it across wheel saves, and allows clearing`() {
+        val repo1 = LocalBikeGarageRepository(tempDir) { nowMs }
+        val bike = repo1.saveBikeWheel(
+            bikeId = null,
+            bikeName = "Gravel Bike",
+            wheel = wheel()
+        )
+        assertNull(bike.maxFrameClearanceMm)
+
+        nowMs += 1_000L
+        val measured = assertNotNull(repo1.updateFrameClearance(bike.id, 52))
+        assertEquals(52, measured.maxFrameClearanceMm)
+
+        // Saving another wheelset must not wipe the recorded frame clearance
+        nowMs += 1_000L
+        val withSecondWheel = repo1.saveBikeWheel(
+            bikeId = bike.id,
+            bikeName = bike.name,
+            wheel = wheel().copy(label = "Road set", etrtoWidthMm = 32, sourceMarking = "32-622")
+        )
+        assertEquals(52, withSecondWheel.maxFrameClearanceMm)
+
+        // Reload from disk
+        val repo2 = LocalBikeGarageRepository(tempDir) { nowMs }
+        assertEquals(52, repo2.getBike(bike.id)?.maxFrameClearanceMm)
+
+        // Out-of-range or null clears the measurement
+        nowMs += 1_000L
+        val cleared = assertNotNull(repo2.updateFrameClearance(bike.id, null))
+        assertNull(cleared.maxFrameClearanceMm)
+        assertNull(LocalBikeGarageRepository(tempDir) { nowMs }.getBike(bike.id)?.maxFrameClearanceMm)
+    }
 }

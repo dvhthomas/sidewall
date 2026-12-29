@@ -63,6 +63,7 @@ data class BikeProfile(
     val id: String,
     val name: String,
     val notes: String = "",
+    val maxFrameClearanceMm: Int? = null,
     val wheels: List<WheelSpecRecord> = emptyList(),
     val photos: List<BikePhotoRecord> = emptyList(),
     val createdAtEpochMs: Long,

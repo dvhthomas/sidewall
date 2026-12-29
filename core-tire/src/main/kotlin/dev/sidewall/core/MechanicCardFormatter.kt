@@ -149,7 +149,7 @@ object MechanicCardFormatter {
                 .takeIf { it.rimSpec?.beadSeatDiameterMm == wheel.bsdMm }
                 ?: RimMarkingParser.analyze("${wheel.bsdMm}x${wheel.innerRimWidthMm}")
             val base = fromRimAnalysis(rimAnalysis, wheel.valveType, title)
-            return applySavedPressure(base, wheel.pressureSummary)
+            return applyFrameClearance(applySavedPressure(base, wheel.pressureSummary), bike.maxFrameClearanceMm)
         }
 
         // Tire record (either confirmed width or diameter-only sidewall clue such as "29er" / "650B")
@@ -162,7 +162,15 @@ object MechanicCardFormatter {
         }
         val base = fromSidewallAnalysis(analysis, wheel.valveType, title)
             .copy(widthConfirmed = wheel.widthConfirmed)
-        return applySavedPressure(base, wheel.pressureSummary)
+        return applyFrameClearance(applySavedPressure(base, wheel.pressureSummary), bike.maxFrameClearanceMm)
+    }
+
+    private fun applyFrameClearance(card: MechanicCardModel, maxFrameClearanceMm: Int?): MechanicCardModel {
+        val sentence = TireClearanceCalculator.summarySentence(maxFrameClearanceMm) ?: return card
+        return card.copy(
+            replacementTireGuidance = "${card.replacementTireGuidance}\n$sentence",
+            shopChecklistLines = card.shopChecklistLines + sentence
+        )
     }
 
     private fun applySavedPressure(card: MechanicCardModel, savedPressure: String?): MechanicCardModel {

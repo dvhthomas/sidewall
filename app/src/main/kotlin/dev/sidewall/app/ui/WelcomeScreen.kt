@@ -101,27 +101,27 @@ fun WelcomeScreen(
             }
 
             Text(
-                text = "Find the exact inner tube and replacement tire for any bike — without guessing at the bike shop.",
+                text = "Know what tires are on your bike and which inner tubes fit — plus check which tire widths fit your rims and frame.",
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
             WelcomeStepCard(
                 stepNumber = "1",
-                title = "Scan your tire sidewall or rim",
-                detail = "Point your camera at the raised numbers on the rubber sidewall (like 37-622 or 700×35C) or on the metal rim. Works completely offline.",
+                title = "Read your tire & match the inner tube",
+                detail = "Point your camera at raised tire sidewall numbers (like 37-622 or 700×35C) to see the exact inner tube size and Presta vs. Schrader valve.",
                 border = cardBorder
             )
             WelcomeStepCard(
                 stepNumber = "2",
-                title = "Match your inner tube & valve",
-                detail = "See the exact tube size to buy and pick whether your wheel has a skinny Presta valve or a car-style Schrader valve.",
+                title = "Check which tires fit your rims & frame",
+                detail = "Scan a metal rim marking (like 622×19) and optionally save your frame/fork gap in mm so replacement tire widths stay within real clearance.",
                 border = cardBorder
             )
             WelcomeStepCard(
                 stepNumber = "3",
-                title = "Save bikes & original photos locally",
-                detail = "Keep multiple bikes, extra wheelsets, and full-resolution photos right on your phone to show any mechanic.",
+                title = "Save bikes, wheelsets & original photos",
+                detail = "Keep multiple bikes, extra wheelsets, and full-resolution photos locally on your phone to show any mechanic.",
                 border = cardBorder
             )
 

@@ -667,6 +667,35 @@ class SidewallViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    fun updateFrameClearance(bikeId: String, maxFrameClearanceMm: Int?) {
+        launchGuarded("Could not update frame clearance") {
+            val updated = withContext(Dispatchers.IO) {
+                garageRepo.updateFrameClearance(bikeId, maxFrameClearanceMm)
+            }
+            refreshBikes()
+            if (updated != null) {
+                val toast = if (updated.maxFrameClearanceMm != null) {
+                    "Saved ${updated.maxFrameClearanceMm} mm frame & fork clearance"
+                } else {
+                    "Cleared frame & fork clearance"
+                }
+                _uiState.update { state ->
+                    val nextCard = if (state.activeMechanicBikeId == bikeId) {
+                        val activeWheelId = state.activeMechanicWheelId
+                        val wheel = updated.wheels.firstOrNull { w ->
+                            val key = w.id.ifBlank { "${w.position.name}_${w.sourceMarking}" }
+                            key == activeWheelId || w.id == activeWheelId
+                        }
+                        wheel?.let { MechanicCardFormatter.fromBikeWheel(updated, it) } ?: state.activeMechanicCard
+                    } else {
+                        state.activeMechanicCard
+                    }
+                    state.copy(activeMechanicCard = nextCard, statusToast = toast)
+                }
+            }
+        }
+    }
+
     fun deleteBike(bikeId: String) {
         launchGuarded("Could not delete bike") {
             withContext(Dispatchers.IO) { garageRepo.deleteBike(bikeId) }
