@@ -8,13 +8,16 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -36,6 +39,7 @@ fun EngineSettingsSheet(
     selectedEngine: ReaderEngine,
     statuses: List<EngineStatus>,
     downloadBanner: String?,
+    isDownloadingGeminiNano: Boolean = false,
     onSelectEngine: (ReaderEngine) -> Unit,
     onDownloadGeminiNano: () -> Unit,
     onImportLiteRtModel: () -> Unit,
@@ -44,6 +48,8 @@ fun EngineSettingsSheet(
     val statusByEngine = statuses.associateBy { it.engine }
     val geminiStatus = statusByEngine[ReaderEngine.GEMINI_NANO]
     val liteRtStatus = statusByEngine[ReaderEngine.LITERT_LM]
+    val isGeminiDownloading = isDownloadingGeminiNano ||
+        geminiStatus?.availability == EngineAvailability.DOWNLOADING
 
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
@@ -67,6 +73,37 @@ fun EngineSettingsSheet(
 
             // Proactively recommend a stronger built-in on-device model when available on this phone
             when {
+                isGeminiDownloading -> {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = "Downloading Gemini Nano",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                            Text(
+                                text = downloadBanner ?: "Downloading Gemini Nano via Android AICore...",
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                            Text(
+                                text = "Android AICore manages the download on-device (usually on Wi-Fi). You can keep using Sidewall while it finishes.",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                        }
+                    }
+                }
                 geminiStatus?.availability == EngineAvailability.AVAILABLE && selectedEngine != ReaderEngine.GEMINI_NANO -> {
                     Surface(
                         shape = RoundedCornerShape(12.dp),
@@ -150,14 +187,14 @@ fun EngineSettingsSheet(
                 }
             }
 
-            downloadBanner?.let { banner ->
+            if (!isGeminiDownloading && !downloadBanner.isNullOrBlank()) {
                 Surface(
                     shape = RoundedCornerShape(10.dp),
                     color = MaterialTheme.colorScheme.secondaryContainer,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
-                        text = banner,
+                        text = downloadBanner,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSecondaryContainer,
                         modifier = Modifier.padding(10.dp)
@@ -190,7 +227,20 @@ fun EngineSettingsSheet(
                             }
                         }
 
-                        if (engine == ReaderEngine.GEMINI_NANO &&
+                        if (engine == ReaderEngine.GEMINI_NANO && isGeminiDownloading) {
+                            Spacer(Modifier.height(6.dp))
+                            OutlinedButton(
+                                onClick = {},
+                                enabled = false
+                            ) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(16.dp),
+                                    strokeWidth = 2.dp
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                Text("Downloading...")
+                            }
+                        } else if (engine == ReaderEngine.GEMINI_NANO &&
                             status?.availability == EngineAvailability.DOWNLOADABLE
                         ) {
                             Spacer(Modifier.height(6.dp))

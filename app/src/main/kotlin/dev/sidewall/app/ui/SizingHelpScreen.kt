@@ -32,6 +32,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -89,6 +90,8 @@ fun SizingHelpScreen(
     selectedEngine: ReaderEngine = ReaderEngine.AUTO,
     engineStatuses: List<EngineStatus> = emptyList(),
     activeModelLabel: String = "Auto (Pixel Gemini Nano · On-device OCR)",
+    downloadBanner: String? = null,
+    isDownloadingGeminiNano: Boolean = false,
     sampleCount: Int = 14,
     bikeCount: Int = 0,
     onCheckWheelRim: (() -> Unit)? = null,
@@ -167,6 +170,8 @@ fun SizingHelpScreen(
                             selectedEngine = selectedEngine,
                             engineStatuses = engineStatuses,
                             activeModelLabel = activeModelLabel,
+                            downloadBanner = downloadBanner,
+                            isDownloadingGeminiNano = isDownloadingGeminiNano,
                             sampleCount = sampleCount,
                             bikeCount = bikeCount,
                             onSelectEngine = onSelectEngine,
@@ -396,6 +401,8 @@ private fun AppInfoContent(
     selectedEngine: ReaderEngine,
     engineStatuses: List<EngineStatus>,
     activeModelLabel: String,
+    downloadBanner: String?,
+    isDownloadingGeminiNano: Boolean,
     sampleCount: Int,
     bikeCount: Int,
     onSelectEngine: ((ReaderEngine) -> Unit)?,
@@ -412,6 +419,8 @@ private fun AppInfoContent(
         contentColor = MaterialTheme.colorScheme.onSurface
     )
     val geminiStatus = engineStatuses.firstOrNull { it.engine == ReaderEngine.GEMINI_NANO }
+    val isGeminiDownloading = isDownloadingGeminiNano ||
+        geminiStatus?.availability == EngineAvailability.DOWNLOADING
 
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -545,6 +554,37 @@ private fun AppInfoContent(
                 )
 
                 when {
+                    isGeminiDownloading -> {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(
+                                    text = "Downloading Gemini Nano",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                                )
+                                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                                Text(
+                                    text = downloadBanner ?: "Downloading Gemini Nano via Android AICore...",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontWeight = FontWeight.Medium,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                                )
+                                Text(
+                                    text = "Android AICore downloads the model on-device (usually on Wi-Fi). You can keep using Sidewall while it finishes.",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                                )
+                            }
+                        }
+                    }
                     geminiStatus?.availability == EngineAvailability.AVAILABLE && selectedEngine != ReaderEngine.GEMINI_NANO && onSelectEngine != null -> {
                         Surface(
                             shape = RoundedCornerShape(12.dp),
@@ -618,6 +658,21 @@ private fun AppInfoContent(
                                 modifier = Modifier.padding(10.dp)
                             )
                         }
+                    }
+                }
+
+                if (!isGeminiDownloading && !downloadBanner.isNullOrBlank()) {
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = downloadBanner,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            modifier = Modifier.padding(10.dp)
+                        )
                     }
                 }
 

@@ -67,6 +67,7 @@ data class SidewallUiState(
     val selectedEngine: ReaderEngine = ReaderEngine.AUTO,
     val engineStatuses: List<EngineStatus> = emptyList(),
     val downloadBanner: String? = null,
+    val isDownloadingGeminiNano: Boolean = false,
     val isScanning: Boolean = false,
     val liveScanHint: LiveScanHint = LiveScanHint.Idle,
     val capturedBitmap: Bitmap? = null,
@@ -866,14 +867,25 @@ class SidewallViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun downloadGeminiNano() {
+        if (_uiState.value.isDownloadingGeminiNano) return
         viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    isDownloadingGeminiNano = true,
+                    downloadBanner = "Requesting Gemini Nano from Android AICore..."
+                )
+            }
             try {
                 coordinator.downloadGeminiNano().collect { msg ->
                     _uiState.update { it.copy(downloadBanner = msg) }
                 }
-                refreshStatuses()
             } catch (t: Throwable) {
-                _uiState.update { it.copy(downloadBanner = "Gemini Nano download error: ${t.message}") }
+                _uiState.update {
+                    it.copy(downloadBanner = "Gemini Nano download error: ${t.message ?: t.javaClass.simpleName}")
+                }
+            } finally {
+                _uiState.update { it.copy(isDownloadingGeminiNano = false) }
+                refreshStatuses()
             }
         }
     }
