@@ -107,20 +107,8 @@ fun WelcomeScreen(
 
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Surface(
-                        shape = RoundedCornerShape(999.dp),
-                        color = palette.confirmedBg
-                    ) {
-                        Text(
-                            text = "100% OFFLINE · NO ACCOUNT",
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = palette.confirmedInk,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
-                        )
-                    }
                     Text(
                         text = "No bikes saved yet",
                         style = MaterialTheme.typography.headlineSmall,
@@ -129,7 +117,7 @@ fun WelcomeScreen(
                         textAlign = TextAlign.Center
                     )
                     Text(
-                        text = "Match your tire & inner tube in seconds, or check which tire widths fit your rims and frame.",
+                        text = "Find the right tire and inner tube.",
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center

@@ -339,18 +339,18 @@ fun SidewallApp(viewModel: SidewallViewModel = viewModel()) {
             var typed by rememberSaveable { mutableStateOf("") }
             AlertDialog(
                 onDismissRequest = { showManualDialog = false },
-                title = { Text("Type a Tire or Rim Size") },
+                title = { Text("Type a Size") },
                 text = {
                     Column {
                         Text(
-                            "Type any number you see on the tire (like 37-622, 700x28C, 26 x 1 3/8) or metal rim (like 622-19).",
+                            "Type a tire or rim size (e.g. 37-622 or 700x28C).",
                             style = MaterialTheme.typography.bodySmall
                         )
                         Spacer(Modifier.height(10.dp))
                         OutlinedTextField(
                             value = typed,
                             onValueChange = { typed = it },
-                            placeholder = { Text("e.g. 37-622, 700x35C, or 622-19") },
+                            placeholder = { Text("37-622, 700x35C, or 622-19") },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
                         )

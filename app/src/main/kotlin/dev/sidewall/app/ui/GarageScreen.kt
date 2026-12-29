@@ -153,7 +153,7 @@ fun GarageScreen(
                     )
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        text = "Scan any tire or wheel rim and tap \"Save to Bike\" to keep sizes for your bikes, wheelsets, and family ready for the bike shop—100% offline on this phone.",
+                        text = "Scan a tire or rim to save your bike's sizes.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

@@ -429,15 +429,13 @@ fun ShowMechanicScreen(
                 Text(shoppingLink.buttonLabel)
             }
 
-            Text(
-                text = if (shoppingLink.isAffiliate) {
-                    "Search Online uses an affiliate link in your browser. Sidewall stays 100% offline."
-                } else {
-                    "Search Online opens in your browser when online. Sidewall stays 100% offline."
-                },
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            if (shoppingLink.isAffiliate) {
+                Text(
+                    text = "Search Online uses an affiliate link.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
 
             Spacer(Modifier.height(24.dp))
         }

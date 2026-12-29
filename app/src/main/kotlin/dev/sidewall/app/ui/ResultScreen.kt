@@ -1,9 +1,15 @@
 package dev.sidewall.app.ui
 
 import android.graphics.Bitmap
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,16 +29,15 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.HelpOutline
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.Badge
 import androidx.compose.material.icons.rounded.BookmarkAdd
-import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.AssistChip
@@ -54,6 +59,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -64,7 +70,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -73,6 +82,8 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import dev.sidewall.app.BuildConfig
 import dev.sidewall.app.ai.ReadResult
 import dev.sidewall.app.ai.ReaderEngine
@@ -119,14 +130,59 @@ fun ResultScreen(
     onOpenSizingHelp: () -> Unit = {}
 ) {
     val uriHandler = LocalUriHandler.current
+    val haptic = LocalHapticFeedback.current
     var showMoreDetails by rememberSaveable(analysis.rawInput) { mutableStateOf(false) }
     var editing by rememberSaveable(analysis.rawInput) { mutableStateOf(false) }
     var draftText by rememberSaveable(analysis.rawInput) { mutableStateOf(analysis.rawInput) }
+    var showValvePicker by rememberSaveable { mutableStateOf(false) }
 
     val tire = analysis.primaryTire
     val rim = rimAnalysis?.rimSpec
     val activeWarnings = if (tire != null) analysis.warnings else rimAnalysis?.warnings.orEmpty() + analysis.warnings
     val activeTubes = if (tire != null) analysis.tubeRecommendations else rimAnalysis?.tubeRecommendations.orEmpty()
+
+    // Crisp entrance animation + subtle haptic tick so instant lookups visibly feel "found"
+    val hasMatch = (tire != null || rim != null) && !isScanning
+    val resultKey = "${analysis.rawInput}|${tire?.etrtoCode}|${rim?.etrtoRimCode}|$isScanning"
+    val heroReveal = remember { Animatable(if (hasMatch) 0f else 1f) }
+    val checkPop = remember { Animatable(if (hasMatch) 0.4f else 1f) }
+    val detailsReveal = remember { Animatable(if (hasMatch) 0f else 1f) }
+
+    LaunchedEffect(resultKey) {
+        if (hasMatch) {
+            heroReveal.snapTo(0f)
+            checkPop.snapTo(0.4f)
+            detailsReveal.snapTo(0f)
+            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+            launch {
+                heroReveal.animateTo(
+                    targetValue = 1f,
+                    animationSpec = tween(durationMillis = 320, easing = FastOutSlowInEasing)
+                )
+            }
+            launch {
+                delay(110L)
+                checkPop.animateTo(
+                    targetValue = 1f,
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioMediumBouncy,
+                        stiffness = Spring.StiffnessMediumLow
+                    )
+                )
+            }
+            launch {
+                delay(90L)
+                detailsReveal.animateTo(
+                    targetValue = 1f,
+                    animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing)
+                )
+            }
+        } else {
+            heroReveal.snapTo(1f)
+            checkPop.snapTo(1f)
+            detailsReveal.snapTo(1f)
+        }
+    }
 
     val shoppingQuery = remember(analysis, rimAnalysis, selectedValveType) {
         when {
@@ -318,7 +374,15 @@ fun ResultScreen(
                     colors = CardDefaults.cardColors(containerColor = PartKind.TIRE.cardContainerColor()),
                     border = cardBorder,
                     shape = RoundedCornerShape(18.dp),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .graphicsLayer {
+                            alpha = heroReveal.value
+                            translationY = (1f - heroReveal.value) * 28.dp.toPx()
+                            val scale = 0.96f + 0.04f * heroReveal.value
+                            scaleX = scale
+                            scaleY = scale
+                        }
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
                         Row(
@@ -330,15 +394,32 @@ fun ResultScreen(
                             val exact = tire.confidence == MatchConfidence.EXACT
                             Surface(
                                 shape = RoundedCornerShape(999.dp),
-                                color = if (exact) palette.confirmedBg else palette.cautionBg
+                                color = if (exact) palette.confirmedBg else palette.cautionBg,
+                                modifier = Modifier.graphicsLayer {
+                                    scaleX = checkPop.value
+                                    scaleY = checkPop.value
+                                }
                             ) {
-                                Text(
-                                    text = if (exact) "Confirmed" else "Best guess",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = if (exact) palette.confirmedInk else palette.cautionInk,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                                )
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    if (exact) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.CheckCircle,
+                                            contentDescription = null,
+                                            tint = palette.confirmedInk,
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                    }
+                                    Text(
+                                        text = if (exact) "Found" else "Best guess",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = if (exact) palette.confirmedInk else palette.cautionInk
+                                    )
+                                }
                             }
                         }
 
@@ -368,7 +449,7 @@ fun ResultScreen(
                                 color = MaterialTheme.colorScheme.surfaceVariant
                             ) {
                                 Text(
-                                    text = "Tire pressure: $psiText",
+                                    text = "Pressure: $psiText",
                                     style = MaterialTheme.typography.labelLarge,
                                     color = MaterialTheme.colorScheme.onSurface,
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
@@ -382,7 +463,15 @@ fun ResultScreen(
                     colors = CardDefaults.cardColors(containerColor = PartKind.WHEEL_RIM.cardContainerColor()),
                     border = cardBorder,
                     shape = RoundedCornerShape(18.dp),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .graphicsLayer {
+                            alpha = heroReveal.value
+                            translationY = (1f - heroReveal.value) * 28.dp.toPx()
+                            val scale = 0.96f + 0.04f * heroReveal.value
+                            scaleX = scale
+                            scaleY = scale
+                        }
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
                         Row(
@@ -393,15 +482,30 @@ fun ResultScreen(
                             PartBadge(kind = PartKind.WHEEL_RIM, text = "YOUR WHEEL RIM")
                             Surface(
                                 shape = RoundedCornerShape(999.dp),
-                                color = palette.cautionBg
+                                color = palette.cautionBg,
+                                modifier = Modifier.graphicsLayer {
+                                    scaleX = checkPop.value
+                                    scaleY = checkPop.value
+                                }
                             ) {
-                                Text(
-                                    text = "Rim only",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = palette.cautionInk,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                                )
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.CheckCircle,
+                                        contentDescription = null,
+                                        tint = palette.cautionInk,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                    Text(
+                                        text = "Rim found",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = palette.cautionInk
+                                    )
+                                }
                             }
                         }
                         Spacer(Modifier.height(10.dp))
@@ -413,13 +517,13 @@ fun ResultScreen(
                         )
                         Spacer(Modifier.height(2.dp))
                         Text(
-                            text = "${rim.beadSeatDiameterMm} mm metal rim · ${rim.innerRimWidthMm} mm inside",
+                            text = "${rim.beadSeatDiameterMm} mm rim · ${rim.innerRimWidthMm} mm inside",
                             style = MaterialTheme.typography.titleSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        Spacer(Modifier.height(6.dp))
+                        Spacer(Modifier.height(4.dp))
                         Text(
-                            text = "Usually fits ${rim.recommendedTireWidthRangeMm.first}–${rim.recommendedTireWidthRangeMm.last} mm tires — check your tire width visually.",
+                            text = "Fits ${rim.recommendedTireWidthRangeMm.first}–${rim.recommendedTireWidthRangeMm.last} mm tires",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -434,13 +538,13 @@ fun ResultScreen(
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
                         Text(
-                            "Couldn't spot a tire size yet",
+                            "No tire size found",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold
                         )
-                        Spacer(Modifier.height(6.dp))
+                        Spacer(Modifier.height(4.dp))
                         Text(
-                            "Spin the wheel slowly, wipe dusty lettering with a wet finger, or type the number from your tire or metal rim.",
+                            "Wipe dusty lettering and try again, or type the size.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -501,17 +605,22 @@ fun ResultScreen(
                 }
             }
 
-            // ── STEP 2: TUBE TO BUY (1 clear top pick + Valve picker) ───────
+            // ── STEP 2: TUBE TO BUY (1 clear top pick + guided Valve picker) ───────
             if (tire != null || rim != null) {
                 Card(
                     colors = CardDefaults.cardColors(containerColor = PartKind.INNER_TUBE.cardContainerColor()),
                     border = cardBorder,
                     shape = RoundedCornerShape(18.dp),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .graphicsLayer {
+                            alpha = detailsReveal.value
+                            translationY = (1f - detailsReveal.value) * 20.dp.toPx()
+                        }
                 ) {
                     Column(
                         modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -547,16 +656,85 @@ fun ResultScreen(
 
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
-                        Text(
-                            text = "Match your valve & snap a photo",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        ValveVisualComparisonRow(
-                            selectedValve = selectedValveType,
-                            onSelectValve = onSelectValveType
-                        )
+                        // Single clean guided Valve Stem row — opens the visual ValvePickerSheet
+                        val valvePicked = selectedValveType != ValveType.UNKNOWN
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (valvePicked) {
+                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
+                            } else {
+                                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+                            },
+                            border = BorderStroke(
+                                width = 1.dp,
+                                color = if (valvePicked) {
+                                    MaterialTheme.colorScheme.outlineVariant
+                                } else {
+                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
+                                }
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable { showValvePicker = true }
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    if (valvePicked) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.CheckCircle,
+                                            contentDescription = null,
+                                            tint = palette.confirmedInk,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    }
+                                    Column {
+                                        Text(
+                                            text = if (valvePicked) {
+                                                "${selectedValveType.displayName} valve"
+                                            } else {
+                                                "Pick a valve stem"
+                                            },
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                        if (!valvePicked) {
+                                            Text(
+                                                text = "Tap to match Presta or Schrader",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                    }
+                                }
+                                if (valvePicked) {
+                                    Text(
+                                        text = "Change",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                } else {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+
                         if (valveBitmap != null) {
                             Image(
                                 bitmap = valveBitmap.asImageBitmap(),
@@ -564,80 +742,63 @@ fun ResultScreen(
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(100.dp)
+                                    .height(88.dp)
                                     .clip(RoundedCornerShape(10.dp))
                                     .background(palette.mediaBackdrop)
                             )
-                        }
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            OutlinedButton(
-                                onClick = onSnapValvePhoto,
-                                colors = neutralOutlined,
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Icon(Icons.Rounded.CameraAlt, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(6.dp))
-                                Text(if (valveBitmap == null) "Snap Valve" else "Retake")
-                            }
-                            OutlinedButton(
-                                onClick = onPickValvePhoto,
-                                colors = neutralOutlined,
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Icon(Icons.Rounded.PhotoLibrary, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(6.dp))
-                                Text("Gallery")
-                            }
                         }
                     }
                 }
 
                 // ── STEP 3: DIRECT ACTIONS (Single Material You primary CTA: Save to Bike) ─
-                Button(
-                    onClick = onSaveToBike,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Icon(Icons.Rounded.BookmarkAdd, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text("Save to Bike")
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    OutlinedButton(
-                        onClick = onShowMechanic,
-                        colors = neutralOutlined,
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Icon(Icons.Rounded.Badge, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("Shop Card")
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.graphicsLayer {
+                        alpha = detailsReveal.value
+                        translationY = (1f - detailsReveal.value) * 16.dp.toPx()
                     }
-                    OutlinedButton(
-                        onClick = { runCatching { uriHandler.openUri(shoppingLink.url) } },
-                        colors = neutralOutlined,
-                        modifier = Modifier.weight(1f)
+                ) {
+                    Button(
+                        onClick = onSaveToBike,
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text(shoppingLink.buttonLabel)
+                        Icon(Icons.Rounded.BookmarkAdd, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Save to Bike")
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = onShowMechanic,
+                            colors = neutralOutlined,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(Icons.Rounded.Badge, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Shop Card")
+                        }
+                        OutlinedButton(
+                            onClick = { runCatching { uriHandler.openUri(shoppingLink.url) } },
+                            colors = neutralOutlined,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(shoppingLink.buttonLabel)
+                        }
+                    }
+
+                    if (shoppingLink.isAffiliate) {
+                        Text(
+                            text = "Search Online uses an affiliate link.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 }
-
-                Text(
-                    text = if (shoppingLink.isAffiliate) {
-                        "Search Online uses an affiliate link in your browser. Sidewall stays 100% offline."
-                    } else {
-                        "Search Online opens in your browser when online. Sidewall stays 100% offline."
-                    },
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
             }
 
             // ── SINGLE COLLAPSED DRAWER: MORE DETAILS & FIX TEXT ────────────
@@ -765,6 +926,17 @@ fun ResultScreen(
             Spacer(Modifier.height(24.dp))
         }
         }
+    }
+
+    if (showValvePicker) {
+        ValvePickerSheet(
+            selectedValve = selectedValveType,
+            valveBitmap = valveBitmap,
+            onSelectValve = onSelectValveType,
+            onSnapValvePhoto = onSnapValvePhoto,
+            onPickValvePhoto = onPickValvePhoto,
+            onDismiss = { showValvePicker = false }
+        )
     }
 }
 
