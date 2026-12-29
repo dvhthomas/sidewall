@@ -39,7 +39,6 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -79,7 +78,6 @@ fun GarageScreen(
     onBack: () -> Unit,
     onOpenBike: (BikeProfile) -> Unit = {},
     onOpenHelp: () -> Unit = {},
-    onShareYaml: () -> Unit = {},
     onShowMechanic: (BikeProfile, WheelSpecRecord) -> Unit,
     onAddPhotoToBike: (BikeProfile, BikePhotoKind) -> Unit,
     onExportSample: (BikeProfile, BikePhotoRecord) -> Unit,
@@ -99,11 +97,6 @@ fun GarageScreen(
                 ),
                 title = { Text("My Bikes (${bikes.size})", fontWeight = FontWeight.Bold) },
                 actions = {
-                    if (bikes.isNotEmpty()) {
-                        IconButton(onClick = onShareYaml) {
-                            Icon(Icons.Rounded.Share, contentDescription = "Export bikes")
-                        }
-                    }
                     TextButton(
                         onClick = onOpenHelp,
                         colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface)

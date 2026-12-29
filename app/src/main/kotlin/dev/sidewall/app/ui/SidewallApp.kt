@@ -37,6 +37,7 @@ fun SidewallApp(viewModel: SidewallViewModel = viewModel()) {
     var showEngineSheet by rememberSaveable { mutableStateOf(false) }
     var showManualDialog by rememberSaveable { mutableStateOf(false) }
     var activeHelpTab by rememberSaveable { mutableStateOf<HelpTab?>(null) }
+    var showBackupRestore by rememberSaveable { mutableStateOf(false) }
     var showSaveBikeDialog by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(state.pendingShareIntent) {
@@ -93,9 +94,10 @@ fun SidewallApp(viewModel: SidewallViewModel = viewModel()) {
 
         // Proper Android Back button / gesture navigation: Home (showGarage) is the root screen.
         BackHandler(
-            enabled = activeHelpTab != null || mechanicCard != null || state.selectedBikeId != null || analysis != null || !state.showGarage
+            enabled = showBackupRestore || activeHelpTab != null || mechanicCard != null || state.selectedBikeId != null || analysis != null || !state.showGarage
         ) {
             when {
+                showBackupRestore -> showBackupRestore = false
                 activeHelpTab != null -> activeHelpTab = null
                 mechanicCard != null -> viewModel.closeMechanicCard()
                 state.selectedBikeId != null -> viewModel.closeBikeDetail()
@@ -107,6 +109,20 @@ fun SidewallApp(viewModel: SidewallViewModel = viewModel()) {
         val selectedBike = state.selectedBikeId?.let { id -> state.bikes.firstOrNull { it.id == id } }
 
         when {
+            showBackupRestore -> {
+                BackupRestoreScreen(
+                    bikeCount = state.bikes.size,
+                    statusToast = state.statusToast,
+                    onBack = { showBackupRestore = false },
+                    onExportFile = { yamlSaveLauncher.launch("sidewall-bikes.yaml") },
+                    onShareText = { viewModel.shareGarageYaml() },
+                    onImportFile = {
+                        yamlImportLauncher.launch(arrayOf("text/*", "application/x-yaml", "application/yaml", "*/*"))
+                    },
+                    onImportText = { viewModel.importGarageYamlText(it) }
+                )
+            }
+
             activeHelpTab != null -> {
                 SizingHelpScreen(
                     onBack = { activeHelpTab = null },
@@ -117,7 +133,6 @@ fun SidewallApp(viewModel: SidewallViewModel = viewModel()) {
                     downloadBanner = state.downloadBanner,
                     isDownloadingGeminiNano = state.isDownloadingGeminiNano,
                     sampleCount = state.sampleFixtures.size,
-                    bikeCount = state.bikes.size,
                     onCheckWheelRim = { showManualDialog = true },
                     onSelectEngine = { viewModel.selectEngine(it) },
                     onDownloadGeminiNano = { viewModel.downloadGeminiNano() },
@@ -129,10 +144,7 @@ fun SidewallApp(viewModel: SidewallViewModel = viewModel()) {
                         activeHelpTab = null
                         showSamplesSheet = true
                     },
-                    onExportYamlFile = { yamlSaveLauncher.launch("sidewall-bikes.yaml") },
-                    onShareYamlText = { viewModel.shareGarageYaml() },
-                    onImportYamlFile = { yamlImportLauncher.launch(arrayOf("text/*", "application/x-yaml", "application/yaml", "*/*")) },
-                    onImportYamlText = { viewModel.importGarageYamlText(it) }
+                    onOpenBackupRestore = { showBackupRestore = true }
                 )
             }
 
@@ -199,7 +211,6 @@ fun SidewallApp(viewModel: SidewallViewModel = viewModel()) {
                         onBack = { viewModel.closeGarage() },
                         onOpenBike = { bike -> viewModel.openBikeDetail(bike.id) },
                         onOpenHelp = { activeHelpTab = HelpTab.SIZING_BASICS },
-                        onShareYaml = { viewModel.shareGarageYaml() },
                         onShowMechanic = { bike, wheel -> viewModel.openMechanicFromBike(bike, wheel) },
                         onAddPhotoToBike = { bike, kind ->
                             viewModel.setPendingPhotoTarget(bike.id, kind)

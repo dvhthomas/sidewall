@@ -19,10 +19,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Lightbulb
-import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Straighten
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -48,7 +49,6 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -93,20 +93,14 @@ fun SizingHelpScreen(
     downloadBanner: String? = null,
     isDownloadingGeminiNano: Boolean = false,
     sampleCount: Int = 14,
-    bikeCount: Int = 0,
     onCheckWheelRim: (() -> Unit)? = null,
     onSelectEngine: ((ReaderEngine) -> Unit)? = null,
     onDownloadGeminiNano: (() -> Unit)? = null,
     onOpenAdvancedEngine: (() -> Unit)? = null,
     onOpenSamples: (() -> Unit)? = null,
-    onExportYamlFile: (() -> Unit)? = null,
-    onShareYamlText: (() -> Unit)? = null,
-    onImportYamlFile: (() -> Unit)? = null,
-    onImportYamlText: ((String) -> Unit)? = null
+    onOpenBackupRestore: (() -> Unit)? = null
 ) {
     var selectedTab by rememberSaveable(initialTab) { mutableIntStateOf(initialTab.ordinal) }
-    var showPasteYamlDialog by rememberSaveable { mutableStateOf(false) }
-    var pasteYamlDraft by rememberSaveable { mutableStateOf("") }
 
     Scaffold(
         topBar = {
@@ -173,56 +167,17 @@ fun SizingHelpScreen(
                             downloadBanner = downloadBanner,
                             isDownloadingGeminiNano = isDownloadingGeminiNano,
                             sampleCount = sampleCount,
-                            bikeCount = bikeCount,
                             onSelectEngine = onSelectEngine,
                             onDownloadGeminiNano = onDownloadGeminiNano,
                             onOpenAdvancedEngine = onOpenAdvancedEngine,
                             onOpenSamples = onOpenSamples,
-                            onExportYamlFile = onExportYamlFile,
-                            onShareYamlText = onShareYamlText,
-                            onImportYamlFile = onImportYamlFile,
-                            onOpenPasteYaml = if (onImportYamlText != null) {
-                                {
-                                    pasteYamlDraft = ""
-                                    showPasteYamlDialog = true
-                                }
-                            } else null
+                            onOpenBackupRestore = onOpenBackupRestore
                         )
                     }
                     Spacer(Modifier.height(24.dp))
                 }
             }
         }
-    }
-
-    if (showPasteYamlDialog && onImportYamlText != null) {
-        androidx.compose.material3.AlertDialog(
-            onDismissRequest = { showPasteYamlDialog = false },
-            title = { Text("Import from Text") },
-            text = {
-                androidx.compose.material3.OutlinedTextField(
-                    value = pasteYamlDraft,
-                    onValueChange = { pasteYamlDraft = it },
-                    label = { Text("Paste exported bike list") },
-                    placeholder = { Text("version: 1\nbikes:\n  - name: ...") },
-                    minLines = 5,
-                    maxLines = 10,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            },
-            confirmButton = {
-                Button(
-                    enabled = pasteYamlDraft.isNotBlank(),
-                    onClick = {
-                        onImportYamlText(pasteYamlDraft)
-                        showPasteYamlDialog = false
-                    }
-                ) { Text("Import") }
-            },
-            dismissButton = {
-                TextButton(onClick = { showPasteYamlDialog = false }) { Text("Cancel") }
-            }
-        )
     }
 }
 
@@ -404,15 +359,11 @@ private fun AppInfoContent(
     downloadBanner: String?,
     isDownloadingGeminiNano: Boolean,
     sampleCount: Int,
-    bikeCount: Int,
     onSelectEngine: ((ReaderEngine) -> Unit)?,
     onDownloadGeminiNano: (() -> Unit)?,
     onOpenAdvancedEngine: (() -> Unit)?,
     onOpenSamples: (() -> Unit)?,
-    onExportYamlFile: (() -> Unit)?,
-    onShareYamlText: (() -> Unit)?,
-    onImportYamlFile: (() -> Unit)?,
-    onOpenPasteYaml: (() -> Unit)?
+    onOpenBackupRestore: (() -> Unit)?
 ) {
     val cardBorder = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     val neutralOutlined = ButtonDefaults.outlinedButtonColors(
@@ -445,77 +396,32 @@ private fun AppInfoContent(
         }
     }
 
-    if (onExportYamlFile != null || onShareYamlText != null || onImportYamlFile != null || onOpenPasteYaml != null) {
+    if (onOpenBackupRestore != null) {
         Card(
+            onClick = onOpenBackupRestore,
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
             border = cardBorder,
             shape = RoundedCornerShape(16.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
-            Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
                     text = "Backup & Restore",
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface
                 )
-                Text(
-                    text = "Export your bikes, tire sizes, rims, and frame clearance to a small text file—or import them on another phone.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    if (onExportYamlFile != null) {
-                        OutlinedButton(
-                            onClick = onExportYamlFile,
-                            enabled = bikeCount > 0,
-                            colors = neutralOutlined,
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Text("Export")
-                        }
-                    }
-                    if (onShareYamlText != null) {
-                        OutlinedButton(
-                            onClick = onShareYamlText,
-                            enabled = bikeCount > 0,
-                            colors = neutralOutlined,
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Text("Share")
-                        }
-                    }
-                }
-                if (onImportYamlFile != null || onOpenPasteYaml != null) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        if (onImportYamlFile != null) {
-                            OutlinedButton(
-                                onClick = onImportYamlFile,
-                                colors = neutralOutlined,
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Text("Import")
-                            }
-                        }
-                        if (onOpenPasteYaml != null) {
-                            OutlinedButton(
-                                onClick = onOpenPasteYaml,
-                                colors = neutralOutlined,
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Text("Paste")
-                            }
-                        }
-                    }
-                }
             }
         }
     }
