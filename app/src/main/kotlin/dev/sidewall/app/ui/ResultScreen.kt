@@ -595,39 +595,20 @@ fun ResultScreen(
                     }
                 }
 
-                // ── STEP 3: DIRECT ACTIONS (Single brand-color CTA: Search Online) ─
+                // ── STEP 3: DIRECT ACTIONS (Single Material You primary CTA: Save to Bike) ─
                 Button(
-                    onClick = { runCatching { uriHandler.openUri(shoppingLink.url) } },
+                    onClick = onSaveToBike,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Rounded.BookmarkAdd, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text(shoppingLink.buttonLabel)
+                    Text("Save to Bike")
                 }
-
-                Text(
-                    text = if (shoppingLink.isAffiliate) {
-                        "Affiliate link — helps support Sidewall at no extra cost to you. Opens in your browser."
-                    } else {
-                        "Opens in your browser when online. Sidewall stays 100% offline."
-                    },
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    OutlinedButton(
-                        onClick = onSaveToBike,
-                        colors = neutralOutlined,
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Icon(Icons.Rounded.BookmarkAdd, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("Save to Bike")
-                    }
                     OutlinedButton(
                         onClick = onShowMechanic,
                         colors = neutralOutlined,
@@ -635,9 +616,28 @@ fun ResultScreen(
                     ) {
                         Icon(Icons.Rounded.Badge, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Big Shop Card")
+                        Text("Shop Card")
+                    }
+                    OutlinedButton(
+                        onClick = { runCatching { uriHandler.openUri(shoppingLink.url) } },
+                        colors = neutralOutlined,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(shoppingLink.buttonLabel)
                     }
                 }
+
+                Text(
+                    text = if (shoppingLink.isAffiliate) {
+                        "Search Online uses an affiliate link in your browser. Sidewall stays 100% offline."
+                    } else {
+                        "Search Online opens in your browser when online. Sidewall stays 100% offline."
+                    },
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
 
             // ── SINGLE COLLAPSED DRAWER: MORE DETAILS & FIX TEXT ────────────

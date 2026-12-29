@@ -281,12 +281,6 @@ private fun SizingBasicsContent() {
     val uriHandler = LocalUriHandler.current
     val cardBorder = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
 
-    Text(
-        text = "A plain-English guide to how tire width, wheel rim inner width, and frame clearance fit together.",
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant
-    )
-
     TireRimFitDiagramCard()
 
     for (topic in SizingBasicsGuide.topics) {
@@ -858,13 +852,13 @@ private fun SizingTopicMiniDiagram(topicId: String) {
                     }
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
-                            text = "One tube stretches across a range",
+                            text = "700 × 28–38c",
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
                             color = accent
                         )
                         Text(
-                            text = "Example: a 700×28–38c tube fits 32, 35, and 37 mm tires. Just match the wheel size & valve type.",
+                            text = "Fits 32, 35 & 37 mm tires",
                             style = MaterialTheme.typography.labelSmall,
                             color = muted
                         )
@@ -892,13 +886,13 @@ private fun SizingTopicMiniDiagram(topicId: String) {
                     }
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
-                            text = "37 - 622  →  Width - Wheel Circle",
+                            text = "37 - 622",
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
                             color = accent
                         )
                         Text(
-                            text = "37 mm wide tire on a 622 mm wheel circle. Always match the second number exactly.",
+                            text = "37 mm wide · 622 mm wheel circle",
                             style = MaterialTheme.typography.labelSmall,
                             color = muted,
                             textAlign = TextAlign.Start

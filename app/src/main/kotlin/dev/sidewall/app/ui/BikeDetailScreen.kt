@@ -5,6 +5,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -132,35 +133,7 @@ fun BikeDetailScreen(
             )
         }
     ) { padding ->
-        ResponsiveContentBox(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-        ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            if (statusToast != null) {
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = MaterialTheme.colorScheme.secondaryContainer,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(
-                        text = statusToast,
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSecondaryContainer,
-                        modifier = Modifier
-                            .semantics { liveRegion = LiveRegionMode.Polite }
-                            .padding(horizontal = 14.dp, vertical = 10.dp)
-                    )
-                }
-            }
-
+        val wheelsetsAndClearance: @Composable () -> Unit = {
             // Saved wheelsets / tire sets
             Card(
                 shape = RoundedCornerShape(16.dp),
@@ -283,7 +256,9 @@ fun BikeDetailScreen(
                     }
                 }
             }
+        }
 
+        val savedPhotosCard: @Composable () -> Unit = {
             // Saved original photos (stored locally for mechanics)
             Card(
                 shape = RoundedCornerShape(16.dp),
@@ -352,7 +327,7 @@ fun BikeDetailScreen(
                         }
                     }
 
-                    // Single brand-color primary CTA on Bike Detail
+                    // Single deliberate Material You primary CTA on Bike Detail
                     Button(
                         onClick = { showPhotoKindDialog = true },
                         modifier = Modifier.fillMaxWidth()
@@ -363,9 +338,69 @@ fun BikeDetailScreen(
                     }
                 }
             }
-
-            Spacer(Modifier.height(24.dp))
         }
+
+        BoxWithConstraints(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+        ) {
+            val useTwoPane = maxWidth >= 700.dp
+            ResponsiveContentBox(
+                maxWidth = if (useTwoPane) 960.dp else 680.dp,
+                modifier = Modifier.fillMaxSize()
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    if (statusToast != null) {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.secondaryContainer,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = statusToast,
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                modifier = Modifier
+                                    .semantics { liveRegion = LiveRegionMode.Polite }
+                                    .padding(horizontal = 14.dp, vertical = 10.dp)
+                            )
+                        }
+                    }
+
+                    if (useTwoPane) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(16.dp),
+                            verticalAlignment = Alignment.Top
+                        ) {
+                            Column(
+                                modifier = Modifier.weight(1.1f),
+                                verticalArrangement = Arrangement.spacedBy(14.dp)
+                            ) {
+                                wheelsetsAndClearance()
+                            }
+                            Column(
+                                modifier = Modifier.weight(0.9f),
+                                verticalArrangement = Arrangement.spacedBy(14.dp)
+                            ) {
+                                savedPhotosCard()
+                            }
+                        }
+                    } else {
+                        wheelsetsAndClearance()
+                        savedPhotosCard()
+                    }
+
+                    Spacer(Modifier.height(24.dp))
+                }
+            }
         }
     }
 

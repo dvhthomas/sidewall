@@ -37,6 +37,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -102,20 +103,20 @@ fun GarageScreen(
                     ) {
                         Text("Help")
                     }
-                    if (bikes.isNotEmpty()) {
-                        // Single deliberate Material You primary action on Home
-                        Button(
-                            onClick = onBack,
-                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
-                            modifier = Modifier.padding(end = 8.dp)
-                        ) {
-                            Icon(Icons.Rounded.CameraAlt, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Scan")
-                        }
-                    }
                 }
             )
+        },
+        floatingActionButton = {
+            if (bikes.isNotEmpty()) {
+                // Single deliberate Material You primary action on Home, thumb-reachable at bottom-right
+                ExtendedFloatingActionButton(
+                    onClick = onBack,
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                    icon = { Icon(Icons.Rounded.CameraAlt, contentDescription = null) },
+                    text = { Text("Scan Tire") }
+                )
+            }
         }
     ) { padding ->
         if (bikes.isEmpty()) {
@@ -199,7 +200,7 @@ fun GarageScreen(
                                     onExportSample = { photo -> onExportSample(bike, photo) }
                                 )
                             }
-                            item(span = { GridItemSpan(2) }) { Spacer(Modifier.height(24.dp)) }
+                            item(span = { GridItemSpan(2) }) { Spacer(Modifier.height(88.dp)) }
                         }
                     }
                 } else {
@@ -236,7 +237,7 @@ fun GarageScreen(
                                 onExportSample = { photo -> onExportSample(bike, photo) }
                             )
                         }
-                        item { Spacer(Modifier.height(24.dp)) }
+                        item { Spacer(Modifier.height(88.dp)) }
                     }
                 }
             }

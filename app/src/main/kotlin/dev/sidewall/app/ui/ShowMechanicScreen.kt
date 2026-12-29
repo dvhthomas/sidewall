@@ -406,17 +406,17 @@ fun ShowMechanicScreen(
                 )
             }
 
-            // Offline-safe shopping spec copy (single brand-color CTA) + calm neutral secondary actions
+            // Single Material You primary CTA: Copy for Shop + one calm secondary Search Online action
             Button(
                 onClick = {
-                    clipboard.setText(AnnotatedString(card.shoppingSearchQuery))
-                    copiedMessage = "Copied: ${card.shoppingSearchQuery}"
+                    clipboard.setText(AnnotatedString(card.shopChecklistLines.joinToString("\n")))
+                    copiedMessage = "Copied shop details to clipboard"
                 },
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
-                Text("Copy Size")
+                Text("Copy for Shop")
             }
 
             OutlinedButton(
@@ -431,24 +431,13 @@ fun ShowMechanicScreen(
 
             Text(
                 text = if (shoppingLink.isAffiliate) {
-                    "Affiliate link — helps support Sidewall at no extra cost to you. Opens in your browser."
+                    "Search Online uses an affiliate link in your browser. Sidewall stays 100% offline."
                 } else {
-                    "Opens in your browser when online. Sidewall itself stays 100% offline."
+                    "Search Online opens in your browser when online. Sidewall stays 100% offline."
                 },
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-
-            OutlinedButton(
-                onClick = {
-                    clipboard.setText(AnnotatedString(card.shopChecklistLines.joinToString("\n")))
-                    copiedMessage = "Copied full mechanic checklist to clipboard"
-                },
-                colors = neutralOutlined,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text("Copy Full Checklist")
-            }
 
             Spacer(Modifier.height(24.dp))
         }

@@ -21,7 +21,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.DirectionsBike
 import androidx.compose.material.icons.automirrored.rounded.HelpOutline
+import androidx.compose.material.icons.rounded.BookmarkAdd
 import androidx.compose.material.icons.rounded.CameraAlt
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -42,7 +44,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import kotlin.math.PI
 import kotlin.math.cos
@@ -90,68 +94,79 @@ fun WelcomeScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+                    .padding(horizontal = 20.dp, vertical = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(18.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                Spacer(Modifier.height(8.dp))
+
+                SidewallWheelEmblem(
+                    bg = palette.brandSoft,
+                    stroke = palette.brand
+                )
+
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    SidewallWheelEmblem(
-                        bg = palette.brandSoft,
-                        stroke = palette.brand
-                    )
-                    Column {
-                        Surface(
-                            shape = RoundedCornerShape(999.dp),
-                            color = palette.confirmedBg
-                        ) {
-                            Text(
-                                text = "100% OFFLINE · NO ACCOUNT",
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = palette.confirmedInk,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
-                            )
-                        }
-                        Spacer(Modifier.height(4.dp))
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = palette.confirmedBg
+                    ) {
                         Text(
-                            text = "No bikes saved yet",
-                            style = MaterialTheme.typography.headlineSmall,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = MaterialTheme.colorScheme.onSurface
+                            text = "100% OFFLINE · NO ACCOUNT",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = palette.confirmedInk,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
                         )
                     }
+                    Text(
+                        text = "No bikes saved yet",
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        textAlign = TextAlign.Center
+                    )
+                    Text(
+                        text = "Match your tire & inner tube in seconds, or check which tire widths fit your rims and frame.",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center
+                    )
                 }
 
-                Text(
-                    text = "Know what tires are on your bike and which inner tubes fit — plus check which tire widths fit your rims and frame.",
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-
-                WelcomeStepCard(
-                    stepNumber = "1",
-                    title = "Read your tire & match the inner tube",
-                    detail = "Point your camera at raised tire sidewall numbers (like 37-622 or 700×35C) to see the exact inner tube size and Presta vs. Schrader valve.",
-                    border = cardBorder
-                )
-                WelcomeStepCard(
-                    stepNumber = "2",
-                    title = "Check which tires fit your rims & frame",
-                    detail = "Scan a metal rim marking (like 622×19) and optionally save your frame/fork gap in mm so replacement tire widths stay within real clearance.",
-                    border = cardBorder
-                )
-                WelcomeStepCard(
-                    stepNumber = "3",
-                    title = "Save bikes, wheelsets & original photos",
-                    detail = "Your saved bikes will appear right here on Home, with full-resolution photos kept locally on your phone to show any mechanic.",
-                    border = cardBorder
-                )
+                // Compact visual 3-step strip — scannable in 2 seconds with zero walls of text
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    WelcomeVisualTile(
+                        icon = Icons.Rounded.CameraAlt,
+                        title = "1. Scan",
+                        subtitle = "Tire or rim",
+                        border = cardBorder,
+                        modifier = Modifier.weight(1f)
+                    )
+                    WelcomeVisualTile(
+                        icon = Icons.Rounded.CheckCircle,
+                        title = "2. Match",
+                        subtitle = "Tube & valve",
+                        border = cardBorder,
+                        modifier = Modifier.weight(1f)
+                    )
+                    WelcomeVisualTile(
+                        icon = Icons.Rounded.BookmarkAdd,
+                        title = "3. Save",
+                        subtitle = "Bikes & photos",
+                        border = cardBorder,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
 
                 Spacer(Modifier.height(4.dp))
 
-                // Single deliberate Material You primary CTA
+                // Single deliberate Material You primary CTA — thumb-reachable without scrolling
                 Button(
                     onClick = onStartScan,
                     modifier = Modifier.fillMaxWidth()
@@ -183,7 +198,7 @@ fun WelcomeScreen(
                     ) {
                         Icon(Icons.AutoMirrored.Rounded.HelpOutline, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Simple Sizing Guide")
+                        Text("How Sizing Works")
                     }
                 }
 
@@ -194,50 +209,53 @@ fun WelcomeScreen(
 }
 
 @Composable
-private fun WelcomeStepCard(
-    stepNumber: String,
+private fun WelcomeVisualTile(
+    icon: ImageVector,
     title: String,
-    detail: String,
-    border: BorderStroke
+    subtitle: String,
+    border: BorderStroke,
+    modifier: Modifier = Modifier
 ) {
     Card(
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = border,
-        modifier = Modifier.fillMaxWidth()
+        modifier = modifier
     ) {
-        Row(
-            modifier = Modifier.padding(14.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.Top
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 14.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             Surface(
                 shape = CircleShape,
                 color = MaterialTheme.colorScheme.surfaceVariant,
-                modifier = Modifier.size(28.dp)
+                modifier = Modifier.size(36.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
-                    Text(
-                        text = stepNumber,
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(18.dp)
                     )
                 }
             }
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Text(
-                    text = detail,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
+            Text(
+                text = title,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
+                textAlign = TextAlign.Center
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center
+            )
         }
     }
 }
