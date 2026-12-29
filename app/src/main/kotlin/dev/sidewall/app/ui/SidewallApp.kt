@@ -42,7 +42,7 @@ fun SidewallApp(viewModel: SidewallViewModel = viewModel()) {
     LaunchedEffect(state.pendingShareIntent) {
         val shareIntent = state.pendingShareIntent ?: return@LaunchedEffect
         viewModel.consumeShareIntent()
-        context.startActivity(Intent.createChooser(shareIntent, "Export EXIF-free training sample"))
+        context.startActivity(Intent.createChooser(shareIntent, "Share from Sidewall"))
     }
 
     val galleryPicker = rememberLauncherForActivityResult(
@@ -75,6 +75,18 @@ fun SidewallApp(viewModel: SidewallViewModel = viewModel()) {
         if (uri != null) viewModel.importLiteRtModel(uri)
     }
 
+    val yamlSaveLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("text/yaml")
+    ) { uri ->
+        if (uri != null) viewModel.exportGarageYamlToUri(uri)
+    }
+
+    val yamlImportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) viewModel.importGarageYamlFromUri(uri)
+    }
+
     SidewallTheme {
         val mechanicCard = state.activeMechanicCard
         val analysis = state.analysis
@@ -103,6 +115,7 @@ fun SidewallApp(viewModel: SidewallViewModel = viewModel()) {
                     engineStatuses = state.engineStatuses,
                     activeModelLabel = state.selectedEngine.label,
                     sampleCount = state.sampleFixtures.size,
+                    bikeCount = state.bikes.size,
                     onCheckWheelRim = { showManualDialog = true },
                     onSelectEngine = { viewModel.selectEngine(it) },
                     onDownloadGeminiNano = { viewModel.downloadGeminiNano() },
@@ -113,7 +126,10 @@ fun SidewallApp(viewModel: SidewallViewModel = viewModel()) {
                     onOpenSamples = {
                         activeHelpTab = null
                         showSamplesSheet = true
-                    }
+                    },
+                    onExportYamlFile = { yamlSaveLauncher.launch("sidewall-bikes.yaml") },
+                    onShareYamlText = { viewModel.shareGarageYaml() },
+                    onImportYamlFile = { yamlImportLauncher.launch(arrayOf("text/*", "application/x-yaml", "application/yaml", "*/*")) }
                 )
             }
 
@@ -180,6 +196,7 @@ fun SidewallApp(viewModel: SidewallViewModel = viewModel()) {
                         onBack = { viewModel.closeGarage() },
                         onOpenBike = { bike -> viewModel.openBikeDetail(bike.id) },
                         onOpenHelp = { activeHelpTab = HelpTab.SIZING_BASICS },
+                        onShareYaml = { viewModel.shareGarageYaml() },
                         onShowMechanic = { bike, wheel -> viewModel.openMechanicFromBike(bike, wheel) },
                         onAddPhotoToBike = { bike, kind ->
                             viewModel.setPendingPhotoTarget(bike.id, kind)

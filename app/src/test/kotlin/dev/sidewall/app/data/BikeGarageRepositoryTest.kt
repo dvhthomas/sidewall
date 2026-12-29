@@ -286,4 +286,36 @@ class BikeGarageRepositoryTest {
         assertNull(cleared.maxFrameClearanceMm)
         assertNull(LocalBikeGarageRepository(tempDir) { nowMs }.getBike(bike.id)?.maxFrameClearanceMm)
     }
+
+    @Test
+    fun `imports bikes from YAML export into a fresh garage and preserves existing photos on merge`() {
+        val repo1 = LocalBikeGarageRepository(tempDir) { nowMs }
+        val saved = repo1.saveBikeWheel(
+            bikeId = null,
+            bikeName = "Peter's bike",
+            wheel = wheel().copy(label = "Road wheelset", innerRimWidthMm = 19),
+            photoBytes = byteArrayOf(1, 2, 3, 4),
+            photoKind = BikePhotoKind.SIDEWALL
+        )
+        repo1.updateFrameClearance(saved.id, 48)
+        val yaml = dev.sidewall.core.GarageYamlCodec.encode(repo1.listBikes())
+
+        // Import into a brand-new garage directory (simulating a new phone)
+        val otherDir = Files.createTempDirectory("sidewall-import-test").toFile()
+        try {
+            val repo2 = LocalBikeGarageRepository(otherDir) { nowMs }
+            val importedCount = repo2.importBikes(dev.sidewall.core.GarageYamlCodec.decode(yaml))
+            assertEquals(1, importedCount)
+            val restored = repo2.listBikes().single()
+            assertEquals("Peter's bike", restored.name)
+            assertEquals(48, restored.maxFrameClearanceMm)
+            assertEquals(19, restored.wheels.single().innerRimWidthMm)
+        } finally {
+            otherDir.deleteRecursively()
+        }
+
+        // Re-importing into repo1 merges by name without deleting existing local photos
+        assertEquals(1, repo1.importBikes(dev.sidewall.core.GarageYamlCodec.decode(yaml)))
+        assertEquals(1, repo1.listBikes().single().photos.size)
+    }
 }

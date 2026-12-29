@@ -89,11 +89,15 @@ fun SizingHelpScreen(
     engineStatuses: List<EngineStatus> = emptyList(),
     activeModelLabel: String = "Auto (Pixel Gemini Nano · On-device OCR)",
     sampleCount: Int = 14,
+    bikeCount: Int = 0,
     onCheckWheelRim: (() -> Unit)? = null,
     onSelectEngine: ((ReaderEngine) -> Unit)? = null,
     onDownloadGeminiNano: (() -> Unit)? = null,
     onOpenAdvancedEngine: (() -> Unit)? = null,
-    onOpenSamples: (() -> Unit)? = null
+    onOpenSamples: (() -> Unit)? = null,
+    onExportYamlFile: (() -> Unit)? = null,
+    onShareYamlText: (() -> Unit)? = null,
+    onImportYamlFile: (() -> Unit)? = null
 ) {
     var selectedTab by rememberSaveable(initialTab) { mutableIntStateOf(initialTab.ordinal) }
 
@@ -160,10 +164,14 @@ fun SizingHelpScreen(
                             engineStatuses = engineStatuses,
                             activeModelLabel = activeModelLabel,
                             sampleCount = sampleCount,
+                            bikeCount = bikeCount,
                             onSelectEngine = onSelectEngine,
                             onDownloadGeminiNano = onDownloadGeminiNano,
                             onOpenAdvancedEngine = onOpenAdvancedEngine,
-                            onOpenSamples = onOpenSamples
+                            onOpenSamples = onOpenSamples,
+                            onExportYamlFile = onExportYamlFile,
+                            onShareYamlText = onShareYamlText,
+                            onImportYamlFile = onImportYamlFile
                         )
                     }
                     Spacer(Modifier.height(24.dp))
@@ -349,10 +357,14 @@ private fun AppInfoContent(
     engineStatuses: List<EngineStatus>,
     activeModelLabel: String,
     sampleCount: Int,
+    bikeCount: Int,
     onSelectEngine: ((ReaderEngine) -> Unit)?,
     onDownloadGeminiNano: (() -> Unit)?,
     onOpenAdvancedEngine: (() -> Unit)?,
-    onOpenSamples: (() -> Unit)?
+    onOpenSamples: (() -> Unit)?,
+    onExportYamlFile: (() -> Unit)?,
+    onShareYamlText: (() -> Unit)?,
+    onImportYamlFile: (() -> Unit)?
 ) {
     val cardBorder = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     val neutralOutlined = ButtonDefaults.outlinedButtonColors(
@@ -380,6 +392,65 @@ private fun AppInfoContent(
             AppInfoRow("License", "MIT License (Open Source)")
             AppInfoRow("Privacy", "100% offline · No internet permission")
             AppInfoRow("Account", "None required")
+        }
+    }
+
+    if (onExportYamlFile != null || onShareYamlText != null || onImportYamlFile != null) {
+        Card(
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            border = cardBorder,
+            shape = RoundedCornerShape(16.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    text = "Backup & Export (YAML)",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = "Save all your bikes, tire sizes, rims, and frame clearance as a tiny human-readable YAML text file—or import it on another phone.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    if (onExportYamlFile != null) {
+                        OutlinedButton(
+                            onClick = onExportYamlFile,
+                            enabled = bikeCount > 0,
+                            colors = neutralOutlined,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text("Save YAML")
+                        }
+                    }
+                    if (onShareYamlText != null) {
+                        OutlinedButton(
+                            onClick = onShareYamlText,
+                            enabled = bikeCount > 0,
+                            colors = neutralOutlined,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text("Share YAML")
+                        }
+                    }
+                }
+                if (onImportYamlFile != null) {
+                    OutlinedButton(
+                        onClick = onImportYamlFile,
+                        colors = neutralOutlined,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Import Bikes from YAML")
+                    }
+                }
+            }
         }
     }
 
