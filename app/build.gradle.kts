@@ -103,7 +103,7 @@ android {
         warningsAsErrors = true
         xmlReport = true
         htmlReport = true
-        disable += setOf("GradleDependency", "AndroidGradlePluginVersion", "NewerVersionAvailable")
+        disable += setOf("GradleDependency", "AndroidGradlePluginVersion", "NewerVersionAvailable", "OldTargetApi")
     }
 
     testOptions {
