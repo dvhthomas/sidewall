@@ -100,7 +100,7 @@ android {
 
     lint {
         abortOnError = true
-        warningsAsErrors = false
+        warningsAsErrors = true
         xmlReport = true
         htmlReport = true
         disable += setOf("GradleDependency", "AndroidGradlePluginVersion", "NewerVersionAvailable")
@@ -122,6 +122,7 @@ android {
 kotlin {
     compilerOptions {
         jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+        allWarningsAsErrors.set(true)
     }
 }
 

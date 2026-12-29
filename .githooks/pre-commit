@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-echo "[pre-commit] Running Sidewall fast verification gate..."
+echo "[pre-commit] Running Sidewall verification & strict lint gate (warnings = errors)..."
 ./scripts/verify.sh --fast
+./gradlew :app:lintDebug --console=plain
