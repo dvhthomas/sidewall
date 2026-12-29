@@ -166,8 +166,17 @@ fun ResultScreen(
                             Icon(Icons.Rounded.Refresh, contentDescription = "Re-scan")
                         }
                     }
-                    IconButton(onClick = onOpenSizingHelp) {
-                        Icon(Icons.AutoMirrored.Rounded.HelpOutline, contentDescription = "Help and sizing basics")
+                    androidx.compose.material3.TextButton(
+                        onClick = onOpenSizingHelp,
+                        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface)
+                    ) {
+                        Icon(
+                            Icons.AutoMirrored.Rounded.HelpOutline,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text("Help")
                     }
                 }
             )

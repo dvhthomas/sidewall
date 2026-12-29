@@ -380,15 +380,34 @@ fun CameraScreen(
 
                 }
 
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    FilledTonalIconButton(
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Surface(
                         onClick = onOpenFieldGuide,
-                        colors = IconButtonDefaults.filledTonalIconButtonColors(
-                            containerColor = Color(0xCC181A1F),
-                            contentColor = Color.White
-                        )
+                        modifier = Modifier.heightIn(min = 48.dp),
+                        shape = RoundedCornerShape(20.dp),
+                        color = Color(0xCC181A1F)
                     ) {
-                        Icon(Icons.AutoMirrored.Rounded.HelpOutline, contentDescription = "Help and sizing guide")
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                Icons.AutoMirrored.Rounded.HelpOutline,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(Modifier.width(5.dp))
+                            Text(
+                                text = "Help",
+                                color = Color.White,
+                                style = MaterialTheme.typography.labelLarge,
+                                maxLines = 1
+                            )
+                        }
                     }
 
                     FilledTonalIconButton(

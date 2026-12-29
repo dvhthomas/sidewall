@@ -74,6 +74,7 @@ fun GarageScreen(
     statusToast: String?,
     onBack: () -> Unit,
     onOpenBike: (BikeProfile) -> Unit = {},
+    onOpenHelp: () -> Unit = {},
     onShowMechanic: (BikeProfile, WheelSpecRecord) -> Unit,
     onAddPhotoToBike: (BikeProfile, BikePhotoKind) -> Unit,
     onExportSample: (BikeProfile, BikePhotoRecord) -> Unit,
@@ -98,6 +99,12 @@ fun GarageScreen(
                     }
                 },
                 actions = {
+                    TextButton(
+                        onClick = onOpenHelp,
+                        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface)
+                    ) {
+                        Text("Help")
+                    }
                     if (bikes.isNotEmpty()) {
                         // Single brand-color primary action on My Bikes
                         Button(
