@@ -79,16 +79,16 @@ fun SidewallApp(viewModel: SidewallViewModel = viewModel()) {
         val mechanicCard = state.activeMechanicCard
         val analysis = state.analysis
 
-        // Proper Android Back button / gesture navigation between state-driven screens
+        // Proper Android Back button / gesture navigation: Home (showGarage) is the root screen.
         BackHandler(
-            enabled = activeHelpTab != null || mechanicCard != null || state.selectedBikeId != null || state.showGarage || analysis != null
+            enabled = activeHelpTab != null || mechanicCard != null || state.selectedBikeId != null || analysis != null || !state.showGarage
         ) {
             when {
                 activeHelpTab != null -> activeHelpTab = null
                 mechanicCard != null -> viewModel.closeMechanicCard()
                 state.selectedBikeId != null -> viewModel.closeBikeDetail()
-                state.showGarage -> viewModel.closeGarage()
                 analysis != null -> viewModel.clearResult()
+                !state.showGarage -> viewModel.openGarage()
             }
         }
 
@@ -99,9 +99,13 @@ fun SidewallApp(viewModel: SidewallViewModel = viewModel()) {
                 SizingHelpScreen(
                     onBack = { activeHelpTab = null },
                     initialTab = activeHelpTab!!,
+                    selectedEngine = state.selectedEngine,
+                    engineStatuses = state.engineStatuses,
                     activeModelLabel = state.selectedEngine.label,
                     sampleCount = state.sampleFixtures.size,
                     onCheckWheelRim = { showManualDialog = true },
+                    onSelectEngine = { viewModel.selectEngine(it) },
+                    onDownloadGeminiNano = { viewModel.downloadGeminiNano() },
                     onOpenAdvancedEngine = {
                         viewModel.refreshStatuses()
                         showEngineSheet = true
@@ -124,6 +128,8 @@ fun SidewallApp(viewModel: SidewallViewModel = viewModel()) {
                     card = mechanicCard,
                     photos = state.mechanicPhotos,
                     onBack = { viewModel.closeMechanicCard() },
+                    onGoHome = { viewModel.returnHome() },
+                    onOpenHelp = { activeHelpTab = HelpTab.SIZING_BASICS },
                     savedBike = savedBike,
                     savedWheel = savedWheel,
                     onRenameBike = savedBike?.let { bike -> { newName -> viewModel.renameBike(bike.id, newName) } },
@@ -143,6 +149,7 @@ fun SidewallApp(viewModel: SidewallViewModel = viewModel()) {
                     photoFiles = state.bikePhotoFiles,
                     statusToast = state.statusToast,
                     onBack = { viewModel.closeBikeDetail() },
+                    onOpenHelp = { activeHelpTab = HelpTab.SIZING_BASICS },
                     onRenameBike = { newName -> viewModel.renameBike(selectedBike.id, newName) },
                     onUpdateFrameClearance = { gapMm -> viewModel.updateFrameClearance(selectedBike.id, gapMm) },
                     onDeleteBike = { viewModel.deleteBike(selectedBike.id) },
@@ -157,39 +164,36 @@ fun SidewallApp(viewModel: SidewallViewModel = viewModel()) {
                 )
             }
 
-            state.showWelcome -> {
-                WelcomeScreen(
-                    bikeCount = state.bikes.size,
-                    onStartScan = { viewModel.dismissWelcome(openGarage = false) },
-                    onOpenGarage = { viewModel.dismissWelcome(openGarage = true) },
-                    onOpenSizingGuide = {
-                        viewModel.dismissWelcome(openGarage = false)
-                        activeHelpTab = HelpTab.SIZING_BASICS
-                    }
-                )
-            }
-
             state.showGarage -> {
-                GarageScreen(
-                    bikes = state.bikes,
-                    photoFiles = state.bikePhotoFiles,
-                    statusToast = state.statusToast,
-                    onBack = { viewModel.closeGarage() },
-                    onOpenBike = { bike -> viewModel.openBikeDetail(bike.id) },
-                    onOpenHelp = { activeHelpTab = HelpTab.SIZING_BASICS },
-                    onShowMechanic = { bike, wheel -> viewModel.openMechanicFromBike(bike, wheel) },
-                    onAddPhotoToBike = { bike, kind ->
-                        viewModel.setPendingPhotoTarget(bike.id, kind)
-                        bikePhotoPicker.launch(
-                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                        )
-                    },
-                    onExportSample = { bike, photo -> viewModel.requestSampleExport(bike, photo) },
-                    onRenameBike = { bike, newName -> viewModel.renameBike(bike.id, newName) },
-                    onDeleteBike = { bike -> viewModel.deleteBike(bike.id) },
-                    onRenameWheel = { bike, wheelId, newLabel -> viewModel.renameWheel(bike.id, wheelId, newLabel) },
-                    onDeleteWheel = { bike, wheelId -> viewModel.deleteWheel(bike.id, wheelId) }
-                )
+                if (state.bikesLoaded && state.bikes.isEmpty()) {
+                    WelcomeScreen(
+                        bikeCount = 0,
+                        onStartScan = { viewModel.closeGarage() },
+                        onOpenGarage = {},
+                        onOpenSizingGuide = { activeHelpTab = HelpTab.SIZING_BASICS }
+                    )
+                } else {
+                    GarageScreen(
+                        bikes = state.bikes,
+                        photoFiles = state.bikePhotoFiles,
+                        statusToast = state.statusToast,
+                        onBack = { viewModel.closeGarage() },
+                        onOpenBike = { bike -> viewModel.openBikeDetail(bike.id) },
+                        onOpenHelp = { activeHelpTab = HelpTab.SIZING_BASICS },
+                        onShowMechanic = { bike, wheel -> viewModel.openMechanicFromBike(bike, wheel) },
+                        onAddPhotoToBike = { bike, kind ->
+                            viewModel.setPendingPhotoTarget(bike.id, kind)
+                            bikePhotoPicker.launch(
+                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                            )
+                        },
+                        onExportSample = { bike, photo -> viewModel.requestSampleExport(bike, photo) },
+                        onRenameBike = { bike, newName -> viewModel.renameBike(bike.id, newName) },
+                        onDeleteBike = { bike -> viewModel.deleteBike(bike.id) },
+                        onRenameWheel = { bike, wheelId, newLabel -> viewModel.renameWheel(bike.id, wheelId, newLabel) },
+                        onDeleteWheel = { bike, wheelId -> viewModel.deleteWheel(bike.id, wheelId) }
+                    )
+                }
             }
 
             analysis != null -> {
@@ -208,6 +212,7 @@ fun SidewallApp(viewModel: SidewallViewModel = viewModel()) {
                     statusToast = state.statusToast,
                     errorMessage = state.errorMessage,
                     onBack = { viewModel.clearResult() },
+                    onGoHome = { viewModel.returnHome() },
                     onToggleEnhanced = { viewModel.toggleEnhancedPreview() },
                     onRescan = { viewModel.rescanCurrentBitmap() },
                     onOpenEngineSettings = {

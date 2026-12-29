@@ -30,6 +30,7 @@ import androidx.compose.material.icons.rounded.BookmarkAdd
 import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.Refresh
@@ -102,6 +103,7 @@ fun ResultScreen(
     statusToast: String?,
     errorMessage: String?,
     onBack: () -> Unit,
+    onGoHome: () -> Unit = onBack,
     onToggleEnhanced: () -> Unit,
     onRescan: () -> Unit,
     onOpenEngineSettings: () -> Unit,
@@ -166,6 +168,9 @@ fun ResultScreen(
                             Icon(Icons.Rounded.Refresh, contentDescription = "Re-scan")
                         }
                     }
+                    IconButton(onClick = onGoHome) {
+                        Icon(androidx.compose.material.icons.Icons.Rounded.Home, contentDescription = "Home")
+                    }
                     androidx.compose.material3.TextButton(
                         onClick = onOpenSizingHelp,
                         colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface)
@@ -182,10 +187,14 @@ fun ResultScreen(
             )
         }
     ) { padding ->
-        Column(
+        ResponsiveContentBox(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
+        ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -754,6 +763,7 @@ fun ResultScreen(
             }
 
             Spacer(Modifier.height(24.dp))
+        }
         }
     }
 }

@@ -344,7 +344,8 @@ class ScreenPreviewRenderTest {
                 )
             }
         }
-        composeRule.onNodeWithText("Welcome to Sidewall").assertIsDisplayed()
+        composeRule.onNodeWithText("No bikes saved yet").assertIsDisplayed()
+        composeRule.onNodeWithText("Scan Your First Tire").assertIsDisplayed()
         captureScreen("00-welcome-first-run.png")
     }
 

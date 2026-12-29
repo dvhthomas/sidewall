@@ -83,9 +83,9 @@ data class SidewallUiState(
     val benchmarkRows: List<FixtureBenchmarkRow> = emptyList(),
     val isBenchmarking: Boolean = false,
     val bikes: List<BikeProfile> = emptyList(),
+    val bikesLoaded: Boolean = false,
     val bikePhotoFiles: Map<String, File> = emptyMap(),
-    val showWelcome: Boolean = true,
-    val showGarage: Boolean = false,
+    val showGarage: Boolean = true,
     val selectedBikeId: String? = null,
     val activeMechanicCard: MechanicCardModel? = null,
     val activeMechanicBikeId: String? = null,
@@ -102,11 +102,8 @@ class SidewallViewModel(application: Application) : AndroidViewModel(application
     private val coordinator = SidewallReaderCoordinator(application, interpreter)
     private val sampleRepo = SampleFixtureRepository(application)
     private val garageRepo: BikeGarageStore = LocalBikeGarageRepository(File(application.filesDir, "garage"))
-    private val prefs = application.getSharedPreferences("sidewall_prefs", android.content.Context.MODE_PRIVATE)
 
-    private val _uiState = MutableStateFlow(
-        SidewallUiState(showWelcome = !prefs.getBoolean(KEY_SEEN_WELCOME, false))
-    )
+    private val _uiState = MutableStateFlow(SidewallUiState())
     val uiState: StateFlow<SidewallUiState> = _uiState.asStateFlow()
 
     // Rotation-safe target for attaching gallery photos to a bike in Garage
@@ -123,7 +120,7 @@ class SidewallViewModel(application: Application) : AndroidViewModel(application
             runCatching { File(getApplication<Application>().cacheDir, "captures").deleteRecursively() }
         }
         refreshStatuses()
-        refreshBikes(initialLaunch = true)
+        refreshBikes()
         viewModelScope.launch {
             runCatching { sampleRepo.loadFixtures() }
                 .onSuccess { list -> _uiState.update { it.copy(sampleFixtures = list) } }
@@ -137,7 +134,7 @@ class SidewallViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    fun refreshBikes(initialLaunch: Boolean = false) {
+    fun refreshBikes() {
         viewModelScope.launch {
             val (bikes, photoMap) = withContext(Dispatchers.IO) {
                 val list = garageRepo.listBikes()
@@ -151,28 +148,41 @@ class SidewallViewModel(application: Application) : AndroidViewModel(application
                 list to files
             }
             _uiState.update { state ->
-                val landOnGarage = initialLaunch && !state.showWelcome && bikes.isNotEmpty()
                 state.copy(
                     bikes = bikes,
-                    bikePhotoFiles = photoMap,
-                    showGarage = if (landOnGarage) true else state.showGarage
+                    bikesLoaded = true,
+                    bikePhotoFiles = photoMap
                 )
             }
         }
     }
 
-    fun dismissWelcome(openGarage: Boolean) {
-        prefs.edit().putBoolean(KEY_SEEN_WELCOME, true).apply()
+    fun returnHome() {
+        scanJob?.cancel()
+        scanJob = null
+        originalCaptureJpegBytes = null
+        originalValveJpegBytes = null
+        refreshBikes()
         _uiState.update {
             it.copy(
-                showWelcome = false,
-                showGarage = openGarage
+                showGarage = true,
+                selectedBikeId = null,
+                activeMechanicCard = null,
+                activeMechanicBikeId = null,
+                activeMechanicWheelId = null,
+                mechanicPhotos = emptyList(),
+                capturedBitmap = null,
+                enhancedBitmap = null,
+                valveBitmap = null,
+                selectedValveType = ValveType.UNKNOWN,
+                analysis = null,
+                rimAnalysis = null,
+                lastReadResult = null,
+                activeFixture = null,
+                statusToast = null,
+                errorMessage = null
             )
         }
-    }
-
-    companion object {
-        private const val KEY_SEEN_WELCOME = "has_seen_welcome"
     }
 
     fun selectEngine(engine: ReaderEngine) {

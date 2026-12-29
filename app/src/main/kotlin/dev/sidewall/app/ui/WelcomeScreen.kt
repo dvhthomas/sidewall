@@ -26,12 +26,16 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -44,6 +48,7 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun WelcomeScreen(
     bikeCount: Int,
@@ -58,110 +63,132 @@ fun WelcomeScreen(
     )
 
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = {
+            TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background
+                ),
+                title = { Text("Sidewall", fontWeight = FontWeight.Bold) },
+                actions = {
+                    TextButton(
+                        onClick = onOpenSizingGuide,
+                        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface)
+                    ) {
+                        Text("Help")
+                    }
+                }
+            )
+        }
     ) { padding ->
-        Column(
+        ResponsiveContentBox(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .statusBarsPadding()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                SidewallWheelEmblem(
-                    bg = palette.brandSoft,
-                    stroke = palette.brand
-                )
-                Column {
-                    Surface(
-                        shape = RoundedCornerShape(999.dp),
-                        color = palette.confirmedBg
-                    ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    SidewallWheelEmblem(
+                        bg = palette.brandSoft,
+                        stroke = palette.brand
+                    )
+                    Column {
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = palette.confirmedBg
+                        ) {
+                            Text(
+                                text = "100% OFFLINE · NO ACCOUNT",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = palette.confirmedInk,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
+                            )
+                        }
+                        Spacer(Modifier.height(4.dp))
                         Text(
-                            text = "100% OFFLINE · NO ACCOUNT",
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = palette.confirmedInk,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
+                            text = "No bikes saved yet",
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                     }
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = "Welcome to Sidewall",
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
                 }
-            }
 
-            Text(
-                text = "Know what tires are on your bike and which inner tubes fit — plus check which tire widths fit your rims and frame.",
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+                Text(
+                    text = "Know what tires are on your bike and which inner tubes fit — plus check which tire widths fit your rims and frame.",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
 
-            WelcomeStepCard(
-                stepNumber = "1",
-                title = "Read your tire & match the inner tube",
-                detail = "Point your camera at raised tire sidewall numbers (like 37-622 or 700×35C) to see the exact inner tube size and Presta vs. Schrader valve.",
-                border = cardBorder
-            )
-            WelcomeStepCard(
-                stepNumber = "2",
-                title = "Check which tires fit your rims & frame",
-                detail = "Scan a metal rim marking (like 622×19) and optionally save your frame/fork gap in mm so replacement tire widths stay within real clearance.",
-                border = cardBorder
-            )
-            WelcomeStepCard(
-                stepNumber = "3",
-                title = "Save bikes, wheelsets & original photos",
-                detail = "Keep multiple bikes, extra wheelsets, and full-resolution photos locally on your phone to show any mechanic.",
-                border = cardBorder
-            )
+                WelcomeStepCard(
+                    stepNumber = "1",
+                    title = "Read your tire & match the inner tube",
+                    detail = "Point your camera at raised tire sidewall numbers (like 37-622 or 700×35C) to see the exact inner tube size and Presta vs. Schrader valve.",
+                    border = cardBorder
+                )
+                WelcomeStepCard(
+                    stepNumber = "2",
+                    title = "Check which tires fit your rims & frame",
+                    detail = "Scan a metal rim marking (like 622×19) and optionally save your frame/fork gap in mm so replacement tire widths stay within real clearance.",
+                    border = cardBorder
+                )
+                WelcomeStepCard(
+                    stepNumber = "3",
+                    title = "Save bikes, wheelsets & original photos",
+                    detail = "Your saved bikes will appear right here on Home, with full-resolution photos kept locally on your phone to show any mechanic.",
+                    border = cardBorder
+                )
 
-            Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(4.dp))
 
-            // Single deliberate brand-color primary CTA
-            Button(
-                onClick = onStartScan,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Icon(Icons.Rounded.CameraAlt, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text("Scan a Tire")
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                OutlinedButton(
-                    onClick = onOpenGarage,
-                    colors = neutralOutlined,
-                    modifier = Modifier.weight(1f)
+                // Single deliberate Material You primary CTA
+                Button(
+                    onClick = onStartScan,
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Icon(Icons.AutoMirrored.Rounded.DirectionsBike, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(if (bikeCount > 0) "My Bikes ($bikeCount)" else "My Bikes")
+                    Icon(Icons.Rounded.CameraAlt, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(if (bikeCount == 0) "Scan Your First Tire" else "Scan a Tire")
                 }
-                OutlinedButton(
-                    onClick = onOpenSizingGuide,
-                    colors = neutralOutlined,
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Icon(Icons.AutoMirrored.Rounded.HelpOutline, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("Sizing Guide")
-                }
-            }
 
-            Spacer(Modifier.height(12.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    if (bikeCount > 0) {
+                        OutlinedButton(
+                            onClick = onOpenGarage,
+                            colors = neutralOutlined,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(Icons.AutoMirrored.Rounded.DirectionsBike, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("My Bikes ($bikeCount)")
+                        }
+                    }
+                    OutlinedButton(
+                        onClick = onOpenSizingGuide,
+                        colors = neutralOutlined,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(Icons.AutoMirrored.Rounded.HelpOutline, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Simple Sizing Guide")
+                    }
+                }
+
+                Spacer(Modifier.height(12.dp))
+            }
         }
     }
 }

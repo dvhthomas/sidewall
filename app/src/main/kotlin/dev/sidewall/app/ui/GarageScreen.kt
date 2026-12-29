@@ -5,6 +5,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -19,13 +20,15 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.DirectionsBike
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.rounded.AddPhotoAlternate
 import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.AlertDialog
@@ -35,7 +38,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -92,12 +94,7 @@ fun GarageScreen(
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.background
                 ),
-                title = { Text("My Bikes (${bikes.size})") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back to camera")
-                    }
-                },
+                title = { Text("My Bikes (${bikes.size})", fontWeight = FontWeight.Bold) },
                 actions = {
                     TextButton(
                         onClick = onOpenHelp,
@@ -106,7 +103,7 @@ fun GarageScreen(
                         Text("Help")
                     }
                     if (bikes.isNotEmpty()) {
-                        // Single brand-color primary action on My Bikes
+                        // Single deliberate Material You primary action on Home
                         Button(
                             onClick = onBack,
                             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
@@ -122,73 +119,126 @@ fun GarageScreen(
         }
     ) { padding ->
         if (bikes.isEmpty()) {
-            Column(
+            ResponsiveContentBox(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(padding)
-                    .padding(32.dp),
-                verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Icon(
-                    Icons.AutoMirrored.Rounded.DirectionsBike,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(64.dp)
-                )
-                Spacer(Modifier.height(16.dp))
-                Text(
-                    text = "No bikes saved yet",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold
-                )
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    text = "Scan any tire or wheel rim and tap \"Save to Bike\" to keep sizes for your bikes, wheelsets, and family ready for the bike shop—100% offline on this phone.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(Modifier.height(20.dp))
-                Button(onClick = onBack) {
-                    Text("Scan a Tire Now")
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(32.dp),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Icon(
+                        Icons.AutoMirrored.Rounded.DirectionsBike,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(64.dp)
+                    )
+                    Spacer(Modifier.height(16.dp))
+                    Text(
+                        text = "No bikes saved yet",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = "Scan any tire or wheel rim and tap \"Save to Bike\" to keep sizes for your bikes, wheelsets, and family ready for the bike shop—100% offline on this phone.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(20.dp))
+                    Button(onClick = onBack) {
+                        Text("Scan a Tire Now")
+                    }
                 }
             }
         } else {
-            LazyColumn(
+            BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(padding)
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                if (statusToast != null) {
-                    item {
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = MaterialTheme.colorScheme.secondaryContainer,
-                            modifier = Modifier.fillMaxWidth()
+                val useTwoColumns = maxWidth >= 600.dp
+                if (useTwoColumns) {
+                    ResponsiveContentBox(maxWidth = 960.dp, modifier = Modifier.fillMaxSize()) {
+                        LazyVerticalGrid(
+                            columns = GridCells.Fixed(2),
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(horizontal = 20.dp, vertical = 8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(14.dp)
                         ) {
-                            Text(
-                                text = statusToast,
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                modifier = Modifier
-                                    .semantics { liveRegion = LiveRegionMode.Polite }
-                                    .padding(horizontal = 14.dp, vertical = 10.dp)
-                            )
+                            if (statusToast != null) {
+                                item(span = { GridItemSpan(2) }) {
+                                    Surface(
+                                        shape = RoundedCornerShape(12.dp),
+                                        color = MaterialTheme.colorScheme.secondaryContainer,
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Text(
+                                            text = statusToast,
+                                            style = MaterialTheme.typography.labelLarge,
+                                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                            modifier = Modifier
+                                                .semantics { liveRegion = LiveRegionMode.Polite }
+                                                .padding(horizontal = 14.dp, vertical = 10.dp)
+                                        )
+                                    }
+                                }
+                            }
+                            gridItems(bikes, key = { it.id }) { bike ->
+                                BikeProfileCard(
+                                    bike = bike,
+                                    photoFiles = photoFiles,
+                                    onOpenBike = { onOpenBike(bike) },
+                                    onShowMechanic = { wheel -> onShowMechanic(bike, wheel) },
+                                    onExportSample = { photo -> onExportSample(bike, photo) }
+                                )
+                            }
+                            item(span = { GridItemSpan(2) }) { Spacer(Modifier.height(24.dp)) }
                         }
                     }
+                } else {
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        if (statusToast != null) {
+                            item {
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = MaterialTheme.colorScheme.secondaryContainer,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text(
+                                        text = statusToast,
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                        modifier = Modifier
+                                            .semantics { liveRegion = LiveRegionMode.Polite }
+                                            .padding(horizontal = 14.dp, vertical = 10.dp)
+                                    )
+                                }
+                            }
+                        }
+                        items(bikes, key = { it.id }) { bike ->
+                            BikeProfileCard(
+                                bike = bike,
+                                photoFiles = photoFiles,
+                                onOpenBike = { onOpenBike(bike) },
+                                onShowMechanic = { wheel -> onShowMechanic(bike, wheel) },
+                                onExportSample = { photo -> onExportSample(bike, photo) }
+                            )
+                        }
+                        item { Spacer(Modifier.height(24.dp)) }
+                    }
                 }
-                items(bikes, key = { it.id }) { bike ->
-                    BikeProfileCard(
-                        bike = bike,
-                        photoFiles = photoFiles,
-                        onOpenBike = { onOpenBike(bike) },
-                        onShowMechanic = { wheel -> onShowMechanic(bike, wheel) },
-                        onExportSample = { photo -> onExportSample(bike, photo) }
-                    )
-                }
-                item { Spacer(Modifier.height(24.dp)) }
             }
         }
     }

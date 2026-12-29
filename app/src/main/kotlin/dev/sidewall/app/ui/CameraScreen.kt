@@ -369,7 +369,7 @@ fun CameraScreen(
                             )
                             Spacer(Modifier.width(5.dp))
                             Text(
-                                text = if (bikeCount > 0) "Bikes ($bikeCount)" else "My Bikes",
+                                text = if (bikeCount > 0) "Bikes ($bikeCount)" else "Home",
                                 color = Color.White,
                                 style = MaterialTheme.typography.labelLarge,
                                 maxLines = 1,

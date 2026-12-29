@@ -42,6 +42,8 @@ fun EngineSettingsSheet(
     onDismiss: () -> Unit
 ) {
     val statusByEngine = statuses.associateBy { it.engine }
+    val geminiStatus = statusByEngine[ReaderEngine.GEMINI_NANO]
+    val liteRtStatus = statusByEngine[ReaderEngine.LITERT_LM]
 
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
@@ -58,20 +60,106 @@ fun EngineSettingsSheet(
                 fontWeight = FontWeight.Bold
             )
             Text(
-                "100% local on your Pixel — no cloud calls. All tire sizing & inner tube math runs deterministically in Kotlin.",
+                "Choose which local AI engine reads your tire photos. Everything stays 100% offline on your phone — no cloud uploads.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
+            // Proactively recommend a stronger built-in on-device model when available on this phone
+            when {
+                geminiStatus?.availability == EngineAvailability.AVAILABLE && selectedEngine != ReaderEngine.GEMINI_NANO -> {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = "Stronger AI built into your phone",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                            Text(
+                                text = "Your phone already has Gemini Nano on-device. It reads faint, muddy, or raised black-on-black tire markings more reliably than standard text scanning.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                            Button(onClick = { onSelectEngine(ReaderEngine.GEMINI_NANO) }) {
+                                Text("Use Built-in Gemini Nano")
+                            }
+                        }
+                    }
+                }
+                geminiStatus?.availability == EngineAvailability.DOWNLOADABLE -> {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = "Upgrade available for your Pixel",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                            Text(
+                                text = "Your phone supports built-in Gemini Nano via Android AICore. Enable it for sharper reading on worn or low-contrast sidewalls—still 100% offline.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                            Button(onClick = onDownloadGeminiNano) {
+                                Text("Enable Gemini Nano")
+                            }
+                        }
+                    }
+                }
+                liteRtStatus?.availability == EngineAvailability.AVAILABLE && selectedEngine == ReaderEngine.MLKIT_OCR -> {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = "Local Vision AI ready",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                            Text(
+                                text = "You have a local LiteRT-LM model installed—use it for harder-to-read embossed sidewalls.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                            Button(onClick = { onSelectEngine(ReaderEngine.LITERT_LM) }) {
+                                Text("Use LiteRT-LM")
+                            }
+                        }
+                    }
+                }
+            }
+
             downloadBanner?.let { banner ->
                 Surface(
                     shape = RoundedCornerShape(10.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer,
+                    color = MaterialTheme.colorScheme.secondaryContainer,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
                         text = banner,
                         style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer,
                         modifier = Modifier.padding(10.dp)
                     )
                 }
@@ -95,7 +183,7 @@ fun EngineSettingsSheet(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(engine.label, fontWeight = FontWeight.SemiBold)
                                 Text(
-                                    text = status?.detail ?: "Automatically combines Pixel Gemini Nano / LiteRT-LM with instant OCR",
+                                    text = status?.detail ?: "Automatically uses your phone's best local AI + instant OCR",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -106,7 +194,7 @@ fun EngineSettingsSheet(
                             status?.availability == EngineAvailability.DOWNLOADABLE
                         ) {
                             Spacer(Modifier.height(6.dp))
-                            Button(onClick = onDownloadGeminiNano) {
+                            OutlinedButton(onClick = onDownloadGeminiNano) {
                                 Text("Download Gemini Nano via AICore")
                             }
                         }
