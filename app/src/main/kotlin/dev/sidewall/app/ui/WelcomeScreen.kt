@@ -1,0 +1,241 @@
+package dev.sidewall.app.ui
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.DirectionsBike
+import androidx.compose.material.icons.automirrored.rounded.HelpOutline
+import androidx.compose.material.icons.rounded.CameraAlt
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
+
+@Composable
+fun WelcomeScreen(
+    bikeCount: Int,
+    onStartScan: () -> Unit,
+    onOpenGarage: () -> Unit,
+    onOpenSizingGuide: () -> Unit
+) {
+    val palette = SidewallTheme.palette
+    val cardBorder = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    val neutralOutlined = ButtonDefaults.outlinedButtonColors(
+        contentColor = MaterialTheme.colorScheme.onSurface
+    )
+
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background
+    ) { padding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .statusBarsPadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                SidewallWheelEmblem(
+                    bg = palette.brandSoft,
+                    stroke = palette.brand
+                )
+                Column {
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = palette.confirmedBg
+                    ) {
+                        Text(
+                            text = "100% OFFLINE · NO ACCOUNT",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = palette.confirmedInk,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
+                        )
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = "Welcome to Sidewall",
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+            }
+
+            Text(
+                text = "Find the exact inner tube and replacement tire for any bike — without guessing at the bike shop.",
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            WelcomeStepCard(
+                stepNumber = "1",
+                title = "Scan your tire sidewall or rim",
+                detail = "Point your camera at the raised numbers on the rubber sidewall (like 37-622 or 700×35C) or on the metal rim. Works completely offline.",
+                border = cardBorder
+            )
+            WelcomeStepCard(
+                stepNumber = "2",
+                title = "Match your inner tube & valve",
+                detail = "See the exact tube size to buy and pick whether your wheel has a skinny Presta valve or a car-style Schrader valve.",
+                border = cardBorder
+            )
+            WelcomeStepCard(
+                stepNumber = "3",
+                title = "Save bikes & original photos locally",
+                detail = "Keep multiple bikes, extra wheelsets, and full-resolution photos right on your phone to show any mechanic.",
+                border = cardBorder
+            )
+
+            Spacer(Modifier.height(4.dp))
+
+            // Single deliberate brand-color primary CTA
+            Button(
+                onClick = onStartScan,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Icon(Icons.Rounded.CameraAlt, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Scan a Tire")
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                OutlinedButton(
+                    onClick = onOpenGarage,
+                    colors = neutralOutlined,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(Icons.AutoMirrored.Rounded.DirectionsBike, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(if (bikeCount > 0) "My Bikes ($bikeCount)" else "My Bikes")
+                }
+                OutlinedButton(
+                    onClick = onOpenSizingGuide,
+                    colors = neutralOutlined,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(Icons.AutoMirrored.Rounded.HelpOutline, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Sizing Guide")
+                }
+            }
+
+            Spacer(Modifier.height(12.dp))
+        }
+    }
+}
+
+@Composable
+private fun WelcomeStepCard(
+    stepNumber: String,
+    title: String,
+    detail: String,
+    border: BorderStroke
+) {
+    Card(
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = border,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier.padding(14.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.Top
+        ) {
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.surfaceVariant,
+                modifier = Modifier.size(28.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text(
+                        text = stepNumber,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = detail,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SidewallWheelEmblem(bg: Color, stroke: Color) {
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = bg,
+        modifier = Modifier.size(56.dp)
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize().padding(10.dp)) {
+            val r = size.minDimension / 2f
+            val center = Offset(size.width / 2f, size.height / 2f)
+            drawCircle(color = stroke, radius = r * 0.92f, center = center, style = Stroke(width = r * 0.24f))
+            drawCircle(color = stroke.copy(alpha = 0.55f), radius = r * 0.60f, center = center, style = Stroke(width = r * 0.08f))
+            for (i in 0 until 8) {
+                val ang = i * (PI / 4.0)
+                val end = Offset(
+                    center.x + (cos(ang) * r * 0.60f).toFloat(),
+                    center.y + (sin(ang) * r * 0.60f).toFloat()
+                )
+                drawLine(color = stroke.copy(alpha = 0.45f), start = center, end = end, strokeWidth = r * 0.06f)
+            }
+            drawCircle(color = stroke, radius = r * 0.16f, center = center)
+        }
+    }
+}

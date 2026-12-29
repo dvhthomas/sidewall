@@ -332,6 +332,22 @@ class ScreenPreviewRenderTest {
         captureScreen("08-help-sizing-basics.png")
     }
 
+    @Test
+    fun renderWelcomeFirstRun() {
+        composeRule.setContent {
+            SidewallTheme {
+                WelcomeScreen(
+                    bikeCount = 0,
+                    onStartScan = {},
+                    onOpenGarage = {},
+                    onOpenSizingGuide = {}
+                )
+            }
+        }
+        composeRule.onNodeWithText("Welcome to Sidewall").assertIsDisplayed()
+        captureScreen("00-welcome-first-run.png")
+    }
+
     private fun sampleBikes(): List<BikeProfile> = listOf(
         BikeProfile(
             id = "bike-1",
