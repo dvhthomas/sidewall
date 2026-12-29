@@ -7,11 +7,15 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Version name (e.g. 0.1.0)"
+        description: "Version name (e.g. 0.9.0)"
         required: false
-        default: "0.1.0"
+        default: "0.9.0"
 
 permissions: {}
+
+concurrency:
+  group: release-play
+  cancel-in-progress: false
 
 jobs:
   release:
@@ -19,28 +23,25 @@ jobs:
     permissions:
       contents: write
     env:
-      # Step-level `if` cannot read secrets directly; expose only a boolean.
       HAS_PLAY_SECRET: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON != '' }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
-      - name: Set up JDK 21
-        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
         with:
           distribution: temurin
           java-version: "21"
 
-      - name: Set up Gradle cache
-        uses: gradle/actions/setup-gradle@748248ddd2a24f49513d8f472f81c3a07d4d50e1 # v4.4.4
+      - uses: gradle/actions/setup-gradle@748248ddd2a24f49513d8f472f81c3a07d4d50e1 # v4.4.4
 
-      - name: Run tests and invariants
+      - name: Test & check invariants
         run: ./scripts/test.sh
 
-      - name: Publish UI Previews to Job Summary
+      - name: Publish UI previews
         if: always()
         run: python3 scripts/publish_ui_previews.py
 
-      - name: Upload UI Screen Previews
+      - name: Upload UI previews
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
@@ -48,7 +49,7 @@ jobs:
           path: app/build/reports/ui-previews/
           if-no-files-found: ignore
 
-      - name: Build release APK & Play AAB bundle
+      - name: Build signed APK & Play AAB
         env:
           APP_VERSION_NAME: ${{ inputs.version || github.ref_name }}
           APP_VERSION_CODE: ${{ github.run_number }}
@@ -61,20 +62,20 @@ jobs:
           SHOPPING_IS_AFFILIATE: ${{ vars.SHOPPING_IS_AFFILIATE }}
         run: ./scripts/build-release.sh
 
-      - name: Upload release artifacts (APK + AAB)
+      - name: Upload release artifacts
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: sidewall-release-artifacts
           path: build/release/*
 
-      - name: Publish GitHub Release (on tag push)
+      - name: Publish GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
         with:
           generate_release_notes: true
           files: build/release/*
 
-      - name: Upload AAB to Google Play Internal Testing (when Play secret is configured)
+      - name: Upload AAB to Google Play Internal Testing
         if: startsWith(github.ref, 'refs/tags/v') && env.HAS_PLAY_SECRET == 'true'
         uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5 # v1
         with:
@@ -82,5 +83,5 @@ jobs:
           packageName: me.bitsby.sidewall
           releaseFiles: build/release/*.aab
           mappingFile: app/build/outputs/mapping/release/mapping.txt
-          track: internal
+          tracks: internal
           status: completed

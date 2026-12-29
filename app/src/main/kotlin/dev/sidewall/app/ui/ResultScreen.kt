@@ -131,7 +131,7 @@ fun ResultScreen(
     val shoppingQuery = remember(analysis, rimAnalysis, selectedValveType) {
         when {
             tire != null -> MechanicCardFormatter.fromSidewallAnalysis(analysis, selectedValveType).shoppingSearchQuery
-            rim != null -> MechanicCardFormatter.fromRimAnalysis(rimAnalysis!!, selectedValveType).shoppingSearchQuery
+            rim != null -> MechanicCardFormatter.fromRimAnalysis(rimAnalysis, selectedValveType).shoppingSearchQuery
             else -> ""
         }
     }

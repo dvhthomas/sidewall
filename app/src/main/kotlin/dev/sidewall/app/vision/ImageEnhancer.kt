@@ -2,6 +2,7 @@ package dev.sidewall.app.vision
 
 import android.graphics.Bitmap
 import android.graphics.Color
+import androidx.core.graphics.scale
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -35,7 +36,7 @@ object ImageEnhancer {
         val scale = maxEdge.toFloat() / longest.toFloat()
         val w = (source.width * scale).roundToInt().coerceAtLeast(1)
         val h = (source.height * scale).roundToInt().coerceAtLeast(1)
-        return Bitmap.createScaledBitmap(source, w, h, true)
+        return source.scale(w, h)
     }
 
     /**

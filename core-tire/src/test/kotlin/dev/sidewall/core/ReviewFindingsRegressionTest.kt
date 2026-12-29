@@ -129,7 +129,7 @@ class ReviewFindingsRegressionTest {
     fun `rim stickers with spoke counts never hijack as confirmed tire width`() {
         val mavic = SidewallParser.analyze("MAVIC 700C 32H 622x19C")
         assertTrue(
-            mavic.primaryTire == null || mavic.primaryTire!!.isEstimatedWidth,
+            mavic.primaryTire == null || mavic.primaryTire.isEstimatedWidth,
             "32H spoke count must not become a confirmed 32mm tire: ${mavic.primaryTire}"
         )
         val mavicRim = RimMarkingParser.analyze("MAVIC 700C 32H 622x19C")
@@ -139,7 +139,7 @@ class ReviewFindingsRegressionTest {
 
         val wtb = SidewallParser.analyze("WTB 650B 28H 584x25C")
         assertTrue(
-            wtb.primaryTire == null || wtb.primaryTire!!.isEstimatedWidth,
+            wtb.primaryTire == null || wtb.primaryTire.isEstimatedWidth,
             "28H spoke count must not become a confirmed 28mm tire: ${wtb.primaryTire}"
         )
         val wtbRim = RimMarkingParser.analyze("WTB 650B 28H 584x25C")

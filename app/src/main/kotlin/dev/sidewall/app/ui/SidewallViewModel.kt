@@ -803,6 +803,7 @@ class SidewallViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    @android.annotation.SuppressLint("UsableSpace")
     fun importLiteRtModel(uri: Uri) {
         viewModelScope.launch {
             _uiState.update { it.copy(downloadBanner = "Importing .litertlm model...") }
