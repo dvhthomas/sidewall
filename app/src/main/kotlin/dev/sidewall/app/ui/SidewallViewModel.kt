@@ -85,6 +85,7 @@ data class SidewallUiState(
     val bikes: List<BikeProfile> = emptyList(),
     val bikePhotoFiles: Map<String, File> = emptyMap(),
     val showGarage: Boolean = false,
+    val selectedBikeId: String? = null,
     val activeMechanicCard: MechanicCardModel? = null,
     val activeMechanicBikeId: String? = null,
     val activeMechanicWheelId: String? = null,
@@ -241,6 +242,7 @@ class SidewallViewModel(application: Application) : AndroidViewModel(application
         _uiState.update {
             it.copy(
                 showGarage = true,
+                selectedBikeId = null,
                 activeMechanicCard = null,
                 activeMechanicBikeId = null,
                 activeMechanicWheelId = null,
@@ -251,7 +253,15 @@ class SidewallViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun closeGarage() {
-        _uiState.update { it.copy(showGarage = false, statusToast = null) }
+        _uiState.update { it.copy(showGarage = false, selectedBikeId = null, statusToast = null) }
+    }
+
+    fun openBikeDetail(bikeId: String) {
+        _uiState.update { it.copy(selectedBikeId = bikeId, statusToast = null) }
+    }
+
+    fun closeBikeDetail() {
+        _uiState.update { it.copy(selectedBikeId = null, statusToast = null) }
     }
 
     fun closeMechanicCard() {
@@ -639,6 +649,7 @@ class SidewallViewModel(application: Application) : AndroidViewModel(application
             _uiState.update {
                 val closing = it.activeMechanicBikeId == bikeId
                 it.copy(
+                    selectedBikeId = if (it.selectedBikeId == bikeId) null else it.selectedBikeId,
                     activeMechanicCard = if (closing) null else it.activeMechanicCard,
                     activeMechanicBikeId = if (closing) null else it.activeMechanicBikeId,
                     activeMechanicWheelId = if (closing) null else it.activeMechanicWheelId,

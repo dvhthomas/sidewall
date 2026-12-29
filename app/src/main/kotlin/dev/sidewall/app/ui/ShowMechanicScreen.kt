@@ -545,40 +545,81 @@ fun ShowMechanicScreen(
 
     zoomedPhotoIndex?.let { index ->
         val zoomedItem = photos.getOrNull(index)
-        val label = zoomedItem?.label.orEmpty()
-        val bmp = zoomedItem?.bitmap ?: rememberDecodedFileBitmap(zoomedItem?.file, maxEdgePx = 2048)
-        Dialog(
-            onDismissRequest = { zoomedPhotoIndex = null },
-            properties = DialogProperties(usePlatformDefaultWidth = false)
+        ZoomablePhotoDialog(
+            label = zoomedItem?.label.orEmpty(),
+            bitmap = zoomedItem?.bitmap,
+            file = zoomedItem?.file,
+            onDismiss = { zoomedPhotoIndex = null }
+        )
+    }
+}
+
+@Composable
+internal fun ZoomablePhotoDialog(
+    label: String,
+    bitmap: Bitmap?,
+    file: File?,
+    onDismiss: () -> Unit
+) {
+    val bmp = bitmap ?: rememberDecodedFileBitmap(file, maxEdgePx = 2048)
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            dismissOnBackPress = true,
+            dismissOnClickOutside = true
+        )
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.92f))
+                .clickable(onClick = onDismiss)
         ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color.Black)
-            ) {
-                if (bmp != null) {
-                    Image(
-                        bitmap = bmp.asImageBitmap(),
-                        contentDescription = "Enlarged $label photo",
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .clickable { zoomedPhotoIndex = null }
-                    )
-                }
-                FilledTonalIconButton(
-                    onClick = { zoomedPhotoIndex = null },
-                    colors = IconButtonDefaults.filledTonalIconButtonColors(
-                        containerColor = Color(0xCC181A1F),
-                        contentColor = Color.White
-                    ),
+            if (bmp != null) {
+                Image(
+                    bitmap = bmp.asImageBitmap(),
+                    contentDescription = "Enlarged $label photo (tap anywhere to close)",
+                    contentScale = ContentScale.Fit,
                     modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .statusBarsPadding()
-                        .displayCutoutPadding()
-                        .padding(16.dp)
+                        .fillMaxSize()
+                        .padding(vertical = 72.dp, horizontal = 12.dp)
+                )
+            }
+            Surface(
+                onClick = onDismiss,
+                shape = RoundedCornerShape(999.dp),
+                color = Color(0xDD181A1F),
+                contentColor = Color.White,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .statusBarsPadding()
+                    .displayCutoutPadding()
+                    .padding(16.dp)
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(Icons.Rounded.Close, contentDescription = "Close enlarged photo")
+                    Icon(Icons.Rounded.Close, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Close", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                }
+            }
+            if (label.isNotBlank()) {
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = Color(0xCC181A1F),
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = 28.dp)
+                ) {
+                    Text(
+                        text = "$label · Tap anywhere to close",
+                        color = Color.White,
+                        style = MaterialTheme.typography.labelLarge,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                    )
                 }
             }
         }

@@ -73,6 +73,7 @@ fun GarageScreen(
     photoFiles: Map<String, File>,
     statusToast: String?,
     onBack: () -> Unit,
+    onOpenBike: (BikeProfile) -> Unit = {},
     onShowMechanic: (BikeProfile, WheelSpecRecord) -> Unit,
     onAddPhotoToBike: (BikeProfile, BikePhotoKind) -> Unit,
     onExportSample: (BikeProfile, BikePhotoRecord) -> Unit,
@@ -175,8 +176,8 @@ fun GarageScreen(
                     BikeProfileCard(
                         bike = bike,
                         photoFiles = photoFiles,
+                        onOpenBike = { onOpenBike(bike) },
                         onShowMechanic = { wheel -> onShowMechanic(bike, wheel) },
-                        onAddPhoto = { photoKindTargetId = bike.id },
                         onExportSample = { photo -> onExportSample(bike, photo) }
                     )
                 }
@@ -221,15 +222,12 @@ fun GarageScreen(
 private fun BikeProfileCard(
     bike: BikeProfile,
     photoFiles: Map<String, File>,
+    onOpenBike: () -> Unit,
     onShowMechanic: (WheelSpecRecord) -> Unit,
-    onAddPhoto: () -> Unit,
     onExportSample: (BikePhotoRecord) -> Unit
 ) {
-    val neutralOutlined = ButtonDefaults.outlinedButtonColors(
-        contentColor = MaterialTheme.colorScheme.onSurface
-    )
-
     Card(
+        onClick = onOpenBike,
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
@@ -241,22 +239,30 @@ private fun BikeProfileCard(
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                    Icon(
+                        Icons.AutoMirrored.Rounded.DirectionsBike,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurface
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = bike.name,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
                 Icon(
-                    Icons.AutoMirrored.Rounded.DirectionsBike,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurface
-                )
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    text = bike.name,
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold
+                    Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                    contentDescription = "Open ${bike.name} details",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
 
-            // Clean, tappable wheel/tire rows — edit & delete live on the single-item detail screen
+            // Clean, tappable wheel/tire rows — tap bike header for bike details/rename, or wheelset for Shop Card
             for (wheel in bike.wheels) {
                 Column(
                     modifier = Modifier
@@ -317,16 +323,6 @@ private fun BikeProfileCard(
                         )
                     }
                 }
-            }
-
-            OutlinedButton(
-                onClick = onAddPhoto,
-                colors = neutralOutlined,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Icon(Icons.Rounded.AddPhotoAlternate, contentDescription = null, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(6.dp))
-                Text("Add Photo")
             }
         }
     }

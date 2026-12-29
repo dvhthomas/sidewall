@@ -80,14 +80,19 @@ fun SidewallApp(viewModel: SidewallViewModel = viewModel()) {
         val analysis = state.analysis
 
         // Proper Android Back button / gesture navigation between state-driven screens
-        BackHandler(enabled = activeHelpTab != null || mechanicCard != null || state.showGarage || analysis != null) {
+        BackHandler(
+            enabled = activeHelpTab != null || mechanicCard != null || state.selectedBikeId != null || state.showGarage || analysis != null
+        ) {
             when {
                 activeHelpTab != null -> activeHelpTab = null
                 mechanicCard != null -> viewModel.closeMechanicCard()
+                state.selectedBikeId != null -> viewModel.closeBikeDetail()
                 state.showGarage -> viewModel.closeGarage()
                 analysis != null -> viewModel.clearResult()
             }
         }
+
+        val selectedBike = state.selectedBikeId?.let { id -> state.bikes.firstOrNull { it.id == id } }
 
         when {
             activeHelpTab != null -> {
@@ -132,12 +137,32 @@ fun SidewallApp(viewModel: SidewallViewModel = viewModel()) {
                 )
             }
 
+            selectedBike != null -> {
+                BikeDetailScreen(
+                    bike = selectedBike,
+                    photoFiles = state.bikePhotoFiles,
+                    statusToast = state.statusToast,
+                    onBack = { viewModel.closeBikeDetail() },
+                    onRenameBike = { newName -> viewModel.renameBike(selectedBike.id, newName) },
+                    onDeleteBike = { viewModel.deleteBike(selectedBike.id) },
+                    onShowMechanic = { wheel -> viewModel.openMechanicFromBike(selectedBike, wheel) },
+                    onAddPhoto = { kind ->
+                        viewModel.setPendingPhotoTarget(selectedBike.id, kind)
+                        bikePhotoPicker.launch(
+                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                        )
+                    },
+                    onExportSample = { photo -> viewModel.requestSampleExport(selectedBike, photo) }
+                )
+            }
+
             state.showGarage -> {
                 GarageScreen(
                     bikes = state.bikes,
                     photoFiles = state.bikePhotoFiles,
                     statusToast = state.statusToast,
                     onBack = { viewModel.closeGarage() },
+                    onOpenBike = { bike -> viewModel.openBikeDetail(bike.id) },
                     onShowMechanic = { bike, wheel -> viewModel.openMechanicFromBike(bike, wheel) },
                     onAddPhotoToBike = { bike, kind ->
                         viewModel.setPendingPhotoTarget(bike.id, kind)
