@@ -47,6 +47,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -97,9 +98,12 @@ fun SizingHelpScreen(
     onOpenSamples: (() -> Unit)? = null,
     onExportYamlFile: (() -> Unit)? = null,
     onShareYamlText: (() -> Unit)? = null,
-    onImportYamlFile: (() -> Unit)? = null
+    onImportYamlFile: (() -> Unit)? = null,
+    onImportYamlText: ((String) -> Unit)? = null
 ) {
     var selectedTab by rememberSaveable(initialTab) { mutableIntStateOf(initialTab.ordinal) }
+    var showPasteYamlDialog by rememberSaveable { mutableStateOf(false) }
+    var pasteYamlDraft by rememberSaveable { mutableStateOf("") }
 
     Scaffold(
         topBar = {
@@ -171,13 +175,49 @@ fun SizingHelpScreen(
                             onOpenSamples = onOpenSamples,
                             onExportYamlFile = onExportYamlFile,
                             onShareYamlText = onShareYamlText,
-                            onImportYamlFile = onImportYamlFile
+                            onImportYamlFile = onImportYamlFile,
+                            onOpenPasteYaml = if (onImportYamlText != null) {
+                                {
+                                    pasteYamlDraft = ""
+                                    showPasteYamlDialog = true
+                                }
+                            } else null
                         )
                     }
                     Spacer(Modifier.height(24.dp))
                 }
             }
         }
+    }
+
+    if (showPasteYamlDialog && onImportYamlText != null) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { showPasteYamlDialog = false },
+            title = { Text("Paste YAML Backup") },
+            text = {
+                androidx.compose.material3.OutlinedTextField(
+                    value = pasteYamlDraft,
+                    onValueChange = { pasteYamlDraft = it },
+                    label = { Text("Sidewall YAML text") },
+                    placeholder = { Text("version: 1\nbikes:\n  - name: ...") },
+                    minLines = 5,
+                    maxLines = 10,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            confirmButton = {
+                Button(
+                    enabled = pasteYamlDraft.isNotBlank(),
+                    onClick = {
+                        onImportYamlText(pasteYamlDraft)
+                        showPasteYamlDialog = false
+                    }
+                ) { Text("Import") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showPasteYamlDialog = false }) { Text("Cancel") }
+            }
+        )
     }
 }
 
@@ -364,7 +404,8 @@ private fun AppInfoContent(
     onOpenSamples: (() -> Unit)?,
     onExportYamlFile: (() -> Unit)?,
     onShareYamlText: (() -> Unit)?,
-    onImportYamlFile: (() -> Unit)?
+    onImportYamlFile: (() -> Unit)?,
+    onOpenPasteYaml: (() -> Unit)?
 ) {
     val cardBorder = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     val neutralOutlined = ButtonDefaults.outlinedButtonColors(
@@ -395,7 +436,7 @@ private fun AppInfoContent(
         }
     }
 
-    if (onExportYamlFile != null || onShareYamlText != null || onImportYamlFile != null) {
+    if (onExportYamlFile != null || onShareYamlText != null || onImportYamlFile != null || onOpenPasteYaml != null) {
         Card(
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
             border = cardBorder,
@@ -412,7 +453,7 @@ private fun AppInfoContent(
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    text = "Save all your bikes, tire sizes, rims, and frame clearance as a tiny human-readable YAML text file—or import it on another phone.",
+                    text = "Save all your bikes, tire sizes, rims, and frame clearance as a tiny human-readable YAML text file—or import from a file or pasted text.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -441,13 +482,29 @@ private fun AppInfoContent(
                         }
                     }
                 }
-                if (onImportYamlFile != null) {
-                    OutlinedButton(
-                        onClick = onImportYamlFile,
-                        colors = neutralOutlined,
-                        modifier = Modifier.fillMaxWidth()
+                if (onImportYamlFile != null || onOpenPasteYaml != null) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Text("Import Bikes from YAML")
+                        if (onImportYamlFile != null) {
+                            OutlinedButton(
+                                onClick = onImportYamlFile,
+                                colors = neutralOutlined,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text("Import File")
+                            }
+                        }
+                        if (onOpenPasteYaml != null) {
+                            OutlinedButton(
+                                onClick = onOpenPasteYaml,
+                                colors = neutralOutlined,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text("Paste YAML")
+                            }
+                        }
                     }
                 }
             }
