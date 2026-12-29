@@ -5,6 +5,7 @@ import dev.sidewall.core.BikePhotoKind
 import dev.sidewall.core.BikePhotoRecord
 import dev.sidewall.core.BikeProfile
 import dev.sidewall.core.GarageNaming
+import dev.sidewall.core.ImportedBike
 import dev.sidewall.core.TireClearanceCalculator
 import dev.sidewall.core.WheelPosition
 import dev.sidewall.core.WheelSpecRecord
@@ -42,6 +43,7 @@ interface BikeGarageStore {
     fun deleteBike(bikeId: String): Boolean
     fun renameWheel(bikeId: String, wheelId: String, newLabel: String): BikeProfile?
     fun deleteWheel(bikeId: String, wheelId: String): BikeProfile?
+    fun importBikes(imported: List<ImportedBike>): Int
     fun resolvePhotoFile(photo: BikePhotoRecord): File?
 }
 
@@ -209,6 +211,45 @@ class LocalBikeGarageRepository(
         val updated = existing.copy(wheels = nextWheels, updatedAtEpochMs = clock())
         persistSnapshot(snapshot.copy(bikes = snapshot.bikes.map { if (it.id == bikeId) updated else it }))
         return updated
+    }
+
+    @Synchronized
+    override fun importBikes(imported: List<ImportedBike>): Int {
+        if (imported.isEmpty()) return 0
+        val now = clock()
+        var bikes = loadSnapshot().bikes
+        var count = 0
+        for (incoming in imported) {
+            val cleanName = incoming.name.trim()
+            if (cleanName.isEmpty()) continue
+            val existing = GarageNaming.findBikeByName(bikes, cleanName)
+            var mergedWheels = existing?.wheels.orEmpty().map { w ->
+                if (w.id.isBlank()) w.copy(id = UUID.randomUUID().toString()) else w
+            }
+            for (w in incoming.wheels) {
+                val normalized = w.copy(
+                    id = w.id.ifBlank { UUID.randomUUID().toString() },
+                    label = w.label.trim()
+                )
+                mergedWheels = mergeWheel(mergedWheels, normalized, addAsSeparateSet = false)
+            }
+            val updated = BikeProfile(
+                id = existing?.id ?: UUID.randomUUID().toString(),
+                name = cleanName,
+                notes = incoming.notes.ifBlank { existing?.notes.orEmpty() },
+                maxFrameClearanceMm = incoming.maxFrameClearanceMm ?: existing?.maxFrameClearanceMm,
+                wheels = mergedWheels,
+                photos = existing?.photos.orEmpty(),
+                createdAtEpochMs = existing?.createdAtEpochMs ?: now,
+                updatedAtEpochMs = now
+            )
+            bikes = bikes.filterNot { it.id == updated.id } + updated
+            count++
+        }
+        if (count > 0) {
+            persistSnapshot(BikeGarageSnapshot(bikes = bikes))
+        }
+        return count
     }
 
     override fun resolvePhotoFile(photo: BikePhotoRecord): File? {

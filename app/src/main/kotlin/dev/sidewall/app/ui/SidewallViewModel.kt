@@ -790,6 +790,66 @@ class SidewallViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    fun exportGarageYamlToUri(uri: Uri) {
+        launchGuarded("Could not save YAML export") {
+            val count = withContext(Dispatchers.IO) {
+                val bikes = garageRepo.listBikes()
+                val yaml = dev.sidewall.core.GarageYamlCodec.encode(bikes)
+                val resolver = getApplication<Application>().contentResolver
+                resolver.openOutputStream(uri)?.use { out ->
+                    out.write(yaml.toByteArray(Charsets.UTF_8))
+                } ?: error("Could not open destination file")
+                bikes.size
+            }
+            _uiState.update { it.copy(statusToast = "Saved $count bike(s) as YAML") }
+        }
+    }
+
+    fun shareGarageYaml() {
+        launchGuarded("Could not share YAML export") {
+            val (yaml, count) = withContext(Dispatchers.IO) {
+                val bikes = garageRepo.listBikes()
+                dev.sidewall.core.GarageYamlCodec.encode(bikes) to bikes.size
+            }
+            val intent = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_SUBJECT, "Sidewall bikes ($count) — YAML")
+                putExtra(Intent.EXTRA_TEXT, yaml)
+            }
+            _uiState.update {
+                it.copy(
+                    pendingShareIntent = intent,
+                    statusToast = "Sharing $count bike(s) as YAML text"
+                )
+            }
+        }
+    }
+
+    fun importGarageYamlFromUri(uri: Uri) {
+        launchGuarded("Could not import YAML") {
+            val importedCount = withContext(Dispatchers.IO) {
+                val resolver = getApplication<Application>().contentResolver
+                val text = resolver.openInputStream(uri)?.use { input ->
+                    val maxBytes = dev.sidewall.core.GarageYamlCodec.MAX_IMPORT_CHARS
+                    val buffer = ByteArray(maxBytes + 1)
+                    var offset = 0
+                    while (offset < buffer.size) {
+                        val read = input.read(buffer, offset, buffer.size - offset)
+                        if (read <= 0) break
+                        offset += read
+                    }
+                    if (offset > maxBytes) error("YAML file is larger than 512 KB.")
+                    String(buffer, 0, offset, Charsets.UTF_8)
+                } ?: error("Could not read selected file")
+                val decoded = dev.sidewall.core.GarageYamlCodec.decode(text)
+                if (decoded.isEmpty()) error("No bikes found in that YAML file.")
+                garageRepo.importBikes(decoded)
+            }
+            refreshBikes()
+            _uiState.update { it.copy(statusToast = "Imported $importedCount bike(s) from YAML") }
+        }
+    }
+
     fun downloadGeminiNano() {
         viewModelScope.launch {
             try {
