@@ -156,6 +156,18 @@ fun SidewallApp(viewModel: SidewallViewModel = viewModel()) {
                 )
             }
 
+            state.showWelcome -> {
+                WelcomeScreen(
+                    bikeCount = state.bikes.size,
+                    onStartScan = { viewModel.dismissWelcome(openGarage = false) },
+                    onOpenGarage = { viewModel.dismissWelcome(openGarage = true) },
+                    onOpenSizingGuide = {
+                        viewModel.dismissWelcome(openGarage = false)
+                        activeHelpTab = HelpTab.SIZING_BASICS
+                    }
+                )
+            }
+
             state.showGarage -> {
                 GarageScreen(
                     bikes = state.bikes,
