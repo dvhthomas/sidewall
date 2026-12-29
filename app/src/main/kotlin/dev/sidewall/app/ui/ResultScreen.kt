@@ -36,7 +36,6 @@ import androidx.compose.material.icons.rounded.Badge
 import androidx.compose.material.icons.rounded.BookmarkAdd
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Warning
@@ -224,21 +223,16 @@ fun ResultScreen(
                             Icon(Icons.Rounded.Refresh, contentDescription = "Re-scan")
                         }
                     }
-                    IconButton(onClick = onGoHome) {
-                        Icon(androidx.compose.material.icons.Icons.Rounded.Home, contentDescription = "Home")
-                    }
-                    androidx.compose.material3.TextButton(
-                        onClick = onOpenSizingHelp,
-                        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface)
-                    ) {
+                    IconButton(onClick = onOpenSizingHelp) {
                         Icon(
                             Icons.AutoMirrored.Rounded.HelpOutline,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
+                            contentDescription = "Help"
                         )
-                        Spacer(Modifier.width(4.dp))
-                        Text("Help")
                     }
+                    HomePillButton(
+                        onClick = onGoHome,
+                        modifier = Modifier.padding(end = 8.dp)
+                    )
                 }
             )
         }

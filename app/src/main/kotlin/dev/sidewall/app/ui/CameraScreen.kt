@@ -48,7 +48,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.DirectionsBike
 import androidx.compose.material.icons.automirrored.rounded.HelpOutline
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CameraAlt
@@ -351,32 +350,11 @@ fun CameraScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.weight(1f, fill = false)
                 ) {
-                    Surface(
+                    HomePillButton(
                         onClick = onOpenGarage,
-                        modifier = Modifier.heightIn(min = 48.dp),
-                        shape = RoundedCornerShape(20.dp),
-                        color = Color(0xCC181A1F)
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                Icons.AutoMirrored.Rounded.DirectionsBike,
-                                contentDescription = null,
-                                tint = Color.White,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(Modifier.width(5.dp))
-                            Text(
-                                text = if (bikeCount > 0) "Bikes ($bikeCount)" else "Home",
-                                color = Color.White,
-                                style = MaterialTheme.typography.labelLarge,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
+                        label = if (bikeCount > 0) "Home ($bikeCount)" else "Home",
+                        modifier = Modifier.heightIn(min = 44.dp)
+                    )
 
                 }
 

@@ -37,6 +37,7 @@ fun SidewallApp(viewModel: SidewallViewModel = viewModel()) {
     var showEngineSheet by rememberSaveable { mutableStateOf(false) }
     var showManualDialog by rememberSaveable { mutableStateOf(false) }
     var activeHelpTab by rememberSaveable { mutableStateOf<HelpTab?>(null) }
+    var showSettings by rememberSaveable { mutableStateOf(false) }
     var showBackupRestore by rememberSaveable { mutableStateOf(false) }
     var showSaveBikeDialog by rememberSaveable { mutableStateOf(false) }
 
@@ -94,10 +95,11 @@ fun SidewallApp(viewModel: SidewallViewModel = viewModel()) {
 
         // Proper Android Back button / gesture navigation: Home (showGarage) is the root screen.
         BackHandler(
-            enabled = showBackupRestore || activeHelpTab != null || mechanicCard != null || state.selectedBikeId != null || analysis != null || !state.showGarage
+            enabled = showBackupRestore || showSettings || activeHelpTab != null || mechanicCard != null || state.selectedBikeId != null || analysis != null || !state.showGarage
         ) {
             when {
                 showBackupRestore -> showBackupRestore = false
+                showSettings -> showSettings = false
                 activeHelpTab != null -> activeHelpTab = null
                 mechanicCard != null -> viewModel.closeMechanicCard()
                 state.selectedBikeId != null -> viewModel.closeBikeDetail()
@@ -108,12 +110,20 @@ fun SidewallApp(viewModel: SidewallViewModel = viewModel()) {
 
         val selectedBike = state.selectedBikeId?.let { id -> state.bikes.firstOrNull { it.id == id } }
 
+        val goHome: () -> Unit = {
+            showBackupRestore = false
+            showSettings = false
+            activeHelpTab = null
+            viewModel.returnHome()
+        }
+
         when {
             showBackupRestore -> {
                 BackupRestoreScreen(
                     bikeCount = state.bikes.size,
                     statusToast = state.statusToast,
                     onBack = { showBackupRestore = false },
+                    onGoHome = goHome,
                     onExportFile = { yamlSaveLauncher.launch("sidewall-bikes.yaml") },
                     onShareText = { viewModel.shareGarageYaml() },
                     onImportFile = {
@@ -123,17 +133,17 @@ fun SidewallApp(viewModel: SidewallViewModel = viewModel()) {
                 )
             }
 
-            activeHelpTab != null -> {
-                SizingHelpScreen(
-                    onBack = { activeHelpTab = null },
-                    initialTab = activeHelpTab!!,
+            showSettings -> {
+                SettingsScreen(
                     selectedEngine = state.selectedEngine,
                     engineStatuses = state.engineStatuses,
                     activeModelLabel = state.selectedEngine.label,
                     downloadBanner = state.downloadBanner,
                     isDownloadingGeminiNano = state.isDownloadingGeminiNano,
                     sampleCount = state.sampleFixtures.size,
-                    onCheckWheelRim = { showManualDialog = true },
+                    onBack = { showSettings = false },
+                    onGoHome = goHome,
+                    onOpenBackupRestore = { showBackupRestore = true },
                     onSelectEngine = { viewModel.selectEngine(it) },
                     onDownloadGeminiNano = { viewModel.downloadGeminiNano() },
                     onOpenAdvancedEngine = {
@@ -141,10 +151,18 @@ fun SidewallApp(viewModel: SidewallViewModel = viewModel()) {
                         showEngineSheet = true
                     },
                     onOpenSamples = {
-                        activeHelpTab = null
+                        showSettings = false
                         showSamplesSheet = true
-                    },
-                    onOpenBackupRestore = { showBackupRestore = true }
+                    }
+                )
+            }
+
+            activeHelpTab != null -> {
+                SizingHelpScreen(
+                    onBack = { activeHelpTab = null },
+                    onGoHome = goHome,
+                    initialTab = activeHelpTab!!,
+                    onCheckWheelRim = { showManualDialog = true }
                 )
             }
 
@@ -201,7 +219,8 @@ fun SidewallApp(viewModel: SidewallViewModel = viewModel()) {
                         bikeCount = 0,
                         onStartScan = { viewModel.closeGarage() },
                         onOpenGarage = {},
-                        onOpenSizingGuide = { activeHelpTab = HelpTab.SIZING_BASICS }
+                        onOpenSizingGuide = { activeHelpTab = HelpTab.SIZING_BASICS },
+                        onOpenSettings = { showSettings = true }
                     )
                 } else {
                     GarageScreen(
@@ -211,6 +230,7 @@ fun SidewallApp(viewModel: SidewallViewModel = viewModel()) {
                         onBack = { viewModel.closeGarage() },
                         onOpenBike = { bike -> viewModel.openBikeDetail(bike.id) },
                         onOpenHelp = { activeHelpTab = HelpTab.SIZING_BASICS },
+                        onOpenSettings = { showSettings = true },
                         onShowMechanic = { bike, wheel -> viewModel.openMechanicFromBike(bike, wheel) },
                         onAddPhotoToBike = { bike, kind ->
                             viewModel.setPendingPhotoTarget(bike.id, kind)

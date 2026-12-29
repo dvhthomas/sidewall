@@ -24,12 +24,14 @@ import androidx.compose.material.icons.automirrored.rounded.HelpOutline
 import androidx.compose.material.icons.rounded.BookmarkAdd
 import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -58,7 +60,8 @@ fun WelcomeScreen(
     bikeCount: Int,
     onStartScan: () -> Unit,
     onOpenGarage: () -> Unit,
-    onOpenSizingGuide: () -> Unit
+    onOpenSizingGuide: () -> Unit,
+    onOpenSettings: () -> Unit = {}
 ) {
     val palette = SidewallTheme.palette
     val cardBorder = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
@@ -80,6 +83,9 @@ fun WelcomeScreen(
                         colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface)
                     ) {
                         Text("Help")
+                    }
+                    IconButton(onClick = onOpenSettings) {
+                        Icon(Icons.Rounded.Settings, contentDescription = "Settings")
                     }
                 }
             )

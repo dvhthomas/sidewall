@@ -26,11 +26,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.HelpOutline
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCopy
-import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Warning
@@ -145,14 +145,15 @@ fun ShowMechanicScreen(
                     }
                 },
                 actions = {
-                    IconButton(onClick = onGoHome) {
-                        Icon(androidx.compose.material.icons.Icons.Rounded.Home, contentDescription = "Home")
-                    }
-                    TextButton(
-                        onClick = onOpenHelp,
-                        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface)
-                    ) {
-                        Text("Help")
+                    HomePillButton(
+                        onClick = onGoHome,
+                        modifier = Modifier.padding(end = 4.dp)
+                    )
+                    IconButton(onClick = onOpenHelp) {
+                        Icon(
+                            Icons.AutoMirrored.Rounded.HelpOutline,
+                            contentDescription = "Help"
+                        )
                     }
                     if (savedBike != null && savedWheel != null) {
                         Box {

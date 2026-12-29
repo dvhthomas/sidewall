@@ -25,6 +25,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.HelpOutline
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.AddPhotoAlternate
 import androidx.compose.material.icons.rounded.Delete
@@ -117,11 +118,15 @@ fun BikeDetailScreen(
                     }
                 },
                 actions = {
-                    TextButton(
-                        onClick = onOpenHelp,
-                        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface)
-                    ) {
-                        Text("Help")
+                    HomePillButton(
+                        onClick = onBack,
+                        modifier = Modifier.padding(end = 2.dp)
+                    )
+                    IconButton(onClick = onOpenHelp) {
+                        Icon(
+                            Icons.AutoMirrored.Rounded.HelpOutline,
+                            contentDescription = "Help"
+                        )
                     }
                     IconButton(onClick = { showRenameDialog = true }) {
                         Icon(Icons.Rounded.Edit, contentDescription = "Rename ${bike.name}")

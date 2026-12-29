@@ -30,6 +30,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.DirectionsBike
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.CameraAlt
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -39,6 +40,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -78,6 +80,7 @@ fun GarageScreen(
     onBack: () -> Unit,
     onOpenBike: (BikeProfile) -> Unit = {},
     onOpenHelp: () -> Unit = {},
+    onOpenSettings: () -> Unit = {},
     onShowMechanic: (BikeProfile, WheelSpecRecord) -> Unit,
     onAddPhotoToBike: (BikeProfile, BikePhotoKind) -> Unit,
     onExportSample: (BikeProfile, BikePhotoRecord) -> Unit,
@@ -102,6 +105,9 @@ fun GarageScreen(
                         colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface)
                     ) {
                         Text("Help")
+                    }
+                    IconButton(onClick = onOpenSettings) {
+                        Icon(Icons.Rounded.Settings, contentDescription = "Settings")
                     }
                 }
             )

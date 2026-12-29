@@ -54,6 +54,7 @@ fun BackupRestoreScreen(
     bikeCount: Int,
     statusToast: String?,
     onBack: () -> Unit,
+    onGoHome: () -> Unit = onBack,
     onExportFile: () -> Unit,
     onShareText: () -> Unit,
     onImportFile: () -> Unit,
@@ -78,6 +79,12 @@ fun BackupRestoreScreen(
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
                     }
+                },
+                actions = {
+                    HomePillButton(
+                        onClick = onGoHome,
+                        modifier = Modifier.padding(end = 8.dp)
+                    )
                 }
             )
         }

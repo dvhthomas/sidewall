@@ -326,7 +326,7 @@ class ScreenPreviewRenderTest {
                 SizingHelpScreen(onBack = {}, initialTab = HelpTab.SIZING_BASICS)
             }
         }
-        composeRule.onNodeWithText("Help & Info").assertIsDisplayed()
+        composeRule.onNodeWithText("Help").assertIsDisplayed()
         Thread.sleep(250)
         composeRule.waitForIdle()
         captureScreen("08-help-sizing-basics.png")

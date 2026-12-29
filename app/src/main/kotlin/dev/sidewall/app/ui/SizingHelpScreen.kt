@@ -19,23 +19,17 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
-import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.Straighten
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
@@ -43,7 +37,6 @@ import androidx.compose.material3.TabRow
 import androidx.compose.material3.TabRowDefaults
 import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -67,10 +60,6 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import dev.sidewall.app.BuildConfig
-import dev.sidewall.app.ai.EngineAvailability
-import dev.sidewall.app.ai.EngineStatus
-import dev.sidewall.app.ai.ReaderEngine
 import dev.sidewall.core.FieldGuidance
 import dev.sidewall.core.GuideCategory
 import dev.sidewall.core.SizingBasicsGuide
@@ -78,27 +67,16 @@ import dev.sidewall.core.SizingGuideTopic
 
 enum class HelpTab(val title: String) {
     HOW_TO_SCAN("How to Scan"),
-    SIZING_BASICS("Sizing Basics"),
-    APP_INFO("App Info")
+    SIZING_BASICS("Sizing Basics")
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SizingHelpScreen(
     onBack: () -> Unit,
+    onGoHome: () -> Unit = onBack,
     initialTab: HelpTab = HelpTab.SIZING_BASICS,
-    selectedEngine: ReaderEngine = ReaderEngine.AUTO,
-    engineStatuses: List<EngineStatus> = emptyList(),
-    activeModelLabel: String = "Auto (Pixel Gemini Nano · On-device OCR)",
-    downloadBanner: String? = null,
-    isDownloadingGeminiNano: Boolean = false,
-    sampleCount: Int = 14,
-    onCheckWheelRim: (() -> Unit)? = null,
-    onSelectEngine: ((ReaderEngine) -> Unit)? = null,
-    onDownloadGeminiNano: (() -> Unit)? = null,
-    onOpenAdvancedEngine: (() -> Unit)? = null,
-    onOpenSamples: (() -> Unit)? = null,
-    onOpenBackupRestore: (() -> Unit)? = null
+    onCheckWheelRim: (() -> Unit)? = null
 ) {
     var selectedTab by rememberSaveable(initialTab) { mutableIntStateOf(initialTab.ordinal) }
 
@@ -108,11 +86,17 @@ fun SizingHelpScreen(
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.background
                 ),
-                title = { Text("Help & Info") },
+                title = { Text("Help") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
                     }
+                },
+                actions = {
+                    HomePillButton(
+                        onClick = onGoHome,
+                        modifier = Modifier.padding(end = 8.dp)
+                    )
                 }
             )
         }
@@ -160,19 +144,6 @@ fun SizingHelpScreen(
                             onBack = onBack
                         )
                         HelpTab.SIZING_BASICS -> SizingBasicsContent()
-                        HelpTab.APP_INFO -> AppInfoContent(
-                            selectedEngine = selectedEngine,
-                            engineStatuses = engineStatuses,
-                            activeModelLabel = activeModelLabel,
-                            downloadBanner = downloadBanner,
-                            isDownloadingGeminiNano = isDownloadingGeminiNano,
-                            sampleCount = sampleCount,
-                            onSelectEngine = onSelectEngine,
-                            onDownloadGeminiNano = onDownloadGeminiNano,
-                            onOpenAdvancedEngine = onOpenAdvancedEngine,
-                            onOpenSamples = onOpenSamples,
-                            onOpenBackupRestore = onOpenBackupRestore
-                        )
                     }
                     Spacer(Modifier.height(24.dp))
                 }
@@ -348,282 +319,6 @@ private fun SizingBasicsContent() {
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
-    }
-}
-
-@Composable
-private fun AppInfoContent(
-    selectedEngine: ReaderEngine,
-    engineStatuses: List<EngineStatus>,
-    activeModelLabel: String,
-    downloadBanner: String?,
-    isDownloadingGeminiNano: Boolean,
-    sampleCount: Int,
-    onSelectEngine: ((ReaderEngine) -> Unit)?,
-    onDownloadGeminiNano: (() -> Unit)?,
-    onOpenAdvancedEngine: (() -> Unit)?,
-    onOpenSamples: (() -> Unit)?,
-    onOpenBackupRestore: (() -> Unit)?
-) {
-    val cardBorder = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-    val neutralOutlined = ButtonDefaults.outlinedButtonColors(
-        contentColor = MaterialTheme.colorScheme.onSurface
-    )
-    val geminiStatus = engineStatuses.firstOrNull { it.engine == ReaderEngine.GEMINI_NANO }
-    val isGeminiDownloading = isDownloadingGeminiNano ||
-        geminiStatus?.availability == EngineAvailability.DOWNLOADING
-
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = cardBorder,
-        shape = RoundedCornerShape(16.dp),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Text(
-                text = "About Sidewall",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold
-            )
-            AppInfoRow("Version", BuildConfig.VERSION_NAME)
-            AppInfoRow("Active AI reader", activeModelLabel)
-            AppInfoRow("License", "MIT License (Open Source)")
-            AppInfoRow("Privacy", "100% offline · No internet permission")
-            AppInfoRow("Account", "None required")
-        }
-    }
-
-    if (onOpenBackupRestore != null) {
-        Card(
-            onClick = onOpenBackupRestore,
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            border = cardBorder,
-            shape = RoundedCornerShape(16.dp),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(
-                    text = "Backup & Restore",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-    }
-
-    if (onOpenAdvancedEngine != null) {
-        Card(
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            border = cardBorder,
-            shape = RoundedCornerShape(16.dp),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.AutoAwesome,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Text(
-                        text = "On-Device AI Reader",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-                Text(
-                    text = "Power-user option: choose which local AI engine reads faint or raised rubber sidewall markings—always 100% offline on your phone.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-
-                when {
-                    isGeminiDownloading -> {
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = MaterialTheme.colorScheme.primaryContainer,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(12.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Text(
-                                    text = "Downloading Gemini Nano",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer
-                                )
-                                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                                Text(
-                                    text = downloadBanner ?: "Downloading Gemini Nano via Android AICore...",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    fontWeight = FontWeight.Medium,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer
-                                )
-                                Text(
-                                    text = "Android AICore downloads the model on-device (usually on Wi-Fi). You can keep using Sidewall while it finishes.",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer
-                                )
-                            }
-                        }
-                    }
-                    geminiStatus?.availability == EngineAvailability.AVAILABLE && selectedEngine != ReaderEngine.GEMINI_NANO && onSelectEngine != null -> {
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = MaterialTheme.colorScheme.primaryContainer,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(12.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Text(
-                                    text = "Built-in Gemini Nano available on this phone",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer
-                                )
-                                Text(
-                                    text = "Your phone already has Gemini Nano built in. It reads dark, muddy, or low-contrast tire text more accurately than standard scanning.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer
-                                )
-                                Button(
-                                    onClick = { onSelectEngine(ReaderEngine.GEMINI_NANO) },
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Text("Switch to Built-in Gemini Nano")
-                                }
-                            }
-                        }
-                    }
-                    geminiStatus?.availability == EngineAvailability.DOWNLOADABLE && onDownloadGeminiNano != null -> {
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = MaterialTheme.colorScheme.primaryContainer,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(12.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Text(
-                                    text = "Upgrade to built-in Gemini Nano",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer
-                                )
-                                Text(
-                                    text = "Your Pixel supports on-device Gemini Nano via AICore for sharper reading on worn black-on-black tires.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer
-                                )
-                                Button(
-                                    onClick = onDownloadGeminiNano,
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Text("Enable Gemini Nano")
-                                }
-                            }
-                        }
-                    }
-                    geminiStatus?.availability == EngineAvailability.AVAILABLE -> {
-                        Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = SidewallTheme.palette.confirmedBg,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(
-                                text = "Using your phone's built-in Gemini Nano for best accuracy on faint tire markings.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = SidewallTheme.palette.confirmedInk,
-                                modifier = Modifier.padding(10.dp)
-                            )
-                        }
-                    }
-                }
-
-                if (!isGeminiDownloading && !downloadBanner.isNullOrBlank()) {
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = MaterialTheme.colorScheme.secondaryContainer,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(
-                            text = downloadBanner,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer,
-                            modifier = Modifier.padding(10.dp)
-                        )
-                    }
-                }
-
-                OutlinedButton(
-                    onClick = onOpenAdvancedEngine,
-                    colors = neutralOutlined,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text("Choose AI Engine or Import Model")
-                }
-
-                if (onOpenSamples != null) {
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    TextButton(
-                        onClick = onOpenSamples,
-                        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text("Try built-in sample tire photos ($sampleCount)")
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun AppInfoRow(label: String, value: String) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.Top
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Spacer(Modifier.width(12.dp))
-        Text(
-            text = value,
-            style = MaterialTheme.typography.bodySmall,
-            fontWeight = FontWeight.Medium,
-            color = MaterialTheme.colorScheme.onSurface
-        )
     }
 }
 
