@@ -50,7 +50,7 @@ object MechanicCardFormatter {
         val replacementMin = (tire.widthMm - 3).coerceAtLeast(18)
         val replacementMax = tire.widthMm + 3
         val replacementGuidance =
-            "Match ISO ${tire.bsdMm} mm rim (${labels.wheelClass}); similar replacement widths: ${replacementMin}–${replacementMax} mm."
+            "Fits ${tire.bsdMm} mm wheels (${labels.wheelClass}); similar replacement widths: ${replacementMin}–${replacementMax} mm."
 
         val query = buildShoppingQuery(sizeToken = primaryTube, valveType = valveType)
 
