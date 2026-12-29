@@ -144,6 +144,7 @@ fun SidewallApp(viewModel: SidewallViewModel = viewModel()) {
                     statusToast = state.statusToast,
                     onBack = { viewModel.closeBikeDetail() },
                     onRenameBike = { newName -> viewModel.renameBike(selectedBike.id, newName) },
+                    onUpdateFrameClearance = { gapMm -> viewModel.updateFrameClearance(selectedBike.id, gapMm) },
                     onDeleteBike = { viewModel.deleteBike(selectedBike.id) },
                     onShowMechanic = { wheel -> viewModel.openMechanicFromBike(selectedBike, wheel) },
                     onAddPhoto = { kind ->

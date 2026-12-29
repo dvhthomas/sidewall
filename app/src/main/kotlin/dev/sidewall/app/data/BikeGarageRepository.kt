@@ -5,6 +5,7 @@ import dev.sidewall.core.BikePhotoKind
 import dev.sidewall.core.BikePhotoRecord
 import dev.sidewall.core.BikeProfile
 import dev.sidewall.core.GarageNaming
+import dev.sidewall.core.TireClearanceCalculator
 import dev.sidewall.core.WheelPosition
 import dev.sidewall.core.WheelSpecRecord
 import kotlinx.serialization.json.Json
@@ -37,6 +38,7 @@ interface BikeGarageStore {
     ): BikeProfile?
 
     fun renameBike(bikeId: String, newName: String): BikeProfile?
+    fun updateFrameClearance(bikeId: String, maxFrameClearanceMm: Int?): BikeProfile?
     fun deleteBike(bikeId: String): Boolean
     fun renameWheel(bikeId: String, wheelId: String, newLabel: String): BikeProfile?
     fun deleteWheel(bikeId: String, wheelId: String): BikeProfile?
@@ -110,6 +112,7 @@ class LocalBikeGarageRepository(
             id = targetId,
             name = trimmedName,
             notes = notes.ifBlank { existing?.notes.orEmpty() },
+            maxFrameClearanceMm = existing?.maxFrameClearanceMm,
             wheels = updatedWheels,
             photos = updatedPhotos,
             createdAtEpochMs = existing?.createdAtEpochMs ?: now,
@@ -149,6 +152,16 @@ class LocalBikeGarageRepository(
         val snapshot = loadSnapshot()
         val existing = snapshot.bikes.firstOrNull { it.id == bikeId } ?: return null
         val updated = existing.copy(name = clean, updatedAtEpochMs = clock())
+        persistSnapshot(snapshot.copy(bikes = snapshot.bikes.map { if (it.id == bikeId) updated else it }))
+        return updated
+    }
+
+    @Synchronized
+    override fun updateFrameClearance(bikeId: String, maxFrameClearanceMm: Int?): BikeProfile? {
+        val snapshot = loadSnapshot()
+        val existing = snapshot.bikes.firstOrNull { it.id == bikeId } ?: return null
+        val normalized = TireClearanceCalculator.evaluate(maxFrameClearanceMm)?.measuredGapMm
+        val updated = existing.copy(maxFrameClearanceMm = normalized, updatedAtEpochMs = clock())
         persistSnapshot(snapshot.copy(bikes = snapshot.bikes.map { if (it.id == bikeId) updated else it }))
         return updated
     }

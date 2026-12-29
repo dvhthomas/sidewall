@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -60,11 +61,13 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.sidewall.core.BikePhotoKind
 import dev.sidewall.core.BikePhotoRecord
 import dev.sidewall.core.BikeProfile
+import dev.sidewall.core.TireClearanceCalculator
 import dev.sidewall.core.WheelSpecRecord
 import java.io.File
 
@@ -79,11 +82,13 @@ fun BikeDetailScreen(
     onDeleteBike: () -> Unit,
     onShowMechanic: (WheelSpecRecord) -> Unit,
     onAddPhoto: (BikePhotoKind) -> Unit,
-    onExportSample: (BikePhotoRecord) -> Unit
+    onExportSample: (BikePhotoRecord) -> Unit,
+    onUpdateFrameClearance: (Int?) -> Unit = {}
 ) {
     var showRenameDialog by rememberSaveable(bike.id) { mutableStateOf(false) }
     var showDeleteDialog by rememberSaveable(bike.id) { mutableStateOf(false) }
     var showPhotoKindDialog by rememberSaveable(bike.id) { mutableStateOf(false) }
+    var showClearanceDialog by rememberSaveable(bike.id) { mutableStateOf(false) }
     var zoomedPhotoIndex by rememberSaveable(bike.id) { mutableStateOf<Int?>(null) }
 
     val cardBorder = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
@@ -213,6 +218,57 @@ fun BikeDetailScreen(
                                 }
                             }
                         }
+                    }
+                }
+            }
+
+            // Optional Frame & Fork Clearance measurement (caps rim-fit replacement tire widths)
+            Card(
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = cardBorder,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                val clearance = TireClearanceCalculator.evaluate(bike.maxFrameClearanceMm)
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Frame & Fork Clearance",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.weight(1f)
+                        )
+                        OutlinedButton(
+                            onClick = { showClearanceDialog = true },
+                            colors = neutralOutlined
+                        ) {
+                            Text(if (clearance != null) "Edit" else "Add")
+                        }
+                    }
+                    if (clearance != null) {
+                        Text(
+                            text = "${clearance.measuredGapMm} mm narrowest gap",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            text = "Max tire width: ~${clearance.maxDryTireWidthMm} mm (dry road/path) or ~${clearance.maxMudTireWidthMm} mm (gravel/mud).",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    } else {
+                        Text(
+                            text = "Optional: measure the narrowest gap between your fork blades or rear stays with a ruler so replacement tire recommendations stay within what fits your frame.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 }
             }
@@ -379,6 +435,64 @@ fun BikeDetailScreen(
             confirmButton = {},
             dismissButton = {
                 TextButton(onClick = { showPhotoKindDialog = false }) { Text("Cancel") }
+            }
+        )
+    }
+
+    if (showClearanceDialog) {
+        var draft by rememberSaveable(bike.id, bike.maxFrameClearanceMm) {
+            mutableStateOf(bike.maxFrameClearanceMm?.toString().orEmpty())
+        }
+        val parsed = draft.trim().toIntOrNull()
+        val isValid = parsed != null && parsed in TireClearanceCalculator.MIN_VALID_GAP_MM..TireClearanceCalculator.MAX_VALID_GAP_MM
+        AlertDialog(
+            onDismissRequest = { showClearanceDialog = false },
+            title = { Text("Frame & Fork Clearance") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "Measure the narrowest opening between your fork blades, chainstays, or brake calipers in millimeters.",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    OutlinedTextField(
+                        value = draft,
+                        onValueChange = { next ->
+                            if (next.length <= 3 && next.all { it.isDigit() }) {
+                                draft = next
+                            }
+                        },
+                        label = { Text("Narrowest gap (mm)") },
+                        placeholder = { Text("e.g. 46") },
+                        supportingText = {
+                            Text("Valid range: ${TireClearanceCalculator.MIN_VALID_GAP_MM}–${TireClearanceCalculator.MAX_VALID_GAP_MM} mm")
+                        },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    enabled = isValid,
+                    onClick = {
+                        onUpdateFrameClearance(parsed)
+                        showClearanceDialog = false
+                    }
+                ) { Text("Save") }
+            },
+            dismissButton = {
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (bike.maxFrameClearanceMm != null) {
+                        TextButton(
+                            onClick = {
+                                onUpdateFrameClearance(null)
+                                showClearanceDialog = false
+                            }
+                        ) { Text("Clear") }
+                    }
+                    TextButton(onClick = { showClearanceDialog = false }) { Text("Cancel") }
+                }
             }
         )
     }
