@@ -139,7 +139,7 @@ fun ValidationBenchSheet(
                                     Icon(
                                         if (row.passed) Icons.Rounded.CheckCircle else Icons.Rounded.Error,
                                         contentDescription = null,
-                                        tint = if (row.passed) Color(0xFF7CE89B) else Color(0xFFFFB4AB),
+                                        tint = if (row.passed) SidewallTheme.palette.confirmedInk else MaterialTheme.colorScheme.error,
                                         modifier = Modifier.size(20.dp)
                                     )
                                 }
@@ -156,7 +156,7 @@ fun ValidationBenchSheet(
                                 Text(
                                     text = "Got: ${row.actualIso ?: "No size"} (${row.latencyMs}ms) • \"${row.rawText}\"",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = if (row.passed) Color(0xFF7CE89B) else Color(0xFFFFB4AB)
+                                    color = if (row.passed) SidewallTheme.palette.confirmedInk else MaterialTheme.colorScheme.error
                                 )
                             }
                         }
@@ -169,17 +169,18 @@ fun ValidationBenchSheet(
 
 @Composable
 private fun DifficultyBadge(difficulty: String) {
-    val bg = when (difficulty) {
-        "EASY" -> Color(0xFF2E7D32)
-        "MEDIUM" -> Color(0xFF1565C0)
-        "HARD" -> Color(0xFFBF360C)
-        "VERY_HARD" -> Color(0xFFB71C1C)
-        else -> Color(0xFF546E7A)
+    val palette = SidewallTheme.palette
+    val (bg, ink) = when (difficulty) {
+        "EASY" -> palette.confirmedBg to palette.confirmedInk
+        "MEDIUM" -> palette.cardSubtle to palette.ink
+        "HARD" -> palette.cautionBg to palette.cautionInk
+        "VERY_HARD" -> palette.errorBg to palette.onErrorBg
+        else -> palette.cardSubtle to palette.inkMuted
     }
     Surface(shape = RoundedCornerShape(6.dp), color = bg) {
         Text(
             text = difficulty,
-            color = Color.White,
+            color = ink,
             style = MaterialTheme.typography.labelSmall,
             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
         )

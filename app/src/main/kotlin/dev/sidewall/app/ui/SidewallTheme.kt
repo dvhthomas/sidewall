@@ -23,62 +23,72 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
+import androidx.compose.material3.Typography
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+
 /**
- * Single source of truth for Sidewall's Material You theme.
+ * Single source of truth for Sidewall's disciplined color and typography system.
  *
- * On Android 12+ (including Pixel phones and Pixel Fold), colors dynamically follow
- * the user's Material You wallpaper theme in both Light and Dark mode. On older Android
- * versions (or when dynamicColor = false), Sidewall falls back to its calm paper-and-forest palette.
- * The primary accent color is reserved strictly for one primary call-to-action per view.
+ * Design rule (90 / 9 / 1):
+ * - 90% neutral architectural surfaces & charcoal ink (calm, high-legibility).
+ * - 9% subtle neutral tints for pills, chips, and secondary containers.
+ * - 1% single forest-emerald brand accent reserved strictly for primary actions,
+ *   active selections, and actionable inline links.
+ * - Semantic amber (caution) and crimson (error/destructive) appear ONLY when
+ *   communicating genuine warnings or errors.
  */
 @Immutable
 data class SidewallPalette(
-    val brand: Color = Color(0xFF177A52),
+    val brand: Color = Color(0xFF146C43),
     val onBrand: Color = Color.White,
-    val brandSoft: Color = Color(0xFFD6F3E5),
-    val onBrandSoft: Color = Color(0xFF0E3D28),
-    val canvas: Color = Color(0xFFFAF6EE),
+    val brandSoft: Color = Color(0xFFE6F4EC),
+    val onBrandSoft: Color = Color(0xFF0E452B),
+    val canvas: Color = Color(0xFFF7F7F5),
     val card: Color = Color(0xFFFFFFFF),
-    val cardSubtle: Color = Color(0xFFF3ECE0),
-    val ink: Color = Color(0xFF1C201E),
-    val inkMuted: Color = Color(0xFF5A625E),
-    val border: Color = Color(0xFFD8CEBC),
-    val borderSubtle: Color = Color(0xFFE9E1D2),
-    val confirmedBg: Color = Color(0xFFD8F5E6),
-    val confirmedInk: Color = Color(0xFF125C3C),
-    val cautionBg: Color = Color(0xFFFFF0C9),
-    val cautionInk: Color = Color(0xFF8A4B08),
-    val error: Color = Color(0xFFC03221),
+    val cardSubtle: Color = Color(0xFFEFEFEB),
+    val ink: Color = Color(0xFF181A19),
+    val inkMuted: Color = Color(0xFF5E6460),
+    val border: Color = Color(0xFFC9CEC9),
+    val borderSubtle: Color = Color(0xFFE4E6E3),
+    val confirmedBg: Color = Color(0xFFE6F4EC),
+    val confirmedInk: Color = Color(0xFF146C43),
+    val cautionBg: Color = Color(0xFFFEF3DC),
+    val cautionInk: Color = Color(0xFF8A5300),
+    val error: Color = Color(0xFFB92B27),
     val onError: Color = Color.White,
-    val errorBg: Color = Color(0xFFFCE9E6),
-    val onErrorBg: Color = Color(0xFF7D1A15),
-    val tireBadgeBg: Color = Color(0xFFDDF0FF),
-    val tireBadgeInk: Color = Color(0xFF145388),
-    val tubeBadgeBg: Color = Color(0xFFD8F5E6),
-    val tubeBadgeInk: Color = Color(0xFF125C3C),
-    val rimBadgeBg: Color = Color(0xFFFFEECD),
-    val rimBadgeInk: Color = Color(0xFF8A4B08),
-    val frameBadgeBg: Color = Color(0xFFFFE5DB),
-    val frameBadgeInk: Color = Color(0xFF9A3213),
-    val mediaBackdrop: Color = Color(0xFF151917),
-    val valveMetalDark: Color = Color(0xFF2C3440),
-    val valveMetalLight: Color = Color(0xFF6B7280),
-    val valveRim: Color = Color(0xFF9CA3AF),
-    val valveAccent: Color = Color(0xFF2B7AC2)
+    val errorBg: Color = Color(0xFFFBEAE9),
+    val onErrorBg: Color = Color(0xFF7A1B18),
+    // Part badges use uniform calm neutrals; icons + labels distinguish parts.
+    // Only INNER TUBE receives the subtle brand tint as the primary buying answer.
+    val tireBadgeBg: Color = Color(0xFFEFEFEB),
+    val tireBadgeInk: Color = Color(0xFF2B302D),
+    val tubeBadgeBg: Color = Color(0xFFE6F4EC),
+    val tubeBadgeInk: Color = Color(0xFF146C43),
+    val rimBadgeBg: Color = Color(0xFFEFEFEB),
+    val rimBadgeInk: Color = Color(0xFF2B302D),
+    val frameBadgeBg: Color = Color(0xFFEFEFEB),
+    val frameBadgeInk: Color = Color(0xFF2B302D),
+    val mediaBackdrop: Color = Color(0xFF141615),
+    val valveMetalDark: Color = Color(0xFF262A28),
+    val valveMetalLight: Color = Color(0xFF6B726E),
+    val valveRim: Color = Color(0xFF9CA39F),
+    val valveAccent: Color = Color(0xFF146C43)
 ) {
     fun toColorScheme(): ColorScheme = lightColorScheme(
         primary = brand,
         onPrimary = onBrand,
         primaryContainer = brandSoft,
         onPrimaryContainer = onBrandSoft,
-        secondary = Color(0xFF2B7AC2),
+        secondary = Color(0xFF47524D),
         onSecondary = Color.White,
-        secondaryContainer = Color(0xFFDDF0FF),
-        onSecondaryContainer = Color(0xFF103E66),
-        tertiary = Color(0xFFD95D39),
+        secondaryContainer = cardSubtle,
+        onSecondaryContainer = ink,
+        tertiary = Color(0xFF5C625F),
         onTertiary = Color.White,
-        tertiaryContainer = Color(0xFFFFE5DB),
-        onTertiaryContainer = Color(0xFF6B2009),
+        tertiaryContainer = Color(0xFFEAEAE5),
+        onTertiaryContainer = ink,
         background = canvas,
         onBackground = ink,
         surface = card,
@@ -94,68 +104,143 @@ data class SidewallPalette(
     )
 
     fun toDarkColorScheme(): ColorScheme = darkColorScheme(
-        primary = Color(0xFF7CE0B2),
-        onPrimary = Color(0xFF003822),
-        primaryContainer = Color(0xFF0E5336),
-        onPrimaryContainer = Color(0xFFA6F7CF),
-        secondary = Color(0xFF9CD4FF),
-        onSecondary = Color(0xFF0E3252),
-        secondaryContainer = Color(0xFF173552),
-        onSecondaryContainer = Color(0xFFD1ECFF),
-        tertiary = Color(0xFFFFB599),
-        onTertiary = Color(0xFF4F1A07),
-        tertiaryContainer = Color(0xFF4A2518),
-        onTertiaryContainer = Color(0xFFFFDBCC),
-        background = Color(0xFF111714),
-        onBackground = Color(0xFFE6EBE8),
-        surface = Color(0xFF1A221E),
-        onSurface = Color(0xFFE6EBE8),
-        surfaceVariant = Color(0xFF25302A),
-        onSurfaceVariant = Color(0xFFBFCBC4),
-        outline = Color(0xFF5A6961),
-        outlineVariant = Color(0xFF334039),
-        error = Color(0xFFFFB4AB),
-        onError = Color(0xFF690005),
-        errorContainer = Color(0xFF93000A),
-        onErrorContainer = Color(0xFFFFDAD6)
+        primary = Color(0xFF6ED6A3),
+        onPrimary = Color(0xFF003820),
+        primaryContainer = Color(0xFF133827),
+        onPrimaryContainer = Color(0xFFA7F0C9),
+        secondary = Color(0xFFB5BEB9),
+        onSecondary = Color(0xFF1F2522),
+        secondaryContainer = Color(0xFF242826),
+        onSecondaryContainer = Color(0xFFECEDEC),
+        tertiary = Color(0xFFA9B0AC),
+        onTertiary = Color(0xFF222724),
+        tertiaryContainer = Color(0xFF2A2F2C),
+        onTertiaryContainer = Color(0xFFE2E6E3),
+        background = Color(0xFF111312),
+        onBackground = Color(0xFFECEDEC),
+        surface = Color(0xFF1A1D1B),
+        onSurface = Color(0xFFECEDEC),
+        surfaceVariant = Color(0xFF242826),
+        onSurfaceVariant = Color(0xFF9EA5A0),
+        outline = Color(0xFF484F4B),
+        outlineVariant = Color(0xFF2C312E),
+        error = Color(0xFFF2B8B5),
+        onError = Color(0xFF601410),
+        errorContainer = Color(0xFF4A1918),
+        onErrorContainer = Color(0xFFFCE8E6)
     )
 }
 
 val DefaultSidewallPalette = SidewallPalette()
 
 val DarkSidewallPalette = SidewallPalette(
-    brand = Color(0xFF7CE0B2),
-    onBrand = Color(0xFF003822),
-    brandSoft = Color(0xFF0E5336),
-    onBrandSoft = Color(0xFFA6F7CF),
-    canvas = Color(0xFF111714),
-    card = Color(0xFF1A221E),
-    cardSubtle = Color(0xFF25302A),
-    ink = Color(0xFFE6EBE8),
-    inkMuted = Color(0xFFBFCBC4),
-    border = Color(0xFF5A6961),
-    borderSubtle = Color(0xFF334039),
-    confirmedBg = Color(0xFF153D2C),
-    confirmedInk = Color(0xFF9CEBC6),
-    cautionBg = Color(0xFF453112),
-    cautionInk = Color(0xFFFFDC8F),
-    error = Color(0xFFFFB4AB),
-    onError = Color(0xFF690005),
-    errorBg = Color(0xFF541414),
-    onErrorBg = Color(0xFFFFDAD6),
-    tireBadgeBg = Color(0xFF173552),
-    tireBadgeInk = Color(0xFFA8D8FF),
-    tubeBadgeBg = Color(0xFF153D2C),
-    tubeBadgeInk = Color(0xFF9CEBC6),
-    rimBadgeBg = Color(0xFF453112),
-    rimBadgeInk = Color(0xFFFFDC8F),
-    frameBadgeBg = Color(0xFF4A2518),
-    frameBadgeInk = Color(0xFFFFB599),
-    mediaBackdrop = Color(0xFF0C100E),
-    valveMetalDark = Color(0xFFD5DCE4),
-    valveMetalLight = Color(0xFF9CA3AF),
-    valveRim = Color(0xFF6B7280),
-    valveAccent = Color(0xFF8CC5EB)
+    brand = Color(0xFF6ED6A3),
+    onBrand = Color(0xFF003820),
+    brandSoft = Color(0xFF133827),
+    onBrandSoft = Color(0xFFA7F0C9),
+    canvas = Color(0xFF111312),
+    card = Color(0xFF1A1D1B),
+    cardSubtle = Color(0xFF242826),
+    ink = Color(0xFFECEDEC),
+    inkMuted = Color(0xFF9EA5A0),
+    border = Color(0xFF484F4B),
+    borderSubtle = Color(0xFF2C312E),
+    confirmedBg = Color(0xFF133827),
+    confirmedInk = Color(0xFF8CE0B8),
+    cautionBg = Color(0xFF3B2D12),
+    cautionInk = Color(0xFFF5C97B),
+    error = Color(0xFFF2B8B5),
+    onError = Color(0xFF601410),
+    errorBg = Color(0xFF4A1918),
+    onErrorBg = Color(0xFFFCE8E6),
+    tireBadgeBg = Color(0xFF242826),
+    tireBadgeInk = Color(0xFFD6DBD8),
+    tubeBadgeBg = Color(0xFF133827),
+    tubeBadgeInk = Color(0xFF8CE0B8),
+    rimBadgeBg = Color(0xFF242826),
+    rimBadgeInk = Color(0xFFD6DBD8),
+    frameBadgeBg = Color(0xFF242826),
+    frameBadgeInk = Color(0xFFD6DBD8),
+    mediaBackdrop = Color(0xFF0B0D0C),
+    valveMetalDark = Color(0xFFD5DCD8),
+    valveMetalLight = Color(0xFF9EA5A0),
+    valveRim = Color(0xFF6A726D),
+    valveAccent = Color(0xFF6ED6A3)
+)
+
+/**
+ * Purposeful typographic hierarchy:
+ * - Tight, high-clarity display/headlines for tire & inner tube sizes.
+ * - Calm, readable body copy with generous line height.
+ * - Crisp, slightly tracked eyebrow labels for structural metadata.
+ */
+val SidewallTypography = Typography(
+    headlineMedium = TextStyle(
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 26.sp,
+        lineHeight = 32.sp,
+        letterSpacing = (-0.3).sp
+    ),
+    headlineSmall = TextStyle(
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 22.sp,
+        lineHeight = 28.sp,
+        letterSpacing = (-0.2).sp
+    ),
+    titleLarge = TextStyle(
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 19.sp,
+        lineHeight = 25.sp,
+        letterSpacing = (-0.1).sp
+    ),
+    titleMedium = TextStyle(
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 16.sp,
+        lineHeight = 22.sp,
+        letterSpacing = 0.sp
+    ),
+    titleSmall = TextStyle(
+        fontWeight = FontWeight.Medium,
+        fontSize = 14.sp,
+        lineHeight = 20.sp,
+        letterSpacing = 0.sp
+    ),
+    bodyLarge = TextStyle(
+        fontWeight = FontWeight.Normal,
+        fontSize = 15.sp,
+        lineHeight = 22.sp,
+        letterSpacing = 0.sp
+    ),
+    bodyMedium = TextStyle(
+        fontWeight = FontWeight.Normal,
+        fontSize = 14.sp,
+        lineHeight = 20.sp,
+        letterSpacing = 0.sp
+    ),
+    bodySmall = TextStyle(
+        fontWeight = FontWeight.Normal,
+        fontSize = 12.sp,
+        lineHeight = 17.sp,
+        letterSpacing = 0.1.sp
+    ),
+    labelLarge = TextStyle(
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 14.sp,
+        lineHeight = 18.sp,
+        letterSpacing = 0.1.sp
+    ),
+    labelMedium = TextStyle(
+        fontWeight = FontWeight.Medium,
+        fontSize = 12.sp,
+        lineHeight = 16.sp,
+        letterSpacing = 0.3.sp
+    ),
+    labelSmall = TextStyle(
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 11.sp,
+        lineHeight = 14.sp,
+        letterSpacing = 0.6.sp
+    )
 )
 
 private fun SidewallPalette.harmonizedWith(scheme: ColorScheme): SidewallPalette = copy(
@@ -208,6 +293,7 @@ fun SidewallTheme(
     CompositionLocalProvider(LocalSidewallPalette provides effectivePalette) {
         MaterialTheme(
             colorScheme = colorScheme,
+            typography = SidewallTypography,
             content = content
         )
     }

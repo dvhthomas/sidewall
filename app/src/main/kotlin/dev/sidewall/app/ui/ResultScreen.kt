@@ -696,7 +696,6 @@ fun ResultScreen(
                             translationY = (1f - detailsReveal.value) * 20.dp.toPx()
                         }
                 ) {
-                    CardAccentRibbon(color = palette.brand)
                     Column(
                         modifier = Modifier.padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)

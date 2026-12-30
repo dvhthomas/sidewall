@@ -56,7 +56,6 @@ fun WelcomeScreen(
     onOpenSizingGuide: () -> Unit,
     onOpenSettings: () -> Unit = {}
 ) {
-    val palette = SidewallTheme.palette
     val cardBorder = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     val neutralOutlined = ButtonDefaults.outlinedButtonColors(
         contentColor = MaterialTheme.colorScheme.onSurface
@@ -120,7 +119,7 @@ fun WelcomeScreen(
                     )
                 }
 
-                // Compact visual 3-step strip — colorful bike-shop step cards
+                // Compact 3-step overview — calm neutral badges so the single CTA leads
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -129,8 +128,8 @@ fun WelcomeScreen(
                         icon = Icons.Rounded.CameraAlt,
                         title = "1. Scan",
                         subtitle = "Tire or rim",
-                        badgeBg = palette.tireBadgeBg,
-                        badgeInk = palette.tireBadgeInk,
+                        badgeBg = MaterialTheme.colorScheme.surfaceVariant,
+                        badgeInk = MaterialTheme.colorScheme.onSurface,
                         border = cardBorder,
                         modifier = Modifier.weight(1f)
                     )
@@ -138,8 +137,8 @@ fun WelcomeScreen(
                         icon = Icons.Rounded.CheckCircle,
                         title = "2. Match",
                         subtitle = "Tube & valve",
-                        badgeBg = palette.tubeBadgeBg,
-                        badgeInk = palette.tubeBadgeInk,
+                        badgeBg = MaterialTheme.colorScheme.surfaceVariant,
+                        badgeInk = MaterialTheme.colorScheme.onSurface,
                         border = cardBorder,
                         modifier = Modifier.weight(1f)
                     )
@@ -147,8 +146,8 @@ fun WelcomeScreen(
                         icon = Icons.Rounded.BookmarkAdd,
                         title = "3. Save",
                         subtitle = "Bikes & photos",
-                        badgeBg = palette.rimBadgeBg,
-                        badgeInk = palette.rimBadgeInk,
+                        badgeBg = MaterialTheme.colorScheme.surfaceVariant,
+                        badgeInk = MaterialTheme.colorScheme.onSurface,
                         border = cardBorder,
                         modifier = Modifier.weight(1f)
                     )

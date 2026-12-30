@@ -2,6 +2,9 @@
 
 Human-friendly summary of what changed in each release. This file is the single source of truth for GitHub Releases, Google Play "What's New", and the in-app **Settings → About → What's New** screen.
 
+## v0.9.19 — 2026-12-30
+- **Calm, purposeful color & typography system**: Replaced the competing multi-color badges, rainbow bike medallions, decorative card stripes, and tinted banners with a restrained architectural neutral palette and a single forest-emerald accent reserved strictly for primary actions, active selections, and actionable links (with amber and red used only for genuine cautions and errors). Added a unified typographic scale across every screen for crisp, effortless scanning.
+
 ## v0.9.18 — 2026-12-30
 - **Shop Online for inner tubes & replacement tires**: Tap **Shop Online** on your setup card to open a clean store picker with an **Inner Tube** / **Replacement Tire** toggle and a copyable search query. Stores are automatically ordered for your region (BikeTiresDirect, REI, Jenson USA, Universal Cycles in the US; BIKE24 & bike-components in Europe with native ETRTO & Schwalbe codes; Evans Cycles in the UK; plus Google Shopping, Amazon, and **Find a Local Bike Shop** on Maps).
 

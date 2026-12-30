@@ -713,7 +713,6 @@ private fun BikeProfileCard(
     onEditWheelValve: (WheelSpecRecord) -> Unit,
     onExportSample: (BikePhotoRecord) -> Unit
 ) {
-    val accent = rememberBikeAccent(bike.name, bike.id)
     Card(
         onClick = onOpenBike,
         shape = RoundedCornerShape(18.dp),
@@ -721,7 +720,6 @@ private fun BikeProfileCard(
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = Modifier.fillMaxWidth()
     ) {
-        CardAccentRibbon(color = accent.stripe)
         Column(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)

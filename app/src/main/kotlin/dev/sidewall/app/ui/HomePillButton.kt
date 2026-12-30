@@ -1,5 +1,6 @@
 package dev.sidewall.app.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
@@ -19,8 +20,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
 /**
- * Prominent Material You pill button for returning directly to Home (My Bikes)
- * from any sub-screen.
+ * Calm neutral navigation pill for returning directly to Home (My Bikes)
+ * from any sub-screen without competing visually with primary CTAs.
  */
 @Composable
 fun HomePillButton(
@@ -31,8 +32,9 @@ fun HomePillButton(
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(999.dp),
-        color = MaterialTheme.colorScheme.primaryContainer,
-        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        color = MaterialTheme.colorScheme.surface,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = modifier.heightIn(min = 36.dp)
     ) {
         Row(

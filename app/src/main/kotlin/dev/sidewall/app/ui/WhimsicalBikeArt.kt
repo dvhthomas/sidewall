@@ -10,8 +10,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -38,13 +36,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlin.math.PI
-import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * Playful, warm bike-shop accent colors picked smartly from a bike's name
- * (e.g., "Green public townie" -> Emerald) or deterministically from its ID.
+ * Calm, cohesive bike medallion theme derived from the app's neutral surface palette.
  */
 internal data class BikeAccentTheme(
     val container: Color,
@@ -54,38 +50,11 @@ internal data class BikeAccentTheme(
 
 @Composable
 internal fun rememberBikeAccent(bikeName: String, bikeId: String = bikeName): BikeAccentTheme {
-    val dark = isSystemInDarkTheme()
-    val lower = bikeName.lowercase()
-    val presets = if (dark) {
-        listOf(
-            BikeAccentTheme(Color(0xFF153D2C), Color(0xFF8CE8BE), Color(0xFF47C790)), // Meadow emerald
-            BikeAccentTheme(Color(0xFF173552), Color(0xFF9CD4FF), Color(0xFF4DA6F0)), // Sky touring blue
-            BikeAccentTheme(Color(0xFF4A2518), Color(0xFFFFB599), Color(0xFFE87A54)), // Sunset coral
-            BikeAccentTheme(Color(0xFF473411), Color(0xFFFFDC8F), Color(0xFFE8B23C)), // Marigold honey
-            BikeAccentTheme(Color(0xFF39234A), Color(0xFFE0B8FF), Color(0xFFB57AE8)), // Berry plum
-            BikeAccentTheme(Color(0xFF123B40), Color(0xFF8EE3EB), Color(0xFF3EB8C4))  // Coastal teal
-        )
-    } else {
-        listOf(
-            BikeAccentTheme(Color(0xFFD6F3E5), Color(0xFF11593A), Color(0xFF1B8A5A)), // Meadow emerald
-            BikeAccentTheme(Color(0xFFD9EEFF), Color(0xFF144E82), Color(0xFF2B7AC2)), // Sky touring blue
-            BikeAccentTheme(Color(0xFFFFE5DB), Color(0xFF9A3213), Color(0xFFD95D39)), // Sunset coral
-            BikeAccentTheme(Color(0xFFFFF0C9), Color(0xFF804B06), Color(0xFFE09F24)), // Marigold honey
-            BikeAccentTheme(Color(0xFFF1E2FF), Color(0xFF5D2785), Color(0xFF8E4EC6)), // Berry plum
-            BikeAccentTheme(Color(0xFFD6F4F7), Color(0xFF0E5660), Color(0xFF1F93A1))  // Coastal teal
-        )
-    }
-
-    val index = when {
-        listOf("green", "mint", "olive", "forest", "sage", "emerald").any { it in lower } -> 0
-        listOf("blue", "navy", "sky", "cobalt", "denim").any { it in lower } -> 1
-        listOf("red", "coral", "orange", "rust", "crimson", "terracotta").any { it in lower } -> 2
-        listOf("yellow", "gold", "honey", "mustard", "sun").any { it in lower } -> 3
-        listOf("purple", "plum", "violet", "pink", "lavender", "berry").any { it in lower } -> 4
-        listOf("teal", "turquoise", "aqua", "cyan").any { it in lower } -> 5
-        else -> abs((bikeId.ifBlank { bikeName }).hashCode()) % presets.size
-    }
-    return presets[index]
+    return BikeAccentTheme(
+        container = MaterialTheme.colorScheme.surfaceVariant,
+        ink = MaterialTheme.colorScheme.onSurface,
+        stripe = MaterialTheme.colorScheme.outlineVariant
+    )
 }
 
 @Composable
@@ -113,39 +82,23 @@ internal fun BikeAvatarMedallion(
 }
 
 /**
- * Crisp colorful top accent ribbon for featured bike-shop cards.
- */
-@Composable
-internal fun CardAccentRibbon(
-    color: Color,
-    modifier: Modifier = Modifier
-) {
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(5.dp)
-            .background(color)
-    )
-}
-
-/**
- * Charming illustrated townie/cruiser bicycle rolling along a sunlit dotted road
- * with gently spinning spoked wheels, warm sun, and front basket.
+ * Editorial line-art cruiser bicycle rolling along a quiet dotted road,
+ * restrained to the app's exact neutral + single forest-emerald accent palette.
  */
 @Composable
 internal fun WhimsicalCruiserIllustration(
     modifier: Modifier = Modifier
 ) {
     val dark = isSystemInDarkTheme()
-    val backdropColor = if (dark) Color(0xFF1A2822) else Color(0xFFFFF4DC)
-    val sunColor = if (dark) Color(0xFFE8B23C).copy(alpha = 0.30f) else Color(0xFFFFD670)
-    val cloudColor = if (dark) Color.White.copy(alpha = 0.08f) else Color.White.copy(alpha = 0.85f)
-    val roadColor = if (dark) Color(0xFF6B8579) else Color(0xFFC5B496)
-    val tireColor = if (dark) Color(0xFFE2EBE6) else Color(0xFF222926)
-    val rimColor = if (dark) Color(0xFF7CE0B2) else Color(0xFF1B8A5A)
-    val frameColor = if (dark) Color(0xFFFF9B7A) else Color(0xFFD95D39)
-    val saddleColor = if (dark) Color(0xFFE8B23C) else Color(0xFF8A4B08)
-    val basketColor = if (dark) Color(0xFFD4A754) else Color(0xFFC68A2E)
+    val backdropColor = MaterialTheme.colorScheme.surfaceVariant
+    val sunColor = MaterialTheme.colorScheme.primary.copy(alpha = if (dark) 0.18f else 0.14f)
+    val cloudColor = MaterialTheme.colorScheme.surface.copy(alpha = if (dark) 0.25f else 0.85f)
+    val roadColor = MaterialTheme.colorScheme.outline
+    val tireColor = MaterialTheme.colorScheme.onSurface
+    val rimColor = MaterialTheme.colorScheme.onSurfaceVariant
+    val frameColor = MaterialTheme.colorScheme.primary
+    val saddleColor = MaterialTheme.colorScheme.onSurface
+    val basketColor = MaterialTheme.colorScheme.onSurfaceVariant
 
     val transition = rememberInfiniteTransition(label = "bikeWheelSpin")
     val spinDeg by transition.animateFloat(
