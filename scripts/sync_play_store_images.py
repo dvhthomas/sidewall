@@ -287,9 +287,16 @@ def upload_changed_images(assets: dict[str, list[Path]]) -> None:
         for path in files:
             up_url = f"{upload_base}/edits/{edit_id}/listings/{LANGUAGE}/{image_type}?uploadType=media"
             up_headers = {**headers, "Content-Type": "image/png"}
-            with path.open("rb") as fh:
-                ur = requests.post(up_url, headers=up_headers, data=fh.read(), timeout=60)
-            ur.raise_for_status()
+            payload = path.read_bytes()
+            for attempt in range(1, 4):
+                ur = requests.post(up_url, headers=up_headers, data=payload, timeout=60)
+                if ur.status_code >= 500 and attempt < 3:
+                    print(f"    Transient HTTP {ur.status_code} uploading {path.name}; retrying ({attempt}/3)...")
+                    continue
+                if not ur.ok:
+                    print(f"ERROR uploading {path.name} (HTTP {ur.status_code}):\n{ur.text}", file=sys.stderr)
+                ur.raise_for_status()
+                break
             print(f"    Uploaded {path.name} ({path.stat().st_size // 1024} KB)")
 
     if any_changed:
