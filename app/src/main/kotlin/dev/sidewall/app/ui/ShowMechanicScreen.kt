@@ -52,6 +52,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -149,6 +150,7 @@ fun ShowMechanicScreen(
     onUpdateTireSize: ((String) -> Unit)? = null,
     onUpdateWheelRim: ((innerRimWidthMm: Int?, rimDepthMm: Int?) -> Unit)? = null,
     onScanRimPhoto: (() -> Unit)? = null,
+    onUpdateWheelClearance: ((Int?, Boolean) -> Unit)? = null,
     onUpdateFrameClearance: ((Int?) -> Unit)? = null,
     onFixSize: (() -> Unit)? = null,
     onDeleteWheel: (() -> Unit)? = null,
@@ -344,53 +346,6 @@ fun ShowMechanicScreen(
                             }
                         }
                     }
-
-                    // Compact 1-line Frame Clearance row (never a wall of text)
-                    if (onUpdateFrameClearance != null || card.frameClearanceSummary != null) {
-                        val clearanceText = savedBike.maxFrameClearanceMm?.let { gap ->
-                            val eval = TireClearanceCalculator.evaluate(gap)
-                            if (eval != null) "$gap mm gap · max ~${eval.maxDryTireWidthMm} mm tire" else "$gap mm gap"
-                        } ?: "Not measured"
-
-                        Surface(
-                            onClick = { if (onUpdateFrameClearance != null) showClearanceDialog = true },
-                            enabled = onUpdateFrameClearance != null,
-                            shape = RoundedCornerShape(14.dp),
-                            color = MaterialTheme.colorScheme.surface,
-                            border = cardBorder,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = "BIKE · FRAME CLEARANCE",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                    Text(
-                                        text = clearanceText,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
-                                }
-                                if (onUpdateFrameClearance != null) {
-                                    Text(
-                                        text = if (savedBike.maxFrameClearanceMm == null) "Add" else "Edit",
-                                        style = MaterialTheme.typography.labelLarge,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = MaterialTheme.colorScheme.primary
-                                    )
-                                }
-                            }
-                        }
-                    }
                 } else if (onSaveUnsavedToBike != null) {
                     // Quick 1-photo scan: subtle 1-line save bar
                     Surface(
@@ -539,6 +494,55 @@ fun ShowMechanicScreen(
                                     fontWeight = FontWeight.SemiBold,
                                     color = MaterialTheme.colorScheme.primary
                                 )
+                            }
+                        }
+
+                        val canEditClearance = onUpdateWheelClearance != null || onUpdateFrameClearance != null
+                        if (canEditClearance || card.maxFrameClearanceMm != null) {
+                            HorizontalDivider(
+                                modifier = Modifier.padding(vertical = 8.dp),
+                                color = MaterialTheme.colorScheme.outlineVariant
+                            )
+                            val clearanceLine = card.maxFrameClearanceMm?.let { gap ->
+                                val eval = TireClearanceCalculator.evaluate(gap, card.hasFendersOrRack)
+                                val fenderTag = if (card.hasFendersOrRack) " · fenders/rack" else ""
+                                if (eval != null) {
+                                    "$gap mm gap$fenderTag · max ~${eval.maxDryTireWidthMm} mm"
+                                } else {
+                                    "$gap mm gap$fenderTag"
+                                }
+                            } ?: "Not measured"
+
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .clickable(enabled = canEditClearance) { showClearanceDialog = true }
+                                    .padding(vertical = 6.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "Frame clearance (this wheel size)",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Text(
+                                        text = clearanceLine,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
+                                if (canEditClearance) {
+                                    Text(
+                                        text = if (card.maxFrameClearanceMm == null) "Add" else "Edit",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                }
                             }
                         }
                     }
@@ -1048,19 +1052,25 @@ fun ShowMechanicScreen(
         )
     }
 
-    if (showClearanceDialog && savedBike != null && onUpdateFrameClearance != null) {
-        var draft by rememberSaveable(savedBike.id, savedBike.maxFrameClearanceMm) {
-            mutableStateOf(savedBike.maxFrameClearanceMm?.toString().orEmpty())
+    if (showClearanceDialog && (onUpdateWheelClearance != null || onUpdateFrameClearance != null)) {
+        val initialGap = card.maxFrameClearanceMm
+        val initialFenders = card.hasFendersOrRack
+        var draft by rememberSaveable(savedWheel?.id, initialGap) {
+            mutableStateOf(initialGap?.toString().orEmpty())
+        }
+        var hasFenders by rememberSaveable(savedWheel?.id, initialFenders) {
+            mutableStateOf(initialFenders)
         }
         val parsed = draft.trim().toIntOrNull()
         val isValid = parsed != null && parsed in TireClearanceCalculator.MIN_VALID_GAP_MM..TireClearanceCalculator.MAX_VALID_GAP_MM
+        val previewEval = TireClearanceCalculator.evaluate(parsed, hasFenders)
         AlertDialog(
             onDismissRequest = { showClearanceDialog = false },
             title = { Text("Frame Clearance") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
-                        text = "Measure the narrowest gap between fork blades or rear stays in mm.",
+                        text = "Measure the narrowest inside gap where this wheel size sits (frame, fork, and inside fenders or rack stays if installed).",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -1070,10 +1080,24 @@ fun ShowMechanicScreen(
                             if (next.length <= 3 && next.all { it.isDigit() }) draft = next
                         },
                         label = { Text("Narrowest gap (mm)", maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                        placeholder = { Text("e.g. 46", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        placeholder = { Text("e.g. 64", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        supportingText = previewEval?.let { eval ->
+                            {
+                                Text("Up to ~${eval.maxDryTireWidthMm} mm (dry) · ~${eval.maxMudTireWidthMm} mm (mud)")
+                            }
+                        },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
+                    )
+                    FilterChip(
+                        selected = hasFenders,
+                        onClick = { hasFenders = !hasFenders },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                        ),
+                        label = { Text("Fenders or rack installed") }
                     )
                     if (onOpenClearanceHelp != null) {
                         Text(
@@ -1096,17 +1120,25 @@ fun ShowMechanicScreen(
                 Button(
                     enabled = isValid,
                     onClick = {
-                        onUpdateFrameClearance(parsed)
+                        if (onUpdateWheelClearance != null) {
+                            onUpdateWheelClearance(parsed, hasFenders)
+                        } else {
+                            onUpdateFrameClearance?.invoke(parsed)
+                        }
                         showClearanceDialog = false
                     }
                 ) { Text("Save") }
             },
             dismissButton = {
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    if (savedBike.maxFrameClearanceMm != null) {
+                    if (initialGap != null) {
                         TextButton(
                             onClick = {
-                                onUpdateFrameClearance(null)
+                                if (onUpdateWheelClearance != null) {
+                                    onUpdateWheelClearance(null, false)
+                                } else {
+                                    onUpdateFrameClearance?.invoke(null)
+                                }
                                 showClearanceDialog = false
                             }
                         ) { Text("Clear") }

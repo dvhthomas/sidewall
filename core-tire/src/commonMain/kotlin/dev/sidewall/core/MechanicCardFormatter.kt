@@ -26,7 +26,8 @@ data class MechanicCardModel(
     val innerRimWidthMm: Int? = null,
     val rimDepthMm: Int? = null,
     val preferredStemLengthMm: Int? = null,
-    val maxFrameClearanceMm: Int? = null
+    val maxFrameClearanceMm: Int? = null,
+    val hasFendersOrRack: Boolean = false
 )
 
 /**
@@ -303,7 +304,12 @@ object MechanicCardFormatter {
             rimDepthMm = wheel.rimDepthMm,
             preferredStemLengthMm = wheel.preferredStemLengthMm
         ).copy(widthConfirmed = wheel.widthConfirmed)
-        return applyFrameClearance(applySavedPressure(base, wheel.pressureSummary, preferredSystem), bike.maxFrameClearanceMm)
+        val effectiveGapMm = wheel.maxFrameClearanceMm ?: bike.maxFrameClearanceMm
+        return applyFrameClearance(
+            card = applySavedPressure(base, wheel.pressureSummary, preferredSystem),
+            maxFrameClearanceMm = effectiveGapMm,
+            hasFendersOrRack = wheel.hasFendersOrRack
+        )
     }
 
     /**
@@ -359,15 +365,20 @@ object MechanicCardFormatter {
         return parts.joinToString("\n").ifBlank { null }
     }
 
-    private fun applyFrameClearance(card: MechanicCardModel, maxFrameClearanceMm: Int?): MechanicCardModel {
-        val eval = TireClearanceCalculator.evaluate(maxFrameClearanceMm) ?: return card
-        val sentence = TireClearanceCalculator.summarySentence(eval.measuredGapMm) ?: return card
+    private fun applyFrameClearance(
+        card: MechanicCardModel,
+        maxFrameClearanceMm: Int?,
+        hasFendersOrRack: Boolean = false
+    ): MechanicCardModel {
+        val eval = TireClearanceCalculator.evaluate(maxFrameClearanceMm, hasFendersOrRack) ?: return card
+        val sentence = TireClearanceCalculator.summarySentence(eval.measuredGapMm, eval.hasFendersOrRack) ?: return card
         val combinedGuidance = listOfNotNull(
             card.rimSummary?.takeIf { it.isNotBlank() },
             sentence
         ).joinToString("\n")
         return card.copy(
             maxFrameClearanceMm = eval.measuredGapMm,
+            hasFendersOrRack = eval.hasFendersOrRack,
             frameClearanceSummary = sentence,
             replacementTireGuidance = combinedGuidance,
             shopChecklistLines = card.shopChecklistLines + sentence

@@ -1198,11 +1198,49 @@ class SidewallViewModel(application: Application) : AndroidViewModel(application
                         }
                         wheel?.let {
                             MechanicCardFormatter.fromBikeWheel(
-                                updated,
-                                it,
+                                bike = updated,
+                                wheel = it,
                                 preferredSystem = state.preferredMeasurementSystem
                             )
                         } ?: state.activeMechanicCard
+                    } else {
+                        state.activeMechanicCard
+                    }
+                    state.copy(activeMechanicCard = nextCard, statusToast = toast)
+                }
+            }
+        }
+    }
+
+    fun updateWheelClearance(
+        bikeId: String,
+        wheelId: String,
+        maxFrameClearanceMm: Int?,
+        hasFendersOrRack: Boolean
+    ) {
+        launchGuarded("Could not update wheelset clearance") {
+            val updated = withContext(Dispatchers.IO) {
+                garageRepo.updateWheelClearance(bikeId, wheelId, maxFrameClearanceMm, hasFendersOrRack)
+            }
+            refreshBikes()
+            if (updated != null) {
+                val wheel = updated.wheels.firstOrNull { w ->
+                    val key = w.id.ifBlank { "${w.position.name}_${w.sourceMarking}" }
+                    key == wheelId || w.id == wheelId
+                }
+                val toast = if (wheel?.maxFrameClearanceMm != null) {
+                    val fenderTag = if (wheel.hasFendersOrRack) " (with fenders/rack)" else ""
+                    "Saved ${wheel.maxFrameClearanceMm} mm clearance$fenderTag"
+                } else {
+                    "Cleared wheelset clearance"
+                }
+                _uiState.update { state ->
+                    val nextCard = if (state.activeMechanicBikeId == bikeId && wheel != null) {
+                        MechanicCardFormatter.fromBikeWheel(
+                            bike = updated,
+                            wheel = wheel,
+                            preferredSystem = state.preferredMeasurementSystem
+                        )
                     } else {
                         state.activeMechanicCard
                     }

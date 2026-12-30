@@ -124,6 +124,8 @@ data class WheelSpecRecord(
     val innerRimWidthMm: Int? = null,
     val rimDepthMm: Int? = null,
     val preferredStemLengthMm: Int? = null,
+    val maxFrameClearanceMm: Int? = null,
+    val hasFendersOrRack: Boolean = false,
     val widthConfirmed: Boolean = true,
     val sourceMarking: String,
     val valveType: ValveType = ValveType.UNKNOWN,

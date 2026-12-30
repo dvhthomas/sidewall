@@ -178,6 +178,24 @@ object GarageStateEngine {
         )
     }
 
+    fun updateWheelClearance(
+        snapshot: BikeGarageSnapshot,
+        bikeId: String,
+        wheelId: String,
+        maxFrameClearanceMm: Int?,
+        hasFendersOrRack: Boolean = false,
+        nowEpochMs: Long,
+        idGenerator: () -> String = { "" }
+    ): GarageMutationResult? {
+        val normalized = TireClearanceCalculator.evaluate(maxFrameClearanceMm)?.measuredGapMm
+        return updateWheel(snapshot, bikeId, wheelId, nowEpochMs, idGenerator) { wheel ->
+            wheel.copy(
+                maxFrameClearanceMm = normalized,
+                hasFendersOrRack = if (normalized != null) hasFendersOrRack else false
+            )
+        }
+    }
+
     fun deleteBike(
         snapshot: BikeGarageSnapshot,
         bikeId: String

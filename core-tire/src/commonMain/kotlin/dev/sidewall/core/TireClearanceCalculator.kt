@@ -14,7 +14,8 @@ enum class ClearanceUnit(val shortLabel: String) {
 data class FrameClearanceResult(
     val measuredGapMm: Int,
     val maxDryTireWidthMm: Int,
-    val maxMudTireWidthMm: Int
+    val maxMudTireWidthMm: Int,
+    val hasFendersOrRack: Boolean = false
 )
 
 object TireClearanceCalculator {
@@ -78,7 +79,7 @@ object TireClearanceCalculator {
         return cleaned.toDoubleOrNull()
     }
 
-    fun evaluate(measuredGapMm: Int?): FrameClearanceResult? {
+    fun evaluate(measuredGapMm: Int?, hasFendersOrRack: Boolean = false): FrameClearanceResult? {
         if (measuredGapMm == null || measuredGapMm !in MIN_VALID_GAP_MM..MAX_VALID_GAP_MM) {
             return null
         }
@@ -87,12 +88,13 @@ object TireClearanceCalculator {
         return FrameClearanceResult(
             measuredGapMm = measuredGapMm,
             maxDryTireWidthMm = dryMax,
-            maxMudTireWidthMm = mudMax
+            maxMudTireWidthMm = mudMax,
+            hasFendersOrRack = hasFendersOrRack
         )
     }
 
     /**
-     * Intersects a rim's recommended tire width range with the bike's measured frame clearance.
+     * Intersects a rim's recommended tire width range with the wheelset's measured frame clearance.
      * Returns null if the frame gap is narrower than the rim's minimum safe tire width.
      */
     fun effectiveWidthRange(
@@ -105,8 +107,9 @@ object TireClearanceCalculator {
         return rimRecommendedRangeMm.first..cappedMax
     }
 
-    fun summarySentence(measuredGapMm: Int?): String? {
-        val c = evaluate(measuredGapMm) ?: return null
-        return "Frame/fork gap ${c.measuredGapMm} mm → up to ~${c.maxDryTireWidthMm} mm tires (dry) or ~${c.maxMudTireWidthMm} mm (gravel/mud)."
+    fun summarySentence(measuredGapMm: Int?, hasFendersOrRack: Boolean = false): String? {
+        val c = evaluate(measuredGapMm, hasFendersOrRack) ?: return null
+        val fenderNote = if (c.hasFendersOrRack) " (with fenders/rack)" else ""
+        return "Frame/fork gap ${c.measuredGapMm} mm$fenderNote → up to ~${c.maxDryTireWidthMm} mm tires (dry) or ~${c.maxMudTireWidthMm} mm (gravel/mud)."
     }
 }

@@ -198,6 +198,12 @@ object GarageSearchEngine {
             wheel.innerRimWidthMm?.let { rim ->
                 append("$rim ${rim}mm ${wheel.bsdMm}x$rim ${wheel.bsdMm}-$rim rim ")
             }
+            wheel.maxFrameClearanceMm?.let { gap ->
+                append("$gap ${gap}mm $gap mm frame fork clearance ")
+            }
+            if (wheel.hasFendersOrRack) {
+                append("fenders mudguards rack ")
+            }
             append(normalize(wheel.sourceMarking)).append(' ')
             append(normalize(wheel.valveType.displayName)).append(' ')
             append(normalize(wheel.valveType.searchTerm)).append(' ')

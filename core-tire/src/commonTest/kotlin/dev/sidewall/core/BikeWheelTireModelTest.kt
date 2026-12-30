@@ -372,4 +372,68 @@ class BikeWheelTireModelTest {
         assertEquals(WheelPosition.REAR, decoded.tires[1].position)
         assertFalse(decoded.tires[1].isMounted)
     }
+
+    @Test
+    fun `stores independent frame clearance and fenders per wheelset for different wheel sizes`() {
+        val wheel650b = WheelSpecRecord(
+            id = "w-650b",
+            label = "27.5\" touring",
+            position = WheelPosition.BOTH,
+            etrtoWidthMm = 65,
+            bsdMm = 584,
+            sourceMarking = "65-584",
+            valveType = ValveType.PRESTA
+        )
+        val wheel700c = WheelSpecRecord(
+            id = "w-700c",
+            label = "29\" / 700c road",
+            position = WheelPosition.BOTH,
+            etrtoWidthMm = 55,
+            bsdMm = 622,
+            sourceMarking = "55-622",
+            valveType = ValveType.PRESTA
+        )
+        val initial = BikeGarageSnapshot(
+            bikes = listOf(
+                BikeProfile(
+                    id = "b-koga",
+                    name = "KOGA WorldTraveller",
+                    wheels = listOf(wheel650b, wheel700c),
+                    createdAtEpochMs = 1L,
+                    updatedAtEpochMs = 1L
+                )
+            )
+        )
+
+        val step1 = GarageStateEngine.updateWheelClearance(
+            snapshot = initial,
+            bikeId = "b-koga",
+            wheelId = "w-650b",
+            maxFrameClearanceMm = 80,
+            hasFendersOrRack = true,
+            nowEpochMs = 2L
+        )!!
+        val step2 = GarageStateEngine.updateWheelClearance(
+            snapshot = step1.snapshot,
+            bikeId = "b-koga",
+            wheelId = "w-700c",
+            maxFrameClearanceMm = 64,
+            hasFendersOrRack = true,
+            nowEpochMs = 3L
+        )!!
+
+        val bike = step2.bike
+        val card650b = MechanicCardFormatter.fromBikeWheel(bike, bike.wheels[0])
+        val card700c = MechanicCardFormatter.fromBikeWheel(bike, bike.wheels[1])
+
+        assertEquals(80, card650b.maxFrameClearanceMm)
+        assertTrue(card650b.hasFendersOrRack)
+        val summary650b = requireNotNull(card650b.frameClearanceSummary)
+        assertTrue(summary650b.contains("with fenders/rack"))
+        assertTrue(summary650b.contains("72 mm"))
+
+        assertEquals(64, card700c.maxFrameClearanceMm)
+        assertTrue(card700c.hasFendersOrRack)
+        assertTrue(requireNotNull(card700c.frameClearanceSummary).contains("56 mm"))
+    }
 }

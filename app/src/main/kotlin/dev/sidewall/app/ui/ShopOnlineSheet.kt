@@ -186,6 +186,18 @@ internal fun ShopOnlineSheetContent(
             }
         }
 
+        if (partType == ShopPartType.TIRE) {
+            val tireTip = card.maxFrameClearanceMm?.let { gap ->
+                val fenderNote = if (card.hasFendersOrRack) " (with fenders/rack)" else ""
+                "Your measured gap: $gap mm$fenderNote — check rim, frame & fender room before going wider."
+            } ?: "Going wider? Check frame, fork & fender clearance for this wheel size first."
+            Text(
+                text = tireTip,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+
         // Regional curated store rows
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             destinations.forEach { dest ->

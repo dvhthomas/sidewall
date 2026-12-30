@@ -106,9 +106,9 @@ class ActionablePromptsUiTest {
             }
         }
 
-        // Unconfirmed width CTA & frame clearance row are both actionable
+        // Unconfirmed width CTA & per-wheelset frame clearance row are both actionable
         composeRule.onNodeWithText("Set width").assertIsDisplayed().assertHasClickAction()
-        composeRule.onNodeWithText("BIKE · FRAME CLEARANCE").assertIsDisplayed()
+        composeRule.onNodeWithText("Frame clearance (this wheel size)").assertIsDisplayed()
 
         // Valve & stem row opens interactive ValvePickerSheet and saves BOTH Presta + 60 mm stem!
         composeRule.onNodeWithText("Not set · tap to pick").performClick()

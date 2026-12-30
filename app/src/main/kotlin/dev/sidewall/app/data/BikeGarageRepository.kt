@@ -39,6 +39,12 @@ interface BikeGarageStore {
 
     fun renameBike(bikeId: String, newName: String): BikeProfile?
     fun updateFrameClearance(bikeId: String, maxFrameClearanceMm: Int?): BikeProfile?
+    fun updateWheelClearance(
+        bikeId: String,
+        wheelId: String,
+        maxFrameClearanceMm: Int?,
+        hasFendersOrRack: Boolean = false
+    ): BikeProfile?
     fun deleteBike(bikeId: String): Boolean
     fun renameWheel(bikeId: String, wheelId: String, newLabel: String): BikeProfile?
     fun updateWheelValve(bikeId: String, wheelId: String, valveType: ValveType): BikeProfile?
@@ -160,6 +166,26 @@ class LocalBikeGarageRepository(
     @Synchronized
     override fun updateFrameClearance(bikeId: String, maxFrameClearanceMm: Int?): BikeProfile? {
         val result = GarageStateEngine.updateFrameClearance(loadSnapshot(), bikeId, maxFrameClearanceMm, clock()) ?: return null
+        persistSnapshot(result.snapshot)
+        return result.bike
+    }
+
+    @Synchronized
+    override fun updateWheelClearance(
+        bikeId: String,
+        wheelId: String,
+        maxFrameClearanceMm: Int?,
+        hasFendersOrRack: Boolean
+    ): BikeProfile? {
+        val result = GarageStateEngine.updateWheelClearance(
+            snapshot = loadSnapshot(),
+            bikeId = bikeId,
+            wheelId = wheelId,
+            maxFrameClearanceMm = maxFrameClearanceMm,
+            hasFendersOrRack = hasFendersOrRack,
+            nowEpochMs = clock(),
+            idGenerator = { UUID.randomUUID().toString() }
+        ) ?: return null
         persistSnapshot(result.snapshot)
         return result.bike
     }

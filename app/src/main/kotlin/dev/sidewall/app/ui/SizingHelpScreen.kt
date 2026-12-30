@@ -572,6 +572,7 @@ private fun SizingTopicMiniDiagram(topicId: String) {
             }
 
             "frame-fork-clearance" -> {
+                val wheelFenderBmp = rememberDecodedAssetBitmap("guides/wheel_size_clearance_fenders.jpg", maxEdgePx = 1024)
                 val rearBmp = rememberDecodedAssetBitmap("guides/rear_triangle_clearance.jpg", maxEdgePx = 1024)
                 val forkBmp = rememberDecodedAssetBitmap("guides/front_fork_clearance.jpg", maxEdgePx = 1024)
                 var zoomedGuide by remember { mutableStateOf<Pair<String, Bitmap>?>(null) }
@@ -583,23 +584,31 @@ private fun SizingTopicMiniDiagram(topicId: String) {
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Text(
-                        text = "Where to measure: the two tightest spots",
+                        text = "Why wheel size & fenders change max tire width",
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.Bold,
                         color = accent
                     )
 
                     ClearancePhotoCallout(
-                        title = "1. Rear frame (near seat tube)",
-                        caption = "Measure straight across the narrowest inside gap between the rear stays where they meet the upright seat tube.",
+                        title = "1. Wheel size & fenders/racks matter",
+                        caption = "Smaller wheels (like 27.5\" / 650B) sit lower where tapered stays are wider, while taller wheels (29\" / 700C) reach higher into the narrow crown. Measure where your wheel actually sits—and inside fenders or rack stays if installed.",
+                        bitmap = wheelFenderBmp,
+                        contentDescription = "Side-by-side diagram showing a 27.5 inch 650B wheel sitting lower in a wider fork gap versus a taller 29 inch 700c wheel with fenders reaching a tighter gap",
+                        onTap = { bmp -> zoomedGuide = "Wheel size & fender clearance" to bmp }
+                    )
+
+                    ClearancePhotoCallout(
+                        title = "2. Rear frame (near seat tube)",
+                        caption = "Measure straight across the narrowest inside gap between the rear stays (or inside rear mudguards/rack stays) at tire height.",
                         bitmap = rearBmp,
                         contentDescription = "Photo of a bicycle rear triangle showing the narrowest inside gap in millimeters between the rear stays near the upright seat tube",
                         onTap = { bmp -> zoomedGuide = "Rear frame clearance" to bmp }
                     )
 
                     ClearancePhotoCallout(
-                        title = "2. Front fork (just below fork crown)",
-                        caption = "Measure the narrowest inside distance high up between the fork legs—just below the fork crown where the blades pinch closest to the tire.",
+                        title = "3. Front fork (just below fork crown)",
+                        caption = "Measure the narrowest inside distance between the fork legs—or inside the front fender—where the tire sits closest to the crown.",
                         bitmap = forkBmp,
                         contentDescription = "Photo of a bicycle front fork showing the narrowest inside gap in millimeters high up between the fork legs just below the fork crown",
                         onTap = { bmp -> zoomedGuide = "Front fork clearance" to bmp }
@@ -632,7 +641,7 @@ private fun SizingTopicMiniDiagram(topicId: String) {
                     }
 
                     Text(
-                        text = "Tap either photo to zoom in. Use the smaller of the two gaps and leave ~4–6 mm of open space on each side.",
+                        text = "Tap any photo to zoom. Use the tightest gap (frame, fork, fender, or rack) and leave ~4–6 mm on each side—knobby tread and wide rims can also add 1–3 mm.",
                         style = MaterialTheme.typography.labelSmall,
                         color = muted
                     )

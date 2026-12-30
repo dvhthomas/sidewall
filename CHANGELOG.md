@@ -2,6 +2,9 @@
 
 Human-friendly summary of what changed in each release. This file is the single source of truth for GitHub Releases, Google Play "What's New", and the in-app **Settings → About → What's New** screen.
 
+## v0.9.25 — 2026-12-30
+- **Per-wheelset frame clearance & fenders/racks**: Moved frame clearance onto each wheelset (since smaller wheels like `27.5" / 650B` sit lower where stays are wider than `29" / 700c`), added a **Fenders or rack installed** toggle, added a concise clearance reminder when shopping for **Replacement Tires**, and added a new side-by-side **Wheel Size & Fenders** measurement diagram in **Sizing Basics**.
+
 ## v0.9.24 — 2026-12-30
 - **Clean release with Cobalt Blue theme, Shop Online & Play Store sync**: Ships the refreshed Cobalt Blue UI, matching app icon, multi-store **Shop Online** sheet (Inner Tubes & Replacement Tires), and resilient automated Play Store listing image sync.
 
