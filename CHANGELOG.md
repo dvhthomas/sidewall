@@ -2,6 +2,9 @@
 
 Human-friendly summary of what changed in each release. This file is the single source of truth for GitHub Releases, Google Play "What's New", and the in-app **Settings → About → What's New** screen.
 
+## v0.9.18 — 2026-12-30
+- **Shop Online for inner tubes & replacement tires**: Tap **Shop Online** on your setup card to open a clean store picker with an **Inner Tube** / **Replacement Tire** toggle and a copyable search query. Stores are automatically ordered for your region (BikeTiresDirect, REI, Jenson USA, Universal Cycles in the US; BIKE24 & bike-components in Europe with native ETRTO & Schwalbe codes; Evans Cycles in the UK; plus Google Shopping, Amazon, and **Find a Local Bike Shop** on Maps).
+
 ## v0.9.17 — 2026-12-30
 - **Guided 3-step scan flow**: Scanning now walks you through **1. Tire → 2. Valve & Stem → 3. Rim (optional)** with clear diagrams showing where to look on your bike, plus a **Skip to Tube** shortcut if you just want the inner tube size in one photo.
 - **Working valve & Presta stem length picker**: Tap to pick **Presta**, **Schrader**, or **Dunlop / Woods** and tap your rim height picture (`48 mm`, `60 mm`, or `80 mm` stem) to save both together—both during scanning and when editing any saved bike later. Phones with Gemini Nano or a local model can also suggest the valve type from a photo.

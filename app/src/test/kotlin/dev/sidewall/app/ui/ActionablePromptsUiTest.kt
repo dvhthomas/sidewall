@@ -286,4 +286,57 @@ class ActionablePromptsUiTest {
         composeRule.onNodeWithText("Best guess · Fix").assertIsDisplayed().performClick()
         assertTrue(manualOpened)
     }
+
+    @Test
+    fun shopOnlineSheetSwitchesBetweenTubeAndTireAndLaunchesRegionalStore() {
+        val wheel = WheelSpecRecord(
+            id = "w-shop",
+            position = WheelPosition.BOTH,
+            etrtoWidthMm = 37,
+            bsdMm = 622,
+            widthConfirmed = true,
+            sourceMarking = "37-622",
+            valveType = ValveType.PRESTA,
+            rimDepthMm = 40,
+            preferredStemLengthMm = 60
+        )
+        val bike = BikeProfile(
+            id = "b-shop",
+            name = "Gravel Commuter",
+            wheels = listOf(wheel),
+            createdAtEpochMs = 1L,
+            updatedAtEpochMs = 2L
+        )
+        val card = MechanicCardFormatter.fromBikeWheel(bike, wheel)
+        val openedUrls = mutableListOf<String>()
+
+        composeRule.setContent {
+            SidewallTheme {
+                ShopOnlineSheet(
+                    card = card,
+                    countryCode = "US",
+                    onOpenUrl = { openedUrls.add(it) },
+                    onDismiss = {}
+                )
+            }
+        }
+
+        // Starts on Inner Tube with US regional stores visible
+        composeRule.onNodeWithText("Shop Online").assertIsDisplayed()
+        composeRule.onNodeWithText("Inner Tube").assertIsDisplayed()
+        composeRule.onNodeWithText("Replacement Tire").assertIsDisplayed()
+        composeRule.onNodeWithText("BikeTiresDirect").assertIsDisplayed()
+        composeRule.onNodeWithText("REI").assertIsDisplayed()
+
+        // Switch to Replacement Tire and tap BikeTiresDirect
+        composeRule.onNodeWithText("Replacement Tire").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("BikeTiresDirect").performClick()
+        composeRule.waitForIdle()
+
+        assertEquals(1, openedUrls.size)
+        assertTrue(openedUrls.first().startsWith("https://www.biketiresdirect.com/search?kw="))
+        assertTrue(openedUrls.first().contains("37-622"))
+        assertTrue(openedUrls.first().contains("tire"))
+    }
 }

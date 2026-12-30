@@ -81,7 +81,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -94,14 +93,12 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import dev.sidewall.app.BuildConfig
 import dev.sidewall.core.BikeProfile
 import dev.sidewall.core.GarageStateEngine
 import dev.sidewall.core.MeasurementSystem
 import dev.sidewall.core.MechanicCardModel
 import dev.sidewall.core.PhotoZoomState
 import dev.sidewall.core.PhotoZoomTransform
-import dev.sidewall.core.ShoppingLinkBuilder
 import dev.sidewall.core.SidewallParser
 import dev.sidewall.core.TireClearanceCalculator
 import dev.sidewall.core.TubeBuyingGuideBuilder
@@ -164,20 +161,12 @@ fun ShowMechanicScreen(
 ) {
     @Suppress("DEPRECATION")
     val clipboard = LocalClipboardManager.current
-    val uriHandler = LocalUriHandler.current
-    val shoppingLink = remember(card.shoppingSearchQuery) {
-        ShoppingLinkBuilder.build(
-            query = card.shoppingSearchQuery,
-            storeName = BuildConfig.SHOPPING_STORE_NAME,
-            urlTemplate = BuildConfig.SHOPPING_URL_TEMPLATE,
-            isAffiliate = BuildConfig.SHOPPING_IS_AFFILIATE
-        )
-    }
 
     var copiedMessage by remember { mutableStateOf<String?>(null) }
     var zoomedPhotoIndex by rememberSaveable { mutableStateOf<Int?>(null) }
     var menuExpanded by remember { mutableStateOf(false) }
     var showValvePicker by rememberSaveable { mutableStateOf(false) }
+    var showShopSheet by rememberSaveable { mutableStateOf(false) }
     var showSizeExplainer by rememberSaveable { mutableStateOf(false) }
     var showEditTireDialog by rememberSaveable { mutableStateOf(false) }
     var showRimDialog by rememberSaveable { mutableStateOf(false) }
@@ -872,13 +861,13 @@ fun ShowMechanicScreen(
                         Text("Copy")
                     }
                     OutlinedButton(
-                        onClick = { runCatching { uriHandler.openUri(shoppingLink.url) } },
+                        onClick = { showShopSheet = true },
                         colors = neutralOutlined,
                         modifier = Modifier.weight(1f)
                     ) {
                         Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text(shoppingLink.buttonLabel)
+                        Text("Shop Online")
                     }
                 }
 
@@ -888,6 +877,13 @@ fun ShowMechanicScreen(
     }
 
     // ── Dialogs & Sheets ──────────────────────────────────────────────────────────
+
+    if (showShopSheet) {
+        ShopOnlineSheet(
+            card = card,
+            onDismiss = { showShopSheet = false }
+        )
+    }
 
     if (showSizeExplainer) {
         SizeExplainerSheet(

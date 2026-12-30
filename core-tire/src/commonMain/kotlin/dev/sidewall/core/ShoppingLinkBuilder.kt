@@ -4,8 +4,8 @@ package dev.sidewall.core
  * Pure-Kotlin builder for external store search links opened in the user's browser.
  *
  * Defaults to a plain, non-tracking search link when no store template is configured.
- * Supports any HTTPS store or bike-shop affiliate template containing `{query}`
- * (for example AvantLink, Impact, REI, or Jenson USA), while keeping the app 100% offline.
+ * Supports multi-store regional shopping destinations for BOTH inner tubes and replacement tires
+ * while keeping the app 100% offline.
  */
 data class ShoppingLink(
     val buttonLabel: String,
@@ -13,11 +13,64 @@ data class ShoppingLink(
     val isAffiliate: Boolean
 )
 
+enum class ShopPartType(val displayName: String) {
+    INNER_TUBE("Inner Tube"),
+    TIRE("Replacement Tire")
+}
+
+enum class ShopRegion {
+    US,
+    EU,
+    UK,
+    GLOBAL;
+
+    companion object {
+        private val EU_COUNTRIES = setOf(
+            "DE", "NL", "FR", "IT", "ES", "BE", "AT", "DK", "SE",
+            "CH", "PL", "PT", "IE", "NO", "FI", "CZ", "LU", "GR", "HU"
+        )
+
+        fun fromCountryCode(countryCode: String?): ShopRegion {
+            val code = countryCode?.trim()?.uppercase().orEmpty()
+            return when {
+                code == "US" || code == "CA" -> US
+                code == "GB" -> UK
+                code in EU_COUNTRIES -> EU
+                else -> GLOBAL
+            }
+        }
+    }
+}
+
+data class ShopQueries(
+    val tubeQuery: String,
+    val euTubeQuery: String,
+    val tireQuery: String,
+    val euTireQuery: String
+) {
+    fun primaryQuery(partType: ShopPartType): String = when (partType) {
+        ShopPartType.INNER_TUBE -> tubeQuery
+        ShopPartType.TIRE -> tireQuery
+    }
+}
+
+data class ShopDestination(
+    val id: String,
+    val name: String,
+    val subtitle: String,
+    val url: String,
+    val queryUsed: String,
+    val isLocalMap: Boolean = false,
+    val isAffiliate: Boolean = false
+)
+
 object ShoppingLinkBuilder {
 
     private const val DEFAULT_SEARCH_TEMPLATE = "https://www.google.com/search?tbm=shop&q={query}"
+    private const val LOCAL_SHOP_MAPS_URL = "https://www.google.com/maps/search/?api=1&query=bike+shop+near+me"
     private const val QUERY_PLACEHOLDER = "{query}"
     private const val HEX_DIGITS = "0123456789ABCDEF"
+    private val etrtoRegex = Regex("""\b(\d{2,3}-\d{3})\b""")
 
     fun build(
         query: String,
@@ -48,6 +101,252 @@ object ShoppingLinkBuilder {
                 isAffiliate = false
             )
         }
+    }
+
+    fun buildQueries(card: MechanicCardModel): ShopQueries {
+        val tubeQuery = card.shoppingSearchQuery.trim().ifBlank { "bike inner tube" }
+        val etrto = extractEtrtoCode(card)
+        val stemToken = if (card.valveType == ValveType.PRESTA) {
+            TubeBuyingGuideBuilder.recommendedPrestaSearchStem(card.rimDepthMm, card.preferredStemLengthMm)
+        } else null
+
+        val schwalbeCode = card.tubeBuyingGuide?.commonCodes
+            ?.firstOrNull { it.startsWith("Schwalbe ", ignoreCase = true) && !it.contains("/") }
+        val euTubeQuery = when {
+            schwalbeCode != null && stemToken != null -> "$schwalbeCode $stemToken"
+            schwalbeCode != null -> schwalbeCode
+            etrto != null -> buildList {
+                add(etrto)
+                if (card.valveType != ValveType.UNKNOWN) add(card.valveType.searchTerm)
+                stemToken?.let { add(it) }
+                add("tube")
+            }.joinToString(" ")
+            else -> tubeQuery
+        }
+
+        val cleanHeadline = card.primaryHeadline
+            .replace('×', 'x')
+            .replace("ISO ", "")
+            .trim()
+        val tireQuery = buildList {
+            if (cleanHeadline.isNotBlank() && !cleanHeadline.equals("Size not yet read", ignoreCase = true)) {
+                add(cleanHeadline)
+            }
+            if (etrto != null && !cleanHeadline.contains(etrto)) {
+                add(etrto)
+            }
+            add("bike tire")
+        }.joinToString(" ")
+
+        val euTireQuery = if (etrto != null) "$etrto bike tire" else tireQuery
+
+        return ShopQueries(
+            tubeQuery = tubeQuery,
+            euTubeQuery = euTubeQuery,
+            tireQuery = tireQuery,
+            euTireQuery = euTireQuery
+        )
+    }
+
+    fun buildDestinations(
+        card: MechanicCardModel,
+        partType: ShopPartType,
+        countryCode: String? = null,
+        customStoreName: String = "",
+        customUrlTemplate: String = "",
+        customIsAffiliate: Boolean = false
+    ): List<ShopDestination> {
+        val queries = buildQueries(card)
+        val generalQuery = queries.primaryQuery(partType)
+        val euQuery = when (partType) {
+            ShopPartType.INNER_TUBE -> queries.euTubeQuery
+            ShopPartType.TIRE -> queries.euTireQuery
+        }
+        val region = ShopRegion.fromCountryCode(countryCode)
+        val encodedGeneral = percentEncode(generalQuery)
+        val encodedEu = percentEncode(euQuery)
+
+        return buildList {
+            // Preserve custom configured store template first if valid
+            val trimmedTemplate = customUrlTemplate.trim()
+            val validCustom = trimmedTemplate.startsWith("https://") &&
+                trimmedTemplate.contains(QUERY_PLACEHOLDER) &&
+                !trimmedTemplate.any { it.isWhitespace() }
+            if (validCustom) {
+                val storeLabel = customStoreName.trim().ifBlank { "Featured Store" }
+                add(
+                    ShopDestination(
+                        id = "custom_store",
+                        name = storeLabel,
+                        subtitle = if (customIsAffiliate) "Partner link" else "Configured store",
+                        url = trimmedTemplate.replace(QUERY_PLACEHOLDER, encodedGeneral),
+                        queryUsed = generalQuery,
+                        isAffiliate = customIsAffiliate
+                    )
+                )
+            }
+
+            add(
+                ShopDestination(
+                    id = "google_shopping",
+                    name = "Google Shopping",
+                    subtitle = "Compare prices across stores",
+                    url = DEFAULT_SEARCH_TEMPLATE.replace(QUERY_PLACEHOLDER, encodedGeneral),
+                    queryUsed = generalQuery
+                )
+            )
+
+            when (region) {
+                ShopRegion.US -> {
+                    add(
+                        ShopDestination(
+                            id = "biketiresdirect",
+                            name = "BikeTiresDirect",
+                            subtitle = "Huge tire & tube specialist (US)",
+                            url = "https://www.biketiresdirect.com/search?kw=$encodedGeneral",
+                            queryUsed = generalQuery
+                        )
+                    )
+                    add(
+                        ShopDestination(
+                            id = "rei",
+                            name = "REI",
+                            subtitle = "Shipping or same-day store pickup",
+                            url = "https://www.rei.com/search?q=$encodedGeneral",
+                            queryUsed = generalQuery
+                        )
+                    )
+                    add(
+                        ShopDestination(
+                            id = "jenson_usa",
+                            name = "Jenson USA",
+                            subtitle = "Wide selection of tubes & tires",
+                            url = "https://www.jensonusa.com/search?q=$encodedGeneral",
+                            queryUsed = generalQuery
+                        )
+                    )
+                    add(
+                        ShopDestination(
+                            id = "universal_cycles",
+                            name = "Universal Cycles",
+                            subtitle = "Hard-to-find sizes & valve adapters",
+                            url = "https://www.universalcycles.com/search.php?q=$encodedGeneral",
+                            queryUsed = generalQuery
+                        )
+                    )
+                    add(
+                        ShopDestination(
+                            id = "amazon",
+                            name = "Amazon",
+                            subtitle = "Fast delivery on common sizes",
+                            url = "https://www.amazon.com/s?k=$encodedGeneral",
+                            queryUsed = generalQuery
+                        )
+                    )
+                }
+
+                ShopRegion.EU -> {
+                    add(
+                        ShopDestination(
+                            id = "bike24",
+                            name = "BIKE24",
+                            subtitle = "EU specialist · exact size & code search",
+                            url = "https://www.bike24.com/search?searchTerm=$encodedEu",
+                            queryUsed = euQuery
+                        )
+                    )
+                    add(
+                        ShopDestination(
+                            id = "bike_components",
+                            name = "bike-components",
+                            subtitle = "Large EU parts & commuter catalog",
+                            url = "https://www.bike-components.de/en/s/?keywords=$encodedEu",
+                            queryUsed = euQuery
+                        )
+                    )
+                    add(
+                        ShopDestination(
+                            id = "amazon",
+                            name = "Amazon",
+                            subtitle = "Fast delivery on common sizes",
+                            url = "https://www.amazon.de/s?k=$encodedEu",
+                            queryUsed = euQuery
+                        )
+                    )
+                }
+
+                ShopRegion.UK -> {
+                    add(
+                        ShopDestination(
+                            id = "evans_cycles",
+                            name = "Evans Cycles",
+                            subtitle = "UK delivery & Click & Collect",
+                            url = "https://www.evanscycles.com/searchresults?descriptionfilter=$encodedGeneral",
+                            queryUsed = generalQuery
+                        )
+                    )
+                    add(
+                        ShopDestination(
+                            id = "amazon",
+                            name = "Amazon UK",
+                            subtitle = "Fast delivery on common sizes",
+                            url = "https://www.amazon.co.uk/s?k=$encodedGeneral",
+                            queryUsed = generalQuery
+                        )
+                    )
+                }
+
+                ShopRegion.GLOBAL -> {
+                    add(
+                        ShopDestination(
+                            id = "amazon",
+                            name = "Amazon",
+                            subtitle = "Fast delivery on common sizes",
+                            url = "https://www.amazon.com/s?k=$encodedGeneral",
+                            queryUsed = generalQuery
+                        )
+                    )
+                    add(
+                        ShopDestination(
+                            id = "bike24",
+                            name = "BIKE24",
+                            subtitle = "International bike parts specialist",
+                            url = "https://www.bike24.com/search?searchTerm=$encodedEu",
+                            queryUsed = euQuery
+                        )
+                    )
+                    add(
+                        ShopDestination(
+                            id = "biketiresdirect",
+                            name = "BikeTiresDirect",
+                            subtitle = "US tire & tube specialist",
+                            url = "https://www.biketiresdirect.com/search?kw=$encodedGeneral",
+                            queryUsed = generalQuery
+                        )
+                    )
+                }
+            }
+
+            add(
+                ShopDestination(
+                    id = "local_bike_shop",
+                    name = "Find a Local Bike Shop",
+                    subtitle = "Open Maps & show your shop card in person",
+                    url = LOCAL_SHOP_MAPS_URL,
+                    queryUsed = generalQuery,
+                    isLocalMap = true
+                )
+            )
+        }
+    }
+
+    private fun extractEtrtoCode(card: MechanicCardModel): String? {
+        etrtoRegex.find(card.secondaryLabel)?.groupValues?.get(1)?.let { return it }
+        etrtoRegex.find(card.primaryHeadline)?.groupValues?.get(1)?.let { return it }
+        card.shopChecklistLines.forEach { line ->
+            etrtoRegex.find(line)?.groupValues?.get(1)?.let { return it }
+        }
+        return null
     }
 
     internal fun percentEncode(input: String): String {
