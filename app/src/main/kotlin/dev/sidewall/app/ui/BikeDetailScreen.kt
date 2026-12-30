@@ -33,6 +33,7 @@ import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -107,13 +108,16 @@ fun BikeDetailScreen(
     rescanComparison: RescanComparison? = null,
     onSelectRescanTargetWheel: (String) -> Unit = {},
     onConfirmRescanUpdate: () -> Unit = {},
-    onDismissRescanComparison: () -> Unit = {}
+    onDismissRescanComparison: () -> Unit = {},
+    otherBikes: List<BikeProfile> = emptyList(),
+    onMoveWheelToBike: ((WheelSpecRecord, targetBikeId: String, movePhotos: Boolean) -> Unit)? = null
 ) {
     var showRenameDialog by rememberSaveable(bike.id) { mutableStateOf(false) }
     var showDeleteDialog by rememberSaveable(bike.id) { mutableStateOf(false) }
     var showPhotoKindDialog by rememberSaveable(bike.id) { mutableStateOf(false) }
     var showClearanceDialog by rememberSaveable(bike.id) { mutableStateOf(false) }
     var valvePickerWheelKey by rememberSaveable(bike.id) { mutableStateOf<String?>(null) }
+    var moveWheelKey by rememberSaveable(bike.id) { mutableStateOf<String?>(null) }
     var zoomedPhotoIndex by rememberSaveable(bike.id) { mutableStateOf<Int?>(null) }
 
     val cardBorder = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
@@ -215,6 +219,17 @@ fun BikeDetailScreen(
                                         fontWeight = FontWeight.SemiBold,
                                         modifier = Modifier.weight(1f)
                                     )
+                                    if (onMoveWheelToBike != null && otherBikes.isNotEmpty()) {
+                                        IconButton(
+                                            onClick = { moveWheelKey = wheelKey }
+                                        ) {
+                                            Icon(
+                                                Icons.Rounded.SwapHoriz,
+                                                contentDescription = "Move ${wheel.displayHeading} to another bike",
+                                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                    }
                                     if (onShareWheel != null) {
                                         IconButton(
                                             onClick = { onShareWheel(wheel) }
@@ -234,6 +249,7 @@ fun BikeDetailScreen(
                                 }
                                 WheelSpecBadgeRow(
                                     wheel = wheel,
+                                    hasRimPhoto = bike.photos.any { it.kind == BikePhotoKind.RIM },
                                     onEditValve = { valvePickerWheelKey = wheelKey },
                                     alwaysEditableValve = true
                                 )
@@ -492,6 +508,25 @@ fun BikeDetailScreen(
             dismissButton = {
                 TextButton(onClick = { showRenameDialog = false }) { Text("Cancel") }
             }
+        )
+    }
+
+    val targetWheelToMove = moveWheelKey?.let { key ->
+        bike.wheels.firstOrNull { w ->
+            val wKey = w.id.ifBlank { "${w.position.name}_${w.sourceMarking}" }
+            wKey == key || w.id == key
+        }
+    }
+    if (targetWheelToMove != null && onMoveWheelToBike != null && otherBikes.isNotEmpty()) {
+        MoveWheelToBikeDialog(
+            sourceBike = bike,
+            wheel = targetWheelToMove,
+            otherBikes = otherBikes,
+            onConfirm = { targetBikeId, movePhotos ->
+                moveWheelKey = null
+                onMoveWheelToBike(targetWheelToMove, targetBikeId, movePhotos)
+            },
+            onDismiss = { moveWheelKey = null }
         )
     }
 

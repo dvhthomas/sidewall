@@ -135,4 +135,121 @@ class GarageStateEngineTest {
         assertEquals("28-622", rescanned.bike.wheels.single().etrtoCode)
         assertEquals("28-622 700x28C", rescanned.bike.photos.single().parsedRawText)
     }
+
+    @Test
+    fun `moves wheelset to another existing bike preserving destination wheelsets and optionally moving photos`() {
+        val photo = BikePhotoRecord(
+            id = "ph-townie",
+            kind = BikePhotoKind.SIDEWALL,
+            relativeFileName = "green_public_townie_sidewall_ph.jpg",
+            capturedAtEpochMs = 1000L,
+            parsedRawText = "35-622"
+        )
+        var snap = BikeGarageSnapshot()
+        val rSource = GarageStateEngine.saveBikeWheel(
+            snap,
+            null,
+            "Green public townie",
+            WheelSpecRecord(position = WheelPosition.BOTH, etrtoWidthMm = 35, bsdMm = 622, sourceMarking = "35-622", valveType = ValveType.PRESTA),
+            savedPhoto = photo,
+            nowEpochMs = 1000L,
+            idGenerator = ::genId
+        )
+        snap = rSource.snapshot
+
+        val rTarget = GarageStateEngine.saveBikeWheel(
+            snap,
+            null,
+            "Orange townie",
+            WheelSpecRecord(position = WheelPosition.BOTH, etrtoWidthMm = 37, bsdMm = 622, sourceMarking = "37-622", valveType = ValveType.SCHRADER),
+            nowEpochMs = 2000L,
+            idGenerator = ::genId
+        )
+        snap = rTarget.snapshot
+
+        val movedWheelId = rSource.bike.wheels.single().id
+
+        // Invalid moves return null
+        assertNull(GarageStateEngine.moveWheel(snap, rSource.bike.id, movedWheelId, rSource.bike.id, nowEpochMs = 2500L, idGenerator = ::genId))
+        assertNull(GarageStateEngine.moveWheel(snap, "missing", movedWheelId, rTarget.bike.id, nowEpochMs = 2500L, idGenerator = ::genId))
+        assertNull(GarageStateEngine.moveWheel(snap, rSource.bike.id, movedWheelId, "missing", nowEpochMs = 2500L, idGenerator = ::genId))
+        assertNull(GarageStateEngine.moveWheel(snap, rSource.bike.id, "missing-wheel", rTarget.bike.id, nowEpochMs = 2500L, idGenerator = ::genId))
+
+        // Move wheel + photos to Orange townie, keeping Orange townie's existing wheelset
+        val moved = assertNotNull(
+            GarageStateEngine.moveWheel(
+                snapshot = snap,
+                sourceBikeId = rSource.bike.id,
+                wheelId = movedWheelId,
+                targetBikeId = rTarget.bike.id,
+                addAsSeparateSet = true,
+                movePhotos = true,
+                nowEpochMs = 3000L,
+                idGenerator = ::genId
+            )
+        )
+        assertTrue(moved.sourceBike.wheels.isEmpty())
+        assertTrue(moved.sourceBike.photos.isEmpty())
+        assertEquals(3000L, moved.sourceBike.updatedAtEpochMs)
+
+        assertEquals(2, moved.targetBike.wheels.size)
+        assertEquals(listOf("37-622", "35-622"), moved.targetBike.wheels.map { it.etrtoCode })
+        assertEquals(1, moved.targetBike.photos.size)
+        assertEquals("ph-townie", moved.targetBike.photos.single().id)
+        assertEquals(3000L, moved.targetBike.updatedAtEpochMs)
+        assertEquals("35-622", moved.movedWheel.etrtoCode)
+        assertEquals(ValveType.PRESTA, moved.movedWheel.valveType)
+    }
+
+    @Test
+    fun `moves wheel without moving photos when movePhotos is false and avoids id collisions`() {
+        val sharedId = "dup-wheel-id"
+        val photo = BikePhotoRecord(
+            id = "ph-keep",
+            kind = BikePhotoKind.SIDEWALL,
+            relativeFileName = "source_sidewall_ph.jpg",
+            capturedAtEpochMs = 1000L
+        )
+        val sourceBike = BikeProfile(
+            id = "b-source",
+            name = "Commuter",
+            wheels = listOf(
+                WheelSpecRecord(id = sharedId, position = WheelPosition.FRONT, etrtoWidthMm = 32, bsdMm = 622, sourceMarking = "32-622"),
+                WheelSpecRecord(id = "w-rear", position = WheelPosition.REAR, etrtoWidthMm = 32, bsdMm = 622, sourceMarking = "32-622")
+            ),
+            photos = listOf(photo),
+            createdAtEpochMs = 1000L,
+            updatedAtEpochMs = 1000L
+        )
+        val targetBike = BikeProfile(
+            id = "b-target",
+            name = "Gravel",
+            wheels = listOf(
+                WheelSpecRecord(id = sharedId, position = WheelPosition.BOTH, etrtoWidthMm = 40, bsdMm = 622, sourceMarking = "40-622")
+            ),
+            createdAtEpochMs = 1000L,
+            updatedAtEpochMs = 1000L
+        )
+        val snap = BikeGarageSnapshot(bikes = listOf(sourceBike, targetBike))
+
+        val moved = assertNotNull(
+            GarageStateEngine.moveWheel(
+                snapshot = snap,
+                sourceBikeId = "b-source",
+                wheelId = sharedId,
+                targetBikeId = "b-target",
+                addAsSeparateSet = true,
+                movePhotos = false,
+                nowEpochMs = 5000L,
+                idGenerator = ::genId
+            )
+        )
+        assertEquals(1, moved.sourceBike.wheels.size)
+        assertEquals("w-rear", moved.sourceBike.wheels.single().id)
+        assertEquals(1, moved.sourceBike.photos.size)
+        assertTrue(moved.targetBike.photos.isEmpty())
+        assertEquals(2, moved.targetBike.wheels.size)
+        assertEquals(2, moved.targetBike.wheels.map { it.id }.toSet().size)
+        assertTrue(moved.movedWheel.id != sharedId)
+    }
 }

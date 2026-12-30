@@ -17,6 +17,13 @@ data class GarageImportResult(
     val importedCount: Int
 )
 
+data class GarageMoveWheelResult(
+    val snapshot: BikeGarageSnapshot,
+    val sourceBike: BikeProfile,
+    val targetBike: BikeProfile,
+    val movedWheel: WheelSpecRecord
+)
+
 /**
  * Pure-Kotlin (KMP) state engine for local bike garage mutations, wheel merging,
  * snapshot JSON serialization, and photo filename safety.
@@ -277,6 +284,75 @@ object GarageStateEngine {
         return GarageMutationResult(
             snapshot = snapshot.copy(bikes = snapshot.bikes.map { if (it.id == bikeId) updated else it }),
             bike = updated
+        )
+    }
+
+    fun moveWheel(
+        snapshot: BikeGarageSnapshot,
+        sourceBikeId: String,
+        wheelId: String,
+        targetBikeId: String,
+        addAsSeparateSet: Boolean = true,
+        movePhotos: Boolean = false,
+        nowEpochMs: Long,
+        idGenerator: () -> String
+    ): GarageMoveWheelResult? {
+        if (sourceBikeId == targetBikeId) return null
+        val sourceBike = snapshot.bikes.firstOrNull { it.id == sourceBikeId } ?: return null
+        val targetBike = snapshot.bikes.firstOrNull { it.id == targetBikeId } ?: return null
+        val sourceIndex = sourceBike.wheels.indexOfFirst { wheel ->
+            wheelKey(wheel) == wheelId || wheel.id == wheelId
+        }
+        if (sourceIndex < 0) return null
+        val sourceWheel = sourceBike.wheels[sourceIndex]
+        val remainingSourceWheels = sourceBike.wheels.filterIndexed { index, _ -> index != sourceIndex }
+
+        val targetWheelsWithIds = targetBike.wheels.map { w ->
+            if (w.id.isBlank()) w.copy(id = idGenerator()) else w
+        }
+        val existingTargetIds = targetWheelsWithIds.map { it.id }.toSet()
+        val movedWheelId = if (sourceWheel.id.isBlank() || sourceWheel.id in existingTargetIds) {
+            idGenerator()
+        } else {
+            sourceWheel.id
+        }
+        val movedWheel = sourceWheel.copy(
+            id = movedWheelId,
+            label = sourceWheel.label.trim()
+        )
+        val nextTargetWheels = mergeWheel(targetWheelsWithIds, movedWheel, addAsSeparateSet)
+
+        val shouldMovePhotos = movePhotos && sourceBike.photos.isNotEmpty()
+        val nextSourcePhotos = if (shouldMovePhotos) emptyList() else sourceBike.photos
+        val nextTargetPhotos = if (shouldMovePhotos) {
+            val existingPhotoIds = targetBike.photos.map { it.id }.toSet()
+            targetBike.photos + sourceBike.photos.filterNot { it.id in existingPhotoIds }
+        } else {
+            targetBike.photos
+        }
+
+        val updatedSource = sourceBike.copy(
+            wheels = remainingSourceWheels,
+            photos = nextSourcePhotos,
+            updatedAtEpochMs = nowEpochMs
+        )
+        val updatedTarget = targetBike.copy(
+            wheels = nextTargetWheels,
+            photos = nextTargetPhotos,
+            updatedAtEpochMs = nowEpochMs
+        )
+        val nextBikes = snapshot.bikes.map { bike ->
+            when (bike.id) {
+                sourceBikeId -> updatedSource
+                targetBikeId -> updatedTarget
+                else -> bike
+            }
+        }
+        return GarageMoveWheelResult(
+            snapshot = snapshot.copy(bikes = nextBikes),
+            sourceBike = updatedSource,
+            targetBike = updatedTarget,
+            movedWheel = movedWheel
         )
     }
 

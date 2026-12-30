@@ -409,4 +409,47 @@ class BikeGarageRepositoryTest {
         assertEquals("50–85 PSI", updated.wheels.single().pressureSummary)
         assertEquals("35-622 700x35C 50-85 PSI", updated.photos.single().parsedRawText)
     }
+
+    @Test
+    fun `moveWheel persists across reload and deleting source bike preserves moved photo file`() {
+        val repo1 = LocalBikeGarageRepository(tempDir) { nowMs }
+        val photoBytes = byteArrayOf(10, 20, 30, 40, 50)
+        val source = repo1.saveBikeWheel(
+            bikeId = null,
+            bikeName = "Green public townie",
+            wheel = wheel().copy(etrtoWidthMm = 35, bsdMm = 622, sourceMarking = "35-622"),
+            photoBytes = photoBytes,
+            photoKind = BikePhotoKind.SIDEWALL
+        )
+        nowMs += 1_000L
+        val target = repo1.saveBikeWheel(
+            bikeId = null,
+            bikeName = "Orange townie",
+            wheel = wheel().copy(etrtoWidthMm = 37, bsdMm = 622, sourceMarking = "37-622")
+        )
+
+        nowMs += 1_000L
+        val moved = assertNotNull(
+            repo1.moveWheel(
+                sourceBikeId = source.id,
+                wheelId = source.wheels.single().id,
+                targetBikeId = target.id,
+                movePhotos = true
+            )
+        )
+        assertTrue(moved.sourceBike.wheels.isEmpty())
+        assertTrue(moved.sourceBike.photos.isEmpty())
+        assertEquals(2, moved.targetBike.wheels.size)
+        assertEquals(1, moved.targetBike.photos.size)
+
+        // Delete the now-empty source bike; the moved photo must remain intact on target bike
+        assertTrue(repo1.deleteBike(source.id))
+
+        val repo2 = LocalBikeGarageRepository(tempDir) { nowMs }
+        val reloadedTarget = assertNotNull(repo2.getBike(target.id))
+        assertEquals(2, reloadedTarget.wheels.size)
+        assertEquals(1, reloadedTarget.photos.size)
+        val resolvedPhoto = assertNotNull(repo2.resolvePhotoFile(reloadedTarget.photos.single()))
+        assertTrue(resolvedPhoto.readBytes().contentEquals(photoBytes))
+    }
 }

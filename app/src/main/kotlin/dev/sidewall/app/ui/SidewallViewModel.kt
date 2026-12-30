@@ -1071,6 +1071,57 @@ class SidewallViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    fun moveWheel(
+        sourceBikeId: String,
+        wheelId: String,
+        targetBikeId: String,
+        addAsSeparateSet: Boolean = true,
+        movePhotos: Boolean = false
+    ) {
+        launchGuarded("Could not move wheelset") {
+            val (result, targetPhotos) = withContext(Dispatchers.IO) {
+                val moved = garageRepo.moveWheel(
+                    sourceBikeId = sourceBikeId,
+                    wheelId = wheelId,
+                    targetBikeId = targetBikeId,
+                    addAsSeparateSet = addAsSeparateSet,
+                    movePhotos = movePhotos
+                ) ?: return@withContext (null to emptyList<MechanicPhotoItem>())
+                val resolvedPhotos = moved.targetBike.photos.mapNotNull { photo ->
+                    garageRepo.resolvePhotoFile(photo)?.let {
+                        MechanicPhotoItem(label = photo.kind.displayName, file = it)
+                    }
+                }
+                moved to resolvedPhotos
+            }
+            if (result != null) {
+                refreshBikes()
+                _uiState.update { state ->
+                    val viewingMovedWheel =
+                        state.activeMechanicBikeId == sourceBikeId &&
+                            state.activeMechanicWheelId == wheelId
+                    val toast = "Moved ${result.movedWheel.displayHeading} to ${result.targetBike.name}"
+                    if (viewingMovedWheel) {
+                        val nextWheelKey = dev.sidewall.core.GarageStateEngine.wheelKey(result.movedWheel)
+                        state.copy(
+                            activeMechanicBikeId = result.targetBike.id,
+                            activeMechanicWheelId = nextWheelKey,
+                            activeMechanicCard = MechanicCardFormatter.fromBikeWheel(
+                                bike = result.targetBike,
+                                wheel = result.movedWheel,
+                                preferredSystem = state.preferredMeasurementSystem
+                            ),
+                            mechanicPhotos = targetPhotos,
+                            statusToast = toast
+                        )
+                    } else {
+                        state.copy(statusToast = toast)
+                    }
+                }
+            }
+        }
+    }
+
     /**
      * Prepares the EXIF/GPS-stripped sample archive off the Main thread and emits a one-shot
      * share intent for the Activity to launch.

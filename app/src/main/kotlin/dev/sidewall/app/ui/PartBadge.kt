@@ -32,6 +32,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import dev.sidewall.core.ValveType
+import dev.sidewall.core.WheelRimDisplayPolicy
 import dev.sidewall.core.WheelSpecRecord
 
 /**
@@ -106,6 +107,7 @@ internal fun PartBadge(
 internal fun WheelSpecBadgeRow(
     wheel: WheelSpecRecord,
     modifier: Modifier = Modifier,
+    hasRimPhoto: Boolean = false,
     onEditValve: (() -> Unit)? = null,
     alwaysEditableValve: Boolean = false
 ) {
@@ -173,12 +175,9 @@ internal fun WheelSpecBadgeRow(
                 text = friendlyValve
             )
         }
-        val rimText = if (wheel.innerRimWidthMm != null) {
-            "Rim ${wheel.bsdMm}×${wheel.innerRimWidthMm}"
-        } else {
-            "Rim ${wheel.bsdMm} mm"
+        WheelRimDisplayPolicy.badgeText(wheel, hasRimPhoto)?.let { rimText ->
+            PartBadge(kind = PartKind.WHEEL_RIM, text = rimText)
         }
-        PartBadge(kind = PartKind.WHEEL_RIM, text = rimText)
     }
 }
 

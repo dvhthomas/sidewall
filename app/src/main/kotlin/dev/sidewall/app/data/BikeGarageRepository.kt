@@ -4,6 +4,7 @@ import dev.sidewall.core.BikeGarageSnapshot
 import dev.sidewall.core.BikePhotoKind
 import dev.sidewall.core.BikePhotoRecord
 import dev.sidewall.core.BikeProfile
+import dev.sidewall.core.GarageMoveWheelResult
 import dev.sidewall.core.GarageStateEngine
 import dev.sidewall.core.ImportedBike
 import dev.sidewall.core.ValveType
@@ -50,6 +51,13 @@ interface BikeGarageStore {
         updatedRawText: String? = null
     ): BikeProfile?
     fun deleteWheel(bikeId: String, wheelId: String): BikeProfile?
+    fun moveWheel(
+        sourceBikeId: String,
+        wheelId: String,
+        targetBikeId: String,
+        addAsSeparateSet: Boolean = true,
+        movePhotos: Boolean = false
+    ): GarageMoveWheelResult?
     fun importBikes(imported: List<ImportedBike>): Int
     fun resolvePhotoFile(photo: BikePhotoRecord): File?
 }
@@ -199,6 +207,28 @@ class LocalBikeGarageRepository(
         val result = GarageStateEngine.deleteWheel(loadSnapshot(), bikeId, wheelId, clock()) ?: return null
         persistSnapshot(result.snapshot)
         return result.bike
+    }
+
+    @Synchronized
+    override fun moveWheel(
+        sourceBikeId: String,
+        wheelId: String,
+        targetBikeId: String,
+        addAsSeparateSet: Boolean,
+        movePhotos: Boolean
+    ): GarageMoveWheelResult? {
+        val result = GarageStateEngine.moveWheel(
+            snapshot = loadSnapshot(),
+            sourceBikeId = sourceBikeId,
+            wheelId = wheelId,
+            targetBikeId = targetBikeId,
+            addAsSeparateSet = addAsSeparateSet,
+            movePhotos = movePhotos,
+            nowEpochMs = clock(),
+            idGenerator = idGen
+        ) ?: return null
+        persistSnapshot(result.snapshot)
+        return result
     }
 
     @Synchronized

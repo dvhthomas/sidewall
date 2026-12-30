@@ -206,4 +206,74 @@ class GarageAndMechanicCardTest {
         assertTrue(card.widthConfirmed)
         assertEquals(ValveType.SCHRADER, card.valveType)
     }
+
+    @Test
+    fun `hides or marks inferred rim info unless rim width or rim photo validates it`() {
+        val tireOnlyWheel = WheelSpecRecord(
+            id = "w-tire",
+            position = WheelPosition.BOTH,
+            etrtoWidthMm = 35,
+            bsdMm = 622,
+            innerRimWidthMm = null,
+            widthConfirmed = true,
+            sourceMarking = "35-622",
+            valveType = ValveType.PRESTA
+        )
+        // Tire-only without rim photo: no rim badge on wheelset card, mechanic card marks rim inferred
+        assertEquals(null, WheelRimDisplayPolicy.badgeText(tireOnlyWheel, hasRimPhoto = false))
+        assertFalse(WheelRimDisplayPolicy.isRimValidated(tireOnlyWheel, hasRimPhoto = false))
+
+        // With a saved rim photo: rim badge shown and mechanic card marks rim validated
+        assertEquals("Rim 622 mm", WheelRimDisplayPolicy.badgeText(tireOnlyWheel, hasRimPhoto = true))
+        assertTrue(WheelRimDisplayPolicy.isRimValidated(tireOnlyWheel, hasRimPhoto = true))
+
+        // With measured internal rim width: validated even without rim photo
+        val measuredRimWheel = tireOnlyWheel.copy(innerRimWidthMm = 19)
+        assertEquals("Rim 622×19", WheelRimDisplayPolicy.badgeText(measuredRimWheel, hasRimPhoto = false))
+        assertTrue(WheelRimDisplayPolicy.isRimValidated(measuredRimWheel, hasRimPhoto = false))
+
+        // Diameter-only clue without confirmed tire width or rim photo: explicitly labeled inferred
+        val diameterOnlyWheel = WheelSpecRecord(
+            id = "w-diam",
+            position = WheelPosition.BOTH,
+            etrtoWidthMm = null,
+            bsdMm = 622,
+            innerRimWidthMm = null,
+            widthConfirmed = false,
+            sourceMarking = "29er"
+        )
+        assertEquals("Rim 622 mm (inferred)", WheelRimDisplayPolicy.badgeText(diameterOnlyWheel, hasRimPhoto = false))
+
+        // MechanicCardFormatter marks rimValidated=false and says "Inferred" for tire-only bike
+        val tireOnlyBike = BikeProfile(
+            id = "b-tire",
+            name = "Green public townie",
+            wheels = listOf(tireOnlyWheel),
+            photos = listOf(
+                BikePhotoRecord(
+                    id = "p-sidewall",
+                    kind = BikePhotoKind.SIDEWALL,
+                    relativeFileName = "townie_sidewall.jpg",
+                    capturedAtEpochMs = 1L
+                )
+            ),
+            createdAtEpochMs = 1L,
+            updatedAtEpochMs = 2L
+        )
+        val inferredCard = MechanicCardFormatter.fromBikeWheel(tireOnlyBike, tireOnlyWheel)
+        assertFalse(inferredCard.rimValidated)
+        assertTrue(inferredCard.replacementTireGuidance.contains("Inferred", ignoreCase = true))
+
+        val bikeWithRimPhoto = tireOnlyBike.copy(
+            photos = tireOnlyBike.photos + BikePhotoRecord(
+                id = "p-rim",
+                kind = BikePhotoKind.RIM,
+                relativeFileName = "townie_rim.jpg",
+                capturedAtEpochMs = 2L
+            )
+        )
+        val validatedCard = MechanicCardFormatter.fromBikeWheel(bikeWithRimPhoto, tireOnlyWheel)
+        assertTrue(validatedCard.rimValidated)
+        assertFalse(validatedCard.replacementTireGuidance.contains("Inferred", ignoreCase = true))
+    }
 }

@@ -578,6 +578,7 @@ private fun BikeSearchResultCard(
                     }
                     WheelSpecBadgeRow(
                         wheel = wheel,
+                        hasRimPhoto = hit.bike.photos.any { it.kind == BikePhotoKind.RIM },
                         onEditValve = { onEditWheelValve(wheel) }
                     )
                 }
@@ -770,6 +771,7 @@ private fun BikeProfileCard(
                     }
                     WheelSpecBadgeRow(
                         wheel = wheel,
+                        hasRimPhoto = bike.photos.any { it.kind == BikePhotoKind.RIM },
                         onEditValve = { onEditWheelValve(wheel) }
                     )
                 }

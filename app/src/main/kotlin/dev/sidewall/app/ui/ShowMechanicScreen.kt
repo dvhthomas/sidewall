@@ -122,6 +122,9 @@ fun ShowMechanicScreen(
     onFixSize: (() -> Unit)? = null,
     onDeleteWheel: (() -> Unit)? = null,
     onDeleteBike: (() -> Unit)? = null,
+    otherBikes: List<BikeProfile> = emptyList(),
+    onMoveWheelToBike: ((targetBikeId: String, movePhotos: Boolean) -> Unit)? = null,
+    statusToast: String? = null,
     onSelectMeasurementSystem: ((MeasurementSystem) -> Unit)? = null,
     onShareCard: (() -> Unit)? = null
 ) {
@@ -144,6 +147,7 @@ fun ShowMechanicScreen(
     var showClearanceDialog by rememberSaveable { mutableStateOf(false) }
     var showRenameBikeDialog by rememberSaveable { mutableStateOf(false) }
     var showRenameWheelDialog by rememberSaveable { mutableStateOf(false) }
+    var showMoveWheelDialog by rememberSaveable { mutableStateOf(false) }
     var showDeleteWheelDialog by rememberSaveable { mutableStateOf(false) }
     var showDeleteBikeDialog by rememberSaveable { mutableStateOf(false) }
 
@@ -229,6 +233,15 @@ fun ShowMechanicScreen(
                                         }
                                     )
                                 }
+                                if (onMoveWheelToBike != null && otherBikes.isNotEmpty()) {
+                                    DropdownMenuItem(
+                                        text = { Text("Move to another bike") },
+                                        onClick = {
+                                            menuExpanded = false
+                                            showMoveWheelDialog = true
+                                        }
+                                    )
+                                }
                                 if (onRenameBike != null) {
                                     DropdownMenuItem(
                                         text = { Text("Rename bike") },
@@ -275,6 +288,23 @@ fun ShowMechanicScreen(
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
+            if (statusToast != null) {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = statusToast,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        modifier = Modifier
+                            .semantics { liveRegion = LiveRegionMode.Polite }
+                            .padding(horizontal = 14.dp, vertical = 10.dp)
+                    )
+                }
+            }
+
             // High-contrast shop-counter hero card — clearly badged TIRE or WHEEL RIM
             val isRimOnly = card.isRimOnly
             val canConfirmWidth = !card.widthConfirmed && (onUpdateTireWidth != null || onFixSize != null)
@@ -557,7 +587,10 @@ fun ShowMechanicScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        PartBadge(kind = PartKind.WHEEL_RIM, text = "RIM & REPLACEMENT TIRE")
+                        PartBadge(
+                            kind = if (card.rimValidated) PartKind.WHEEL_RIM else PartKind.TIRE,
+                            text = if (card.rimValidated) "RIM & REPLACEMENT TIRE" else "REPLACEMENT TIRE"
+                        )
                         if (savedBike != null && onUpdateFrameClearance != null) {
                             TextButton(
                                 onClick = { showClearanceDialog = true },
@@ -884,6 +917,19 @@ fun ShowMechanicScreen(
                     TextButton(onClick = { showClearanceDialog = false }) { Text("Cancel") }
                 }
             }
+        )
+    }
+
+    if (showMoveWheelDialog && savedBike != null && savedWheel != null && onMoveWheelToBike != null && otherBikes.isNotEmpty()) {
+        MoveWheelToBikeDialog(
+            sourceBike = savedBike,
+            wheel = savedWheel,
+            otherBikes = otherBikes,
+            onConfirm = { targetBikeId, movePhotos ->
+                showMoveWheelDialog = false
+                onMoveWheelToBike(targetBikeId, movePhotos)
+            },
+            onDismiss = { showMoveWheelDialog = false }
         )
     }
 

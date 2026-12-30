@@ -221,6 +221,18 @@ fun SidewallApp(viewModel: SidewallViewModel = viewModel()) {
                         { viewModel.deleteWheel(savedBike.id, savedWheelId) }
                     } else null,
                     onDeleteBike = savedBike?.let { bike -> { viewModel.deleteBike(bike.id) } },
+                    otherBikes = savedBike?.let { bike -> state.bikes.filter { it.id != bike.id } }.orEmpty(),
+                    onMoveWheelToBike = if (savedBike != null && savedWheelId != null) {
+                        { targetBikeId, movePhotos ->
+                            viewModel.moveWheel(
+                                sourceBikeId = savedBike.id,
+                                wheelId = savedWheelId,
+                                targetBikeId = targetBikeId,
+                                movePhotos = movePhotos
+                            )
+                        }
+                    } else null,
+                    statusToast = state.statusToast,
                     onSelectMeasurementSystem = { viewModel.selectMeasurementSystem(it) },
                     onShareCard = { viewModel.shareMechanicCard(mechanicCard) }
                 )
@@ -258,7 +270,17 @@ fun SidewallApp(viewModel: SidewallViewModel = viewModel()) {
                     rescanComparison = state.pendingRescanComparison,
                     onSelectRescanTargetWheel = { wheelId -> viewModel.selectRescanTargetWheel(wheelId) },
                     onConfirmRescanUpdate = { viewModel.confirmRescanUpdate() },
-                    onDismissRescanComparison = { viewModel.dismissRescanComparison() }
+                    onDismissRescanComparison = { viewModel.dismissRescanComparison() },
+                    otherBikes = state.bikes.filter { it.id != selectedBike.id },
+                    onMoveWheelToBike = { wheel, targetBikeId, movePhotos ->
+                        val wheelKey = dev.sidewall.core.GarageStateEngine.wheelKey(wheel)
+                        viewModel.moveWheel(
+                            sourceBikeId = selectedBike.id,
+                            wheelId = wheelKey,
+                            targetBikeId = targetBikeId,
+                            movePhotos = movePhotos
+                        )
+                    }
                 )
             }
 

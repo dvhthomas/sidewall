@@ -2,6 +2,10 @@
 
 Human-friendly summary of what changed in each release. This file is the single source of truth for GitHub Releases, Google Play "What's New", and the in-app **Settings → About → What's New** screen.
 
+## v0.9.11 — 2026-12-30
+- **Move wheelsets or tires to another bike**: Open a wheelset's **Show Mechanic** menu (`⋮ → Move to another bike`) or tap the move icon on any wheelset in **Bike Detail** to transfer it—along with its saved photos if you choose—to another existing bike without losing the destination bike's existing wheelsets.
+- **No unvalidated rim labels**: Wheelset cards no longer display a rim pill when only a tire sidewall was scanned, and the **Show Mechanic** card clearly labels rim diameter as inferred from tire size unless a rim width was measured or a rim photo is saved.
+
 ## v0.9.10 — 2026-12-30
 - **Search across all your data**: Tap the search icon on **My Bikes** to search bikes, wheelsets, tire & rim sizes (including equivalents like `700C` or `650B`), valves, saved photo notes/OCR text, wheel standards, and sizing guide topics—100% offline.
 - **Aligned wheel & valve pills**: Tire, Valve, and Rim pills now sit cleanly on the same horizontal line in Bike Detail and My Bikes.

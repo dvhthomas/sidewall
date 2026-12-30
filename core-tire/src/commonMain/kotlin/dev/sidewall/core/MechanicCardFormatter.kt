@@ -18,8 +18,29 @@ data class MechanicCardModel(
     val shopChecklistLines: List<String>,
     val activeSystem: MeasurementSystem = MeasurementSystem.ISO,
     val availableSystems: List<MeasurementSystem> = emptyList(),
-    val isRimOnly: Boolean = false
+    val isRimOnly: Boolean = false,
+    val rimValidated: Boolean = false
 )
+
+/**
+ * Pure-Kotlin display rule for wheelset rim badges so rim dimensions inferred solely
+ * from a tire sidewall are never shown as validated rim measurements.
+ */
+object WheelRimDisplayPolicy {
+    fun isRimValidated(wheel: WheelSpecRecord, hasRimPhoto: Boolean): Boolean =
+        wheel.innerRimWidthMm != null || hasRimPhoto
+
+    /**
+     * Returns the rim badge label to show on a wheelset card, or `null` when the rim
+     * diameter is only inferred from a confirmed tire size without a rim measurement or photo.
+     */
+    fun badgeText(wheel: WheelSpecRecord, hasRimPhoto: Boolean): String? = when {
+        wheel.innerRimWidthMm != null -> "Rim ${wheel.bsdMm}×${wheel.innerRimWidthMm}"
+        hasRimPhoto -> "Rim ${wheel.bsdMm} mm"
+        wheel.etrtoCode == null -> "Rim ${wheel.bsdMm} mm (inferred)"
+        else -> null
+    }
+}
 
 object MechanicCardFormatter {
 
@@ -27,7 +48,8 @@ object MechanicCardFormatter {
         analysis: SidewallAnalysis,
         valveType: ValveType = ValveType.UNKNOWN,
         bikeName: String? = null,
-        preferredSystem: MeasurementSystem? = null
+        preferredSystem: MeasurementSystem? = null,
+        rimValidated: Boolean = false
     ): MechanicCardModel {
         val tire = analysis.primaryTire
         val title = bikeName?.takeIf { it.isNotBlank() } ?: "Tire & Tube Card"
@@ -44,7 +66,8 @@ object MechanicCardFormatter {
                 replacementTireGuidance = "Read the 3-digit ISO bead-seat diameter on the tire or rim first.",
                 warnings = analysis.warnings,
                 shoppingSearchQuery = buildShoppingQuery(sizeToken = null, valveType = valveType),
-                shopChecklistLines = listOf("Bike: $title", "Valve: ${valveType.displayName}")
+                shopChecklistLines = listOf("Bike: $title", "Valve: ${valveType.displayName}"),
+                rimValidated = rimValidated
             )
         }
 
@@ -73,8 +96,11 @@ object MechanicCardFormatter {
         }
         val replacementMin = (tire.widthMm - 3).coerceAtLeast(18)
         val replacementMax = tire.widthMm + 3
-        val replacementGuidance =
+        val replacementGuidance = if (rimValidated) {
             "Fits ${tire.bsdMm} mm wheels (${labels.wheelClass}); similar replacement widths: ${replacementMin}–${replacementMax} mm."
+        } else {
+            "Inferred ${tire.bsdMm} mm rim (${labels.wheelClass}) from tire size; similar replacement widths: ${replacementMin}–${replacementMax} mm."
+        }
 
         val query = buildShoppingQuery(sizeToken = primaryTube, valveType = valveType)
 
@@ -106,7 +132,8 @@ object MechanicCardFormatter {
             shopChecklistLines = checklist,
             activeSystem = display.activeSystem,
             availableSystems = display.availableSystems,
-            isRimOnly = false
+            isRimOnly = false,
+            rimValidated = rimValidated
         )
     }
 
@@ -164,7 +191,8 @@ object MechanicCardFormatter {
             warnings = rimAnalysis.warnings,
             shoppingSearchQuery = query,
             shopChecklistLines = checklist,
-            isRimOnly = true
+            isRimOnly = true,
+            rimValidated = true
         )
     }
 
@@ -178,6 +206,8 @@ object MechanicCardFormatter {
         } else {
             "${bike.name} — ${wheel.position.displayName}"
         }
+        val hasRimPhoto = bike.photos.any { it.kind == BikePhotoKind.RIM }
+        val rimValidated = WheelRimDisplayPolicy.isRimValidated(wheel, hasRimPhoto)
 
         // True wheel-rim fallback record (has measured internal rim width, unconfirmed tire width)
         if (!wheel.widthConfirmed && wheel.innerRimWidthMm != null) {
@@ -199,8 +229,13 @@ object MechanicCardFormatter {
             wheel.etrtoWidthMm != null -> SidewallParser.analyze("${wheel.etrtoWidthMm}-${wheel.bsdMm}")
             else -> SidewallParser.analyze(wheel.sourceMarking)
         }
-        val base = fromSidewallAnalysis(analysis, wheel.valveType, title, preferredSystem)
-            .copy(widthConfirmed = wheel.widthConfirmed)
+        val base = fromSidewallAnalysis(
+            analysis = analysis,
+            valveType = wheel.valveType,
+            bikeName = title,
+            preferredSystem = preferredSystem,
+            rimValidated = rimValidated
+        ).copy(widthConfirmed = wheel.widthConfirmed)
         return applyFrameClearance(applySavedPressure(base, wheel.pressureSummary, preferredSystem), bike.maxFrameClearanceMm)
     }
 

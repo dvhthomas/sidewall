@@ -72,11 +72,14 @@ class SearchAndAlignmentUiTest {
     @Test
     @Config(sdk = [34], qualifiers = "w720dp-h720dp-xxhdpi")
     fun bikeDetailWheelPillsAreVerticallyAligned() {
+        val validatedRimBike = sampleBike.copy(
+            wheels = listOf(sampleWheel.copy(innerRimWidthMm = 19))
+        )
         composeRule.setContent {
             SidewallTheme {
                 Surface(modifier = Modifier.fillMaxSize()) {
                     BikeDetailScreen(
-                        bike = sampleBike,
+                        bike = validatedRimBike,
                         photoFiles = emptyMap(),
                         statusToast = "Updated My Bike to 35-622",
                         onBack = {},
@@ -103,7 +106,7 @@ class SearchAndAlignmentUiTest {
 
         val tireBounds = composeRule.onNodeWithText("Tire 35-622", useUnmergedTree = true).getUnclippedBoundsInRoot()
         val valveBounds = composeRule.onNodeWithText("Presta", useUnmergedTree = true).getUnclippedBoundsInRoot()
-        val rimBounds = composeRule.onNodeWithText("Rim 622 mm", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val rimBounds = composeRule.onNodeWithText("Rim 622×19", useUnmergedTree = true).getUnclippedBoundsInRoot()
 
         val tireCenterY = (tireBounds.top.value + tireBounds.bottom.value) / 2f
         val valveCenterY = (valveBounds.top.value + valveBounds.bottom.value) / 2f
@@ -117,6 +120,110 @@ class SearchAndAlignmentUiTest {
             "Expected Rim ($rimBounds, cY=$rimCenterY) and Presta ($valveBounds, cY=$valveCenterY) to be vertically centered on the same line",
             abs(rimCenterY - valveCenterY) <= 1.5f
         )
+    }
+
+    @Test
+    fun wheelsetHidesInferredRimBadgeWhenOnlyTireWasScannedAndAllowsMovingToAnotherBike() {
+        val otherBike = BikeProfile(
+            id = "b-2",
+            name = "Orange townie",
+            wheels = emptyList(),
+            createdAtEpochMs = 1_000L,
+            updatedAtEpochMs = 2_000L
+        )
+        var movedTargetId: String? = null
+        var movedPhotos: Boolean? = null
+
+        composeRule.setContent {
+            SidewallTheme {
+                Surface(modifier = Modifier.fillMaxSize()) {
+                    BikeDetailScreen(
+                        bike = sampleBike,
+                        photoFiles = emptyMap(),
+                        statusToast = null,
+                        onBack = {},
+                        onRenameBike = {},
+                        onDeleteBike = {},
+                        onShowMechanic = {},
+                        onAddPhoto = {},
+                        onExportSample = {},
+                        otherBikes = listOf(otherBike),
+                        onMoveWheelToBike = { _, targetId, movePhotos ->
+                            movedTargetId = targetId
+                            movedPhotos = movePhotos
+                        }
+                    )
+                }
+            }
+        }
+        composeRule.waitForIdle()
+
+        // Tire badge is shown, but unvalidated inferred "Rim 622 mm" badge is NOT shown
+        composeRule.onNodeWithText("Tire 35-622", useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNodeWithText("Rim 622 mm", useUnmergedTree = true).assertDoesNotExist()
+
+        // Open Move dialog from the wheelset card
+        composeRule.onNodeWithContentDescription("Move Continentals · Both Wheels to another bike").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("Move to Another Bike").assertIsDisplayed()
+        composeRule.onNodeWithText("Orange townie").assertIsDisplayed()
+        composeRule.onNodeWithText("Also move 1 saved photo").assertIsDisplayed()
+        composeRule.onNodeWithText("Move").performClick()
+        composeRule.waitForIdle()
+
+        assertEquals("b-2", movedTargetId)
+        assertEquals(true, movedPhotos)
+    }
+
+    @Test
+    fun showMechanicScreenMovesWheelToAnotherBikeAndMarksInferredRim() {
+        val otherBike = BikeProfile(
+            id = "b-2",
+            name = "Orange townie",
+            wheels = emptyList(),
+            createdAtEpochMs = 1_000L,
+            updatedAtEpochMs = 2_000L
+        )
+        val card = dev.sidewall.core.MechanicCardFormatter.fromBikeWheel(sampleBike, sampleWheel)
+        var movedTargetId: String? = null
+        var movedPhotos: Boolean? = null
+
+        composeRule.setContent {
+            SidewallTheme {
+                Surface(modifier = Modifier.fillMaxSize()) {
+                    ShowMechanicScreen(
+                        card = card,
+                        photos = emptyList(),
+                        onBack = {},
+                        savedBike = sampleBike,
+                        savedWheel = sampleWheel,
+                        otherBikes = listOf(otherBike),
+                        onMoveWheelToBike = { targetId, movePhotos ->
+                            movedTargetId = targetId
+                            movedPhotos = movePhotos
+                        }
+                    )
+                }
+            }
+        }
+        composeRule.waitForIdle()
+
+        // Tire-only bike should not claim "RIM & REPLACEMENT TIRE"
+        composeRule.onNodeWithText("RIM & REPLACEMENT TIRE").assertDoesNotExist()
+
+        // Open overflow menu and choose "Move to another bike"
+        composeRule.onNodeWithContentDescription("Manage saved bike").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Move to another bike").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("Move to Another Bike").assertIsDisplayed()
+        composeRule.onNodeWithText("Move").performClick()
+        composeRule.waitForIdle()
+
+        assertEquals("b-2", movedTargetId)
+        assertEquals(true, movedPhotos)
     }
 
     @Test

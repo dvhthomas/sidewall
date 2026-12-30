@@ -249,7 +249,8 @@ object ShopCardSharer {
         canvas.drawLine(left, y, right, y, dividerPaint)
         y += 24f
 
-        canvas.drawText("RIM & REPLACEMENT TIRE", left, y + 26f, sectionHeaderPaint)
+        val replacementHeader = if (card.rimValidated) "RIM & REPLACEMENT TIRE" else "REPLACEMENT TIRE"
+        canvas.drawText(replacementHeader, left, y + 26f, sectionHeaderPaint)
         y += 44f
         drawLayout(canvas, replacementLayout, left, y)
 
