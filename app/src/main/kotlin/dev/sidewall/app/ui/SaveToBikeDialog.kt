@@ -54,6 +54,7 @@ fun SaveToBikeDialog(
     var selectedBikeId by rememberSaveable { mutableStateOf<String?>(null) }
     var bikeName by rememberSaveable { mutableStateOf("") }
     var position by rememberSaveable { mutableStateOf(WheelPosition.BOTH) }
+    var selectedValve by rememberSaveable(defaultValve) { mutableStateOf(defaultValve) }
     var wheelLabel by rememberSaveable { mutableStateOf("") }
     var addAsSeparateSet by rememberSaveable { mutableStateOf(false) }
 
@@ -64,77 +65,28 @@ fun SaveToBikeDialog(
         onDismissRequest = onDismiss,
         title = { Text("Save to My Bikes") },
         text = {
-            Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                if (existingBikes.isNotEmpty()) {
-                    Text("Pick an existing bike or type a new name:", style = MaterialTheme.typography.labelMedium)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        existingBikes.forEach { bike ->
-                            FilterChip(
-                                selected = selectedBikeId == bike.id,
-                                onClick = {
-                                    selectedBikeId = bike.id
-                                    bikeName = bike.name
-                                },
-                                label = { Text(bike.name) }
-                            )
-                        }
-                    }
-                }
-
-                OutlinedTextField(
-                    value = bikeName,
-                    onValueChange = {
-                        bikeName = it
-                        selectedBikeId = null
-                    },
-                    label = { Text("Bike name") },
-                    placeholder = { Text("e.g. Peter's bike, My green bike") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                if (targetBike != null && selectedBikeId == null) {
-                    Text(
-                        "Saves to your existing bike \"${targetBike.name}\".",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
-                    )
-                }
-
-                Text("Which wheel?", style = MaterialTheme.typography.labelMedium)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    WheelPosition.entries.forEach { pos ->
-                        FilterChip(
-                            selected = position == pos,
-                            onClick = { position = pos },
-                            label = { Text(pos.displayName) }
-                        )
-                    }
-                }
-
-                OutlinedTextField(
-                    value = wheelLabel,
-                    onValueChange = { wheelLabel = it },
-                    label = { Text("Wheelset or tire set (optional)") },
-                    placeholder = { Text("e.g. Gravel wheelset, Winter tires") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                if (targetBike != null && targetBike.wheels.isNotEmpty() && wheelLabel.isBlank()) {
-                    FilterChip(
-                        selected = addAsSeparateSet,
-                        onClick = { addAsSeparateSet = !addAsSeparateSet },
-                        label = { Text("Keep existing & add as another set") }
-                    )
-                }
-
-                Spacer(Modifier.height(2.dp))
-            }
+            SaveToBikeFormContent(
+                existingBikes = existingBikes,
+                selectedBikeId = selectedBikeId,
+                bikeName = bikeName,
+                targetBike = targetBike,
+                selectedValve = selectedValve,
+                position = position,
+                wheelLabel = wheelLabel,
+                addAsSeparateSet = addAsSeparateSet,
+                onSelectBike = { bike ->
+                    selectedBikeId = bike.id
+                    bikeName = bike.name
+                },
+                onBikeNameChange = {
+                    bikeName = it
+                    selectedBikeId = null
+                },
+                onSelectValve = { selectedValve = it },
+                onSelectPosition = { position = it },
+                onWheelLabelChange = { wheelLabel = it },
+                onToggleSeparateSet = { addAsSeparateSet = !addAsSeparateSet }
+            )
         },
         confirmButton = {
             Button(
@@ -144,7 +96,7 @@ fun SaveToBikeDialog(
                         selectedBikeId,
                         clean,
                         position,
-                        defaultValve,
+                        selectedValve,
                         defaultPhotoKind,
                         wheelLabel.trim(),
                         addAsSeparateSet
@@ -158,4 +110,102 @@ fun SaveToBikeDialog(
             TextButton(onClick = onDismiss) { Text("Cancel") }
         }
     )
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun SaveToBikeFormContent(
+    existingBikes: List<BikeProfile>,
+    selectedBikeId: String?,
+    bikeName: String,
+    targetBike: BikeProfile?,
+    selectedValve: ValveType,
+    position: WheelPosition,
+    wheelLabel: String,
+    addAsSeparateSet: Boolean,
+    onSelectBike: (BikeProfile) -> Unit,
+    onBikeNameChange: (String) -> Unit,
+    onSelectValve: (ValveType) -> Unit,
+    onSelectPosition: (WheelPosition) -> Unit,
+    onWheelLabelChange: (String) -> Unit,
+    onToggleSeparateSet: () -> Unit
+) {
+    Column(
+        modifier = Modifier.verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        if (existingBikes.isNotEmpty()) {
+            Text("Pick an existing bike or type a new name:", style = MaterialTheme.typography.labelMedium)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                existingBikes.forEach { bike ->
+                    FilterChip(
+                        selected = selectedBikeId == bike.id,
+                        onClick = { onSelectBike(bike) },
+                        label = { Text(bike.name) }
+                    )
+                }
+            }
+        }
+
+        OutlinedTextField(
+            value = bikeName,
+            onValueChange = onBikeNameChange,
+            label = { Text("Bike name") },
+            placeholder = { Text("e.g. Peter's bike, My green bike") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+
+        if (targetBike != null && selectedBikeId == null) {
+            Text(
+                "Saves to your existing bike \"${targetBike.name}\".",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+            )
+        }
+
+        Text("Valve stem", style = MaterialTheme.typography.labelMedium)
+        if (selectedValve == ValveType.UNKNOWN) {
+            Text(
+                text = "Check while you're by your bike so you have it at the shop (optional).",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        ValveVisualComparisonRow(
+            selectedValve = selectedValve,
+            onSelectValve = onSelectValve
+        )
+
+        Text("Which wheel?", style = MaterialTheme.typography.labelMedium)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            WheelPosition.entries.forEach { pos ->
+                FilterChip(
+                    selected = position == pos,
+                    onClick = { onSelectPosition(pos) },
+                    label = { Text(pos.displayName) }
+                )
+            }
+        }
+
+        OutlinedTextField(
+            value = wheelLabel,
+            onValueChange = onWheelLabelChange,
+            label = { Text("Wheelset or tire set (optional)") },
+            placeholder = { Text("e.g. Gravel wheelset, Winter tires") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+
+        if (targetBike != null && targetBike.wheels.isNotEmpty() && wheelLabel.isBlank()) {
+            FilterChip(
+                selected = addAsSeparateSet,
+                onClick = onToggleSeparateSet,
+                label = { Text("Keep existing & add as another set") }
+            )
+        }
+
+        Spacer(Modifier.height(2.dp))
+    }
 }

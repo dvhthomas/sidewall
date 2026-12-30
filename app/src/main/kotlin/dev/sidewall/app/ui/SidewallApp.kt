@@ -185,6 +185,39 @@ fun SidewallApp(viewModel: SidewallViewModel = viewModel()) {
                     onRenameWheel = if (savedBike != null && savedWheelId != null) {
                         { newLabel -> viewModel.renameWheel(savedBike.id, savedWheelId, newLabel) }
                     } else null,
+                    onUpdateValve = if (savedBike != null && savedWheelId != null) {
+                        { valve -> viewModel.updateWheelValve(savedBike.id, savedWheelId, valve) }
+                    } else {
+                        { valve -> viewModel.selectValveType(valve) }
+                    },
+                    onSnapValvePhoto = if (savedBike != null) {
+                        { valveCameraLauncher.launch(viewModel.prepareValveCaptureUri(savedBike.id)) }
+                    } else {
+                        { valveCameraLauncher.launch(viewModel.prepareValveCaptureUri()) }
+                    },
+                    onPickValvePhoto = if (savedBike != null) {
+                        {
+                            viewModel.setPendingPhotoTarget(savedBike.id, BikePhotoKind.VALVE)
+                            bikePhotoPicker.launch(
+                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                            )
+                        }
+                    } else {
+                        {
+                            valveGalleryPicker.launch(
+                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                            )
+                        }
+                    },
+                    onUpdateTireWidth = if (savedBike != null && savedWheelId != null) {
+                        { widthMm -> viewModel.updateWheelWidth(savedBike.id, savedWheelId, widthMm) }
+                    } else null,
+                    onUpdateFrameClearance = savedBike?.let { bike ->
+                        { gapMm -> viewModel.updateFrameClearance(bike.id, gapMm) }
+                    },
+                    onFixSize = if (savedBike == null) {
+                        { showManualDialog = true }
+                    } else null,
                     onDeleteWheel = if (savedBike != null && savedWheelId != null) {
                         { viewModel.deleteWheel(savedBike.id, savedWheelId) }
                     } else null,
@@ -201,6 +234,14 @@ fun SidewallApp(viewModel: SidewallViewModel = viewModel()) {
                     onOpenHelp = { activeHelpTab = HelpTab.SIZING_BASICS },
                     onRenameBike = { newName -> viewModel.renameBike(selectedBike.id, newName) },
                     onUpdateFrameClearance = { gapMm -> viewModel.updateFrameClearance(selectedBike.id, gapMm) },
+                    onUpdateWheelValve = { wheel, valve ->
+                        val wheelKey = wheel.id.ifBlank { "${wheel.position.name}_${wheel.sourceMarking}" }
+                        viewModel.updateWheelValve(selectedBike.id, wheelKey, valve)
+                    },
+                    onSnapValvePhoto = {
+                        valveCameraLauncher.launch(viewModel.prepareValveCaptureUri(selectedBike.id))
+                    },
+                    onScanTire = { viewModel.closeGarage() },
                     onDeleteBike = { viewModel.deleteBike(selectedBike.id) },
                     onShowMechanic = { wheel -> viewModel.openMechanicFromBike(selectedBike, wheel) },
                     onAddPhoto = { kind ->
@@ -242,7 +283,11 @@ fun SidewallApp(viewModel: SidewallViewModel = viewModel()) {
                         onRenameBike = { bike, newName -> viewModel.renameBike(bike.id, newName) },
                         onDeleteBike = { bike -> viewModel.deleteBike(bike.id) },
                         onRenameWheel = { bike, wheelId, newLabel -> viewModel.renameWheel(bike.id, wheelId, newLabel) },
-                        onDeleteWheel = { bike, wheelId -> viewModel.deleteWheel(bike.id, wheelId) }
+                        onDeleteWheel = { bike, wheelId -> viewModel.deleteWheel(bike.id, wheelId) },
+                        onUpdateWheelValve = { bike, wheel, valve ->
+                            val wheelKey = wheel.id.ifBlank { "${wheel.position.name}_${wheel.sourceMarking}" }
+                            viewModel.updateWheelValve(bike.id, wheelKey, valve)
+                        }
                     )
                 }
             }
@@ -323,6 +368,9 @@ fun SidewallApp(viewModel: SidewallViewModel = viewModel()) {
                 defaultValve = state.selectedValveType,
                 hasPhoto = state.capturedBitmap != null,
                 onConfirm = { bikeId, bikeName, position, valve, photoKind, wheelLabel, addAsSeparateSet ->
+                    if (valve != dev.sidewall.core.ValveType.UNKNOWN) {
+                        viewModel.selectValveType(valve)
+                    }
                     viewModel.saveCurrentResultToBike(
                         bikeId = bikeId,
                         bikeName = bikeName,

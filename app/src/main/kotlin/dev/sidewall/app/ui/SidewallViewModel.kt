@@ -113,6 +113,7 @@ class SidewallViewModel(application: Application) : AndroidViewModel(application
     private var originalCaptureJpegBytes: ByteArray? = null
     private var originalValveJpegBytes: ByteArray? = null
     private var pendingValveCaptureFile: File? = null
+    private var pendingValveCaptureBikeId: String? = null
     private val liveFrameBusy = AtomicBoolean(false)
 
     init {
@@ -191,7 +192,22 @@ class SidewallViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun selectValveType(valveType: ValveType) {
-        _uiState.update { it.copy(selectedValveType = valveType) }
+        _uiState.update { state ->
+            val updatedCard = if (state.activeMechanicCard != null && state.activeMechanicBikeId == null) {
+                when {
+                    state.analysis?.hasTireSize == true ->
+                        MechanicCardFormatter.fromSidewallAnalysis(state.analysis, valveType = valveType)
+                    state.rimAnalysis?.hasRimSize == true ->
+                        MechanicCardFormatter.fromRimAnalysis(state.rimAnalysis, valveType = valveType)
+                    state.analysis != null ->
+                        MechanicCardFormatter.fromSidewallAnalysis(state.analysis, valveType = valveType)
+                    else -> state.activeMechanicCard
+                }
+            } else {
+                state.activeMechanicCard
+            }
+            state.copy(selectedValveType = valveType, activeMechanicCard = updatedCard)
+        }
     }
 
     fun setPendingPhotoTarget(bikeId: String, kind: BikePhotoKind) {
@@ -206,11 +222,12 @@ class SidewallViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    fun prepareValveCaptureUri(): Uri {
+    fun prepareValveCaptureUri(bikeId: String? = null): Uri {
         val app = getApplication<Application>()
         val capturesDir = File(app.cacheDir, "captures").apply { mkdirs() }
         val file = File(capturesDir, "valve_${System.currentTimeMillis()}.jpg")
         pendingValveCaptureFile = file
+        pendingValveCaptureBikeId = bikeId
         return androidx.core.content.FileProvider.getUriForFile(
             app,
             "${app.packageName}.fileprovider",
@@ -220,7 +237,9 @@ class SidewallViewModel(application: Application) : AndroidViewModel(application
 
     fun onValveCaptureFinished(success: Boolean) {
         val file = pendingValveCaptureFile
+        val targetBikeId = pendingValveCaptureBikeId
         pendingValveCaptureFile = null
+        pendingValveCaptureBikeId = null
         if (!success || file == null || !file.isFile) {
             file?.delete()
             return
@@ -235,8 +254,33 @@ class SidewallViewModel(application: Application) : AndroidViewModel(application
                     file.delete()
                     bytes to preview
                 }
-                originalValveJpegBytes = originalBytes
-                _uiState.update { it.copy(valveBitmap = previewBmp, statusToast = "Original valve stem photo attached") }
+                if (targetBikeId != null) {
+                    val (updated, photos) = withContext(Dispatchers.IO) {
+                        val profile = garageRepo.attachPhoto(
+                            bikeId = targetBikeId,
+                            kind = BikePhotoKind.VALVE,
+                            photoBytes = originalBytes
+                        )
+                        val resolved = profile?.photos.orEmpty().mapNotNull { photo ->
+                            garageRepo.resolvePhotoFile(photo)?.let {
+                                MechanicPhotoItem(label = photo.kind.displayName, file = it)
+                            }
+                        }
+                        profile to resolved
+                    }
+                    if (updated != null) {
+                        refreshBikes()
+                        _uiState.update { state ->
+                            state.copy(
+                                mechanicPhotos = if (state.activeMechanicBikeId == targetBikeId) photos else state.mechanicPhotos,
+                                statusToast = "Saved valve stem photo to ${updated.name}"
+                            )
+                        }
+                    }
+                } else {
+                    originalValveJpegBytes = originalBytes
+                    _uiState.update { it.copy(valveBitmap = previewBmp, statusToast = "Original valve stem photo attached") }
+                }
             } catch (t: Throwable) {
                 file.delete()
                 _uiState.update { it.copy(statusToast = "Could not open valve photo: ${t.message}") }
@@ -491,6 +535,11 @@ class SidewallViewModel(application: Application) : AndroidViewModel(application
                 analysis = analysis,
                 rimAnalysis = rimFallback,
                 showGarage = false,
+                selectedBikeId = null,
+                activeMechanicCard = null,
+                activeMechanicBikeId = null,
+                activeMechanicWheelId = null,
+                mechanicPhotos = emptyList(),
                 statusToast = null,
                 errorMessage = null
             )
@@ -514,6 +563,11 @@ class SidewallViewModel(application: Application) : AndroidViewModel(application
                 analysis = emptySidewall,
                 rimAnalysis = rim,
                 showGarage = false,
+                selectedBikeId = null,
+                activeMechanicCard = null,
+                activeMechanicBikeId = null,
+                activeMechanicWheelId = null,
+                mechanicPhotos = emptyList(),
                 statusToast = null,
                 errorMessage = null
             )
@@ -646,14 +700,25 @@ class SidewallViewModel(application: Application) : AndroidViewModel(application
     fun attachGalleryPhotoToBike(bikeId: String, kind: BikePhotoKind, uri: Uri) {
         viewModelScope.launch {
             try {
-                val updated = withContext(Dispatchers.IO) {
+                val (updated, photos) = withContext(Dispatchers.IO) {
                     val bmp = decodeOrientedBitmap(uri) ?: error("Could not decode photo")
                     val bytes = encodeJpeg(bmp, quality = 95)
-                    garageRepo.attachPhoto(bikeId = bikeId, kind = kind, photoBytes = bytes)
+                    val profile = garageRepo.attachPhoto(bikeId = bikeId, kind = kind, photoBytes = bytes)
+                    val resolved = profile?.photos.orEmpty().mapNotNull { photo ->
+                        garageRepo.resolvePhotoFile(photo)?.let {
+                            MechanicPhotoItem(label = photo.kind.displayName, file = it)
+                        }
+                    }
+                    profile to resolved
                 }
                 if (updated != null) {
                     refreshBikes()
-                    _uiState.update { it.copy(statusToast = "Saved original ${kind.displayName} photo to ${updated.name}") }
+                    _uiState.update { state ->
+                        state.copy(
+                            mechanicPhotos = if (state.activeMechanicBikeId == bikeId) photos else state.mechanicPhotos,
+                            statusToast = "Saved original ${kind.displayName} photo to ${updated.name}"
+                        )
+                    }
                 }
             } catch (t: Throwable) {
                 _uiState.update { it.copy(statusToast = "Could not attach photo: ${t.message}") }
@@ -736,6 +801,55 @@ class SidewallViewModel(application: Application) : AndroidViewModel(application
                 }
                 if (wheel != null) {
                     _uiState.update { it.copy(activeMechanicCard = MechanicCardFormatter.fromBikeWheel(updated, wheel)) }
+                }
+            }
+        }
+    }
+
+    fun updateWheelValve(bikeId: String, wheelId: String, valveType: ValveType) {
+        launchGuarded("Could not update valve type") {
+            val updated = withContext(Dispatchers.IO) { garageRepo.updateWheelValve(bikeId, wheelId, valveType) }
+            refreshBikes()
+            if (updated != null) {
+                val friendly = valveType.displayName.substringBefore(" (")
+                _uiState.update { state ->
+                    val nextCard = if (state.activeMechanicBikeId == bikeId) {
+                        val wheel = updated.wheels.firstOrNull { w ->
+                            val key = w.id.ifBlank { "${w.position.name}_${w.sourceMarking}" }
+                            key == wheelId || w.id == wheelId
+                        }
+                        wheel?.let { MechanicCardFormatter.fromBikeWheel(updated, it) } ?: state.activeMechanicCard
+                    } else {
+                        state.activeMechanicCard
+                    }
+                    state.copy(
+                        activeMechanicCard = nextCard,
+                        statusToast = "Saved $friendly valve for ${updated.name}"
+                    )
+                }
+            }
+        }
+    }
+
+    fun updateWheelWidth(bikeId: String, wheelId: String, widthMm: Int) {
+        launchGuarded("Could not update tire width") {
+            val updated = withContext(Dispatchers.IO) { garageRepo.updateWheelWidth(bikeId, wheelId, widthMm) }
+            refreshBikes()
+            if (updated != null) {
+                _uiState.update { state ->
+                    val nextCard = if (state.activeMechanicBikeId == bikeId) {
+                        val wheel = updated.wheels.firstOrNull { w ->
+                            val key = w.id.ifBlank { "${w.position.name}_${w.sourceMarking}" }
+                            key == wheelId || w.id == wheelId
+                        }
+                        wheel?.let { MechanicCardFormatter.fromBikeWheel(updated, it) } ?: state.activeMechanicCard
+                    } else {
+                        state.activeMechanicCard
+                    }
+                    state.copy(
+                        activeMechanicCard = nextCard,
+                        statusToast = "Confirmed $widthMm mm tire width for ${updated.name}"
+                    )
                 }
             }
         }

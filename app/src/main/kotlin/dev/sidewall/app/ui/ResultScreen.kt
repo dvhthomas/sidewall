@@ -386,33 +386,62 @@ fun ResultScreen(
                         ) {
                             PartBadge(kind = PartKind.TIRE, text = "YOUR TIRE")
                             val exact = tire.confidence == MatchConfidence.EXACT
-                            Surface(
-                                shape = RoundedCornerShape(999.dp),
-                                color = if (exact) palette.confirmedBg else palette.cautionBg,
-                                modifier = Modifier.graphicsLayer {
-                                    scaleX = checkPop.value
-                                    scaleY = checkPop.value
-                                }
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            if (exact) {
+                                Surface(
+                                    shape = RoundedCornerShape(999.dp),
+                                    color = palette.confirmedBg,
+                                    modifier = Modifier.graphicsLayer {
+                                        scaleX = checkPop.value
+                                        scaleY = checkPop.value
+                                    }
                                 ) {
-                                    if (exact) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
                                         Icon(
                                             imageVector = Icons.Rounded.CheckCircle,
                                             contentDescription = null,
                                             tint = palette.confirmedInk,
                                             modifier = Modifier.size(14.dp)
                                         )
+                                        Text(
+                                            text = "Found",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = palette.confirmedInk
+                                        )
                                     }
-                                    Text(
-                                        text = if (exact) "Found" else "Best guess",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = if (exact) palette.confirmedInk else palette.cautionInk
-                                    )
+                                }
+                            } else {
+                                Surface(
+                                    onClick = onOpenManualEntry,
+                                    shape = RoundedCornerShape(999.dp),
+                                    color = palette.cautionBg,
+                                    modifier = Modifier.graphicsLayer {
+                                        scaleX = checkPop.value
+                                        scaleY = checkPop.value
+                                    }
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Text(
+                                            text = "Best guess · Fix",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = palette.cautionInk
+                                        )
+                                        Icon(
+                                            imageVector = Icons.Rounded.Edit,
+                                            contentDescription = "Fix tire size",
+                                            tint = palette.cautionInk,
+                                            modifier = Modifier.size(12.dp)
+                                        )
+                                    }
                                 }
                             }
                         }

@@ -128,10 +128,10 @@ fun ValveVisualComparisonRow(
 @Composable
 fun ValvePickerSheet(
     selectedValve: ValveType,
-    valveBitmap: Bitmap?,
+    valveBitmap: Bitmap? = null,
     onSelectValve: (ValveType) -> Unit,
-    onSnapValvePhoto: () -> Unit,
-    onPickValvePhoto: () -> Unit,
+    onSnapValvePhoto: (() -> Unit)? = null,
+    onPickValvePhoto: (() -> Unit)? = null,
     onDismiss: () -> Unit
 ) {
     val palette = SidewallTheme.palette
@@ -168,54 +168,60 @@ fun ValvePickerSheet(
                 }
             )
 
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            if (onSnapValvePhoto != null || onPickValvePhoto != null) {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
-            Text(
-                text = "Not sure? Snap a photo for the shop",
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-
-            if (valveBitmap != null) {
-                Image(
-                    bitmap = valveBitmap.asImageBitmap(),
-                    contentDescription = "Valve stem photo",
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(100.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(palette.mediaBackdrop)
+                Text(
+                    text = "Not sure? Snap a photo for the shop",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-            }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                OutlinedButton(
-                    onClick = {
-                        onDismiss()
-                        onSnapValvePhoto()
-                    },
-                    colors = neutralOutlined,
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Icon(Icons.Rounded.CameraAlt, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(if (valveBitmap == null) "Take Photo" else "Retake")
+                if (valveBitmap != null) {
+                    Image(
+                        bitmap = valveBitmap.asImageBitmap(),
+                        contentDescription = "Valve stem photo",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(100.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(palette.mediaBackdrop)
+                    )
                 }
-                OutlinedButton(
-                    onClick = {
-                        onDismiss()
-                        onPickValvePhoto()
-                    },
-                    colors = neutralOutlined,
-                    modifier = Modifier.weight(1f)
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Icon(Icons.Rounded.PhotoLibrary, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("Gallery")
+                    if (onSnapValvePhoto != null) {
+                        OutlinedButton(
+                            onClick = {
+                                onDismiss()
+                                onSnapValvePhoto()
+                            },
+                            colors = neutralOutlined,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(Icons.Rounded.CameraAlt, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(if (valveBitmap == null) "Take Photo" else "Retake")
+                        }
+                    }
+                    if (onPickValvePhoto != null) {
+                        OutlinedButton(
+                            onClick = {
+                                onDismiss()
+                                onPickValvePhoto()
+                            },
+                            colors = neutralOutlined,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(Icons.Rounded.PhotoLibrary, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Gallery")
+                        }
+                    }
                 }
             }
         }

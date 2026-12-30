@@ -170,4 +170,40 @@ class GarageAndMechanicCardTest {
         assertTrue(tips.any { it.detail.contains("rim", ignoreCase = true) })
         assertEquals(2, FieldGuidance.visualExamples.size)
     }
+
+    @Test
+    fun `carries ValveType on MechanicCardModel and respects confirmed width override on diameter-only wheel`() {
+        val unknownCard = MechanicCardFormatter.fromSidewallAnalysis(
+            SidewallParser.analyze("37-622"),
+            ValveType.UNKNOWN
+        )
+        assertEquals(ValveType.UNKNOWN, unknownCard.valveType)
+
+        val prestaCard = MechanicCardFormatter.fromRimAnalysis(
+            RimMarkingParser.analyze("622x19C"),
+            ValveType.PRESTA
+        )
+        assertEquals(ValveType.PRESTA, prestaCard.valveType)
+
+        val confirmedWheel = WheelSpecRecord(
+            id = "w-29er",
+            position = WheelPosition.BOTH,
+            etrtoWidthMm = 42,
+            bsdMm = 622,
+            widthConfirmed = true,
+            sourceMarking = "29er",
+            valveType = ValveType.SCHRADER
+        )
+        val bike = BikeProfile(
+            id = "b-29er",
+            name = "Commuter 29",
+            wheels = listOf(confirmedWheel),
+            createdAtEpochMs = 1L,
+            updatedAtEpochMs = 2L
+        )
+        val card = MechanicCardFormatter.fromBikeWheel(bike, confirmedWheel)
+        assertEquals("42-622", card.primaryHeadline)
+        assertTrue(card.widthConfirmed)
+        assertEquals(ValveType.SCHRADER, card.valveType)
+    }
 }

@@ -7,6 +7,7 @@ import dev.sidewall.core.BikeProfile
 import dev.sidewall.core.GarageNaming
 import dev.sidewall.core.ImportedBike
 import dev.sidewall.core.TireClearanceCalculator
+import dev.sidewall.core.ValveType
 import dev.sidewall.core.WheelPosition
 import dev.sidewall.core.WheelSpecRecord
 import kotlinx.serialization.json.Json
@@ -42,6 +43,8 @@ interface BikeGarageStore {
     fun updateFrameClearance(bikeId: String, maxFrameClearanceMm: Int?): BikeProfile?
     fun deleteBike(bikeId: String): Boolean
     fun renameWheel(bikeId: String, wheelId: String, newLabel: String): BikeProfile?
+    fun updateWheelValve(bikeId: String, wheelId: String, valveType: ValveType): BikeProfile?
+    fun updateWheelWidth(bikeId: String, wheelId: String, widthMm: Int): BikeProfile?
     fun deleteWheel(bikeId: String, wheelId: String): BikeProfile?
     fun importBikes(imported: List<ImportedBike>): Int
     fun resolvePhotoFile(photo: BikePhotoRecord): File?
@@ -189,6 +192,51 @@ class LocalBikeGarageRepository(
             if (key == wheelId || wheel.id == wheelId) {
                 changed = true
                 wheel.copy(id = wheel.id.ifBlank { UUID.randomUUID().toString() }, label = newLabel.trim())
+            } else {
+                wheel
+            }
+        }
+        if (!changed) return null
+        val updated = existing.copy(wheels = nextWheels, updatedAtEpochMs = clock())
+        persistSnapshot(snapshot.copy(bikes = snapshot.bikes.map { if (it.id == bikeId) updated else it }))
+        return updated
+    }
+
+    @Synchronized
+    override fun updateWheelValve(bikeId: String, wheelId: String, valveType: ValveType): BikeProfile? {
+        val snapshot = loadSnapshot()
+        val existing = snapshot.bikes.firstOrNull { it.id == bikeId } ?: return null
+        var changed = false
+        val nextWheels = existing.wheels.map { wheel ->
+            val key = wheel.id.ifBlank { "${wheel.position.name}_${wheel.sourceMarking}" }
+            if (key == wheelId || wheel.id == wheelId) {
+                changed = true
+                wheel.copy(id = wheel.id.ifBlank { UUID.randomUUID().toString() }, valveType = valveType)
+            } else {
+                wheel
+            }
+        }
+        if (!changed) return null
+        val updated = existing.copy(wheels = nextWheels, updatedAtEpochMs = clock())
+        persistSnapshot(snapshot.copy(bikes = snapshot.bikes.map { if (it.id == bikeId) updated else it }))
+        return updated
+    }
+
+    @Synchronized
+    override fun updateWheelWidth(bikeId: String, wheelId: String, widthMm: Int): BikeProfile? {
+        if (widthMm !in 18..150) return null
+        val snapshot = loadSnapshot()
+        val existing = snapshot.bikes.firstOrNull { it.id == bikeId } ?: return null
+        var changed = false
+        val nextWheels = existing.wheels.map { wheel ->
+            val key = wheel.id.ifBlank { "${wheel.position.name}_${wheel.sourceMarking}" }
+            if (key == wheelId || wheel.id == wheelId) {
+                changed = true
+                wheel.copy(
+                    id = wheel.id.ifBlank { UUID.randomUUID().toString() },
+                    etrtoWidthMm = widthMm,
+                    widthConfirmed = true
+                )
             } else {
                 wheel
             }

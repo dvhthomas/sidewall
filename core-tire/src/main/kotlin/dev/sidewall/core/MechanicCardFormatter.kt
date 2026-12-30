@@ -9,6 +9,7 @@ data class MechanicCardModel(
     val secondaryLabel: String,
     val widthConfirmed: Boolean,
     val valveLabel: String,
+    val valveType: ValveType = ValveType.UNKNOWN,
     val pressureLabel: String?,
     val tubeBoxLabels: List<String>,
     val replacementTireGuidance: String,
@@ -33,6 +34,7 @@ object MechanicCardFormatter {
                 secondaryLabel = "Try checking the wheel rim or entering the size manually",
                 widthConfirmed = false,
                 valveLabel = valveType.displayName,
+                valveType = valveType,
                 pressureLabel = formatPressure(analysis.pressure),
                 tubeBoxLabels = emptyList(),
                 replacementTireGuidance = "Read the 3-digit ISO bead-seat diameter on the tire or rim first.",
@@ -72,6 +74,7 @@ object MechanicCardFormatter {
             secondaryLabel = secondary,
             widthConfirmed = !tire.isEstimatedWidth,
             valveLabel = valveType.displayName,
+            valveType = valveType,
             pressureLabel = pressureLabel,
             tubeBoxLabels = topTubes,
             replacementTireGuidance = replacementGuidance,
@@ -95,6 +98,7 @@ object MechanicCardFormatter {
                 secondaryLabel = "Look for a stamp like 622x19C or 559-21 on the rim sticker or metal",
                 widthConfirmed = false,
                 valveLabel = valveType.displayName,
+                valveType = valveType,
                 pressureLabel = null,
                 tubeBoxLabels = emptyList(),
                 replacementTireGuidance = "Read the 3-digit rim diameter first.",
@@ -127,6 +131,7 @@ object MechanicCardFormatter {
             secondaryLabel = "${rim.etrtoRimCode} • $stdName (width unconfirmed)",
             widthConfirmed = false,
             valveLabel = valveType.displayName,
+            valveType = valveType,
             pressureLabel = null,
             tubeBoxLabels = topTubes,
             replacementTireGuidance = replacementGuidance,
@@ -154,7 +159,10 @@ object MechanicCardFormatter {
 
         // Tire record (either confirmed width or diameter-only sidewall clue such as "29er" / "650B")
         val fromSource = SidewallParser.analyze(wheel.sourceMarking)
-            .takeIf { it.primaryTire?.bsdMm == wheel.bsdMm }
+            .takeIf {
+                it.primaryTire?.bsdMm == wheel.bsdMm &&
+                    (wheel.etrtoWidthMm == null || it.primaryTire.widthMm == wheel.etrtoWidthMm)
+            }
         val analysis = when {
             fromSource != null -> fromSource
             wheel.etrtoWidthMm != null -> SidewallParser.analyze("${wheel.etrtoWidthMm}-${wheel.bsdMm}")

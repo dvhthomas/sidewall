@@ -28,6 +28,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.HelpOutline
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.AddPhotoAlternate
+import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Share
@@ -70,6 +71,7 @@ import dev.sidewall.core.BikePhotoKind
 import dev.sidewall.core.BikePhotoRecord
 import dev.sidewall.core.BikeProfile
 import dev.sidewall.core.TireClearanceCalculator
+import dev.sidewall.core.ValveType
 import dev.sidewall.core.WheelSpecRecord
 import java.io.File
 
@@ -86,12 +88,16 @@ fun BikeDetailScreen(
     onShowMechanic: (WheelSpecRecord) -> Unit,
     onAddPhoto: (BikePhotoKind) -> Unit,
     onExportSample: (BikePhotoRecord) -> Unit,
-    onUpdateFrameClearance: (Int?) -> Unit = {}
+    onUpdateFrameClearance: (Int?) -> Unit = {},
+    onUpdateWheelValve: (WheelSpecRecord, ValveType) -> Unit = { _, _ -> },
+    onSnapValvePhoto: (() -> Unit)? = null,
+    onScanTire: () -> Unit = {}
 ) {
     var showRenameDialog by rememberSaveable(bike.id) { mutableStateOf(false) }
     var showDeleteDialog by rememberSaveable(bike.id) { mutableStateOf(false) }
     var showPhotoKindDialog by rememberSaveable(bike.id) { mutableStateOf(false) }
     var showClearanceDialog by rememberSaveable(bike.id) { mutableStateOf(false) }
+    var valvePickerWheelKey by rememberSaveable(bike.id) { mutableStateOf<String?>(null) }
     var zoomedPhotoIndex by rememberSaveable(bike.id) { mutableStateOf<Int?>(null) }
 
     val cardBorder = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
@@ -161,8 +167,18 @@ fun BikeDetailScreen(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                        OutlinedButton(
+                            onClick = onScanTire,
+                            colors = neutralOutlined,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(Icons.Rounded.CameraAlt, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text("Scan Tire")
+                        }
                     } else {
                         for (wheel in bike.wheels) {
+                            val wheelKey = wheel.id.ifBlank { "${wheel.position.name}_${wheel.sourceMarking}" }
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -196,8 +212,53 @@ fun BikeDetailScreen(
                                     wheel.etrtoCode?.let { code ->
                                         PartBadge(kind = PartKind.TIRE, text = "Tire $code")
                                     }
-                                    val friendlyValve = wheel.valveType.displayName.substringBefore(" (")
-                                    PartBadge(kind = PartKind.INNER_TUBE, text = friendlyValve)
+                                    val isUnknownValve = wheel.valveType == ValveType.UNKNOWN
+                                    val friendlyValve = if (isUnknownValve) {
+                                        "Set valve"
+                                    } else {
+                                        wheel.valveType.displayName.substringBefore(" (")
+                                    }
+                                    Surface(
+                                        onClick = { valvePickerWheelKey = wheelKey },
+                                        shape = RoundedCornerShape(999.dp),
+                                        color = if (isUnknownValve) {
+                                            MaterialTheme.colorScheme.primaryContainer
+                                        } else {
+                                            PartKind.INNER_TUBE.badgeContainerColor()
+                                        },
+                                        border = if (isUnknownValve) {
+                                            BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.6f))
+                                        } else {
+                                            null
+                                        }
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                        ) {
+                                            Text(
+                                                text = friendlyValve,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.Bold,
+                                                color = if (isUnknownValve) {
+                                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                                } else {
+                                                    PartKind.INNER_TUBE.badgeContentColor()
+                                                }
+                                            )
+                                            Icon(
+                                                imageVector = Icons.Rounded.Edit,
+                                                contentDescription = if (isUnknownValve) "Set valve type" else "Change valve type",
+                                                tint = if (isUnknownValve) {
+                                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                                } else {
+                                                    PartKind.INNER_TUBE.badgeContentColor()
+                                                },
+                                                modifier = Modifier.size(12.dp)
+                                            )
+                                        }
+                                    }
                                     val rimText = if (wheel.innerRimWidthMm != null) {
                                         "Rim ${wheel.bsdMm}×${wheel.innerRimWidthMm}"
                                     } else {
@@ -547,6 +608,24 @@ fun BikeDetailScreen(
                 }
             }
         )
+    }
+
+    valvePickerWheelKey?.let { wheelKey ->
+        val targetWheel = bike.wheels.firstOrNull { w ->
+            val key = w.id.ifBlank { "${w.position.name}_${w.sourceMarking}" }
+            key == wheelKey || w.id == wheelKey
+        }
+        if (targetWheel != null) {
+            ValvePickerSheet(
+                selectedValve = targetWheel.valveType,
+                onSelectValve = { picked -> onUpdateWheelValve(targetWheel, picked) },
+                onSnapValvePhoto = onSnapValvePhoto,
+                onPickValvePhoto = { onAddPhoto(BikePhotoKind.VALVE) },
+                onDismiss = { valvePickerWheelKey = null }
+            )
+        } else {
+            valvePickerWheelKey = null
+        }
     }
 
     zoomedPhotoIndex?.let { index ->

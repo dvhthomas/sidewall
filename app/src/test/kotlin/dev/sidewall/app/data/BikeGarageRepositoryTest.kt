@@ -318,4 +318,46 @@ class BikeGarageRepositoryTest {
         assertEquals(1, repo1.importBikes(dev.sidewall.core.GarageYamlCodec.decode(yaml)))
         assertEquals(1, repo1.listBikes().single().photos.size)
     }
+
+    @Test
+    fun `updates wheel valve type and confirmed tire width after saving and persists across reload`() {
+        val repo1 = LocalBikeGarageRepository(tempDir) { nowMs }
+        val saved = repo1.saveBikeWheel(
+            bikeId = null,
+            bikeName = "Orange townie",
+            wheel = WheelSpecRecord(
+                position = WheelPosition.BOTH,
+                etrtoWidthMm = null,
+                bsdMm = 622,
+                innerRimWidthMm = 19,
+                widthConfirmed = false,
+                sourceMarking = "622x19C",
+                valveType = ValveType.UNKNOWN
+            )
+        )
+        val wheelId = saved.wheels.single().id
+        assertEquals(ValveType.UNKNOWN, saved.wheels.single().valveType)
+
+        nowMs += 2_000L
+        val withValve = assertNotNull(repo1.updateWheelValve(saved.id, wheelId, ValveType.PRESTA))
+        assertEquals(ValveType.PRESTA, withValve.wheels.single().valveType)
+        assertTrue(withValve.updatedAtEpochMs > saved.updatedAtEpochMs)
+
+        nowMs += 2_000L
+        val withWidth = assertNotNull(repo1.updateWheelWidth(saved.id, wheelId, 37))
+        assertEquals(37, withWidth.wheels.single().etrtoWidthMm)
+        assertTrue(withWidth.wheels.single().widthConfirmed)
+
+        // Invalid widths are rejected cleanly
+        assertNull(repo1.updateWheelWidth(saved.id, wheelId, 5))
+        assertNull(repo1.updateWheelWidth(saved.id, wheelId, 250))
+        assertNull(repo1.updateWheelValve("missing-bike", wheelId, ValveType.SCHRADER))
+        assertNull(repo1.updateWheelValve(saved.id, "missing-wheel", ValveType.SCHRADER))
+
+        // Reload from disk to verify persistence
+        val reloaded = assertNotNull(LocalBikeGarageRepository(tempDir) { nowMs }.getBike(saved.id))
+        assertEquals(ValveType.PRESTA, reloaded.wheels.single().valveType)
+        assertEquals(37, reloaded.wheels.single().etrtoWidthMm)
+        assertTrue(reloaded.wheels.single().widthConfirmed)
+    }
 }

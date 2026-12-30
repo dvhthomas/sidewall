@@ -30,9 +30,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.DirectionsBike
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.CameraAlt
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -42,7 +42,6 @@ import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -68,6 +67,7 @@ import androidx.compose.ui.unit.dp
 import dev.sidewall.core.BikePhotoKind
 import dev.sidewall.core.BikePhotoRecord
 import dev.sidewall.core.BikeProfile
+import dev.sidewall.core.ValveType
 import dev.sidewall.core.WheelSpecRecord
 import java.io.File
 
@@ -87,10 +87,11 @@ fun GarageScreen(
     onRenameBike: (BikeProfile, String) -> Unit = { _, _ -> },
     onDeleteBike: (BikeProfile) -> Unit = {},
     onRenameWheel: (BikeProfile, String, String) -> Unit = { _, _, _ -> },
-    onDeleteWheel: (BikeProfile, String) -> Unit = { _, _ -> }
+    onDeleteWheel: (BikeProfile, String) -> Unit = { _, _ -> },
+    onUpdateWheelValve: (BikeProfile, WheelSpecRecord, ValveType) -> Unit = { _, _, _ -> }
 ) {
-    var photoKindTargetId by rememberSaveable { mutableStateOf<String?>(null) }
-    val photoKindTarget = bikes.firstOrNull { it.id == photoKindTargetId }
+    var valvePickerBikeId by rememberSaveable { mutableStateOf<String?>(null) }
+    var valvePickerWheelKey by rememberSaveable { mutableStateOf<String?>(null) }
 
     Scaffold(
         topBar = {
@@ -203,6 +204,10 @@ fun GarageScreen(
                                     photoFiles = photoFiles,
                                     onOpenBike = { onOpenBike(bike) },
                                     onShowMechanic = { wheel -> onShowMechanic(bike, wheel) },
+                                    onEditWheelValve = { wheel ->
+                                        valvePickerBikeId = bike.id
+                                        valvePickerWheelKey = wheel.id.ifBlank { "${wheel.position.name}_${wheel.sourceMarking}" }
+                                    },
                                     onExportSample = { photo -> onExportSample(bike, photo) }
                                 )
                             }
@@ -240,6 +245,10 @@ fun GarageScreen(
                                 photoFiles = photoFiles,
                                 onOpenBike = { onOpenBike(bike) },
                                 onShowMechanic = { wheel -> onShowMechanic(bike, wheel) },
+                                onEditWheelValve = { wheel ->
+                                    valvePickerBikeId = bike.id
+                                    valvePickerWheelKey = wheel.id.ifBlank { "${wheel.position.name}_${wheel.sourceMarking}" }
+                                },
                                 onExportSample = { photo -> onExportSample(bike, photo) }
                             )
                         }
@@ -250,32 +259,19 @@ fun GarageScreen(
         }
     }
 
-    photoKindTarget?.let { target ->
-        AlertDialog(
-            onDismissRequest = { photoKindTargetId = null },
-            title = { Text("Attach Photo to ${target.name}") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Pick a photo from your gallery for:", style = MaterialTheme.typography.bodyMedium)
-                    BikePhotoKind.entries.forEach { kind ->
-                        OutlinedButton(
-                            onClick = {
-                                photoKindTargetId = null
-                                onAddPhotoToBike(target, kind)
-                            },
-                            colors = ButtonDefaults.outlinedButtonColors(
-                                contentColor = MaterialTheme.colorScheme.onSurface
-                            ),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(kind.displayName)
-                        }
-                    }
-                }
-            },
-            confirmButton = {},
-            dismissButton = {
-                TextButton(onClick = { photoKindTargetId = null }) { Text("Cancel") }
+    val targetBikeForValve = valvePickerBikeId?.let { id -> bikes.firstOrNull { it.id == id } }
+    val targetWheelForValve = targetBikeForValve?.wheels?.firstOrNull { w ->
+        val key = w.id.ifBlank { "${w.position.name}_${w.sourceMarking}" }
+        key == valvePickerWheelKey || w.id == valvePickerWheelKey
+    }
+    if (targetBikeForValve != null && targetWheelForValve != null) {
+        ValvePickerSheet(
+            selectedValve = targetWheelForValve.valveType,
+            onSelectValve = { picked -> onUpdateWheelValve(targetBikeForValve, targetWheelForValve, picked) },
+            onPickValvePhoto = { onAddPhotoToBike(targetBikeForValve, BikePhotoKind.VALVE) },
+            onDismiss = {
+                valvePickerBikeId = null
+                valvePickerWheelKey = null
             }
         )
     }
@@ -288,6 +284,7 @@ private fun BikeProfileCard(
     photoFiles: Map<String, File>,
     onOpenBike: () -> Unit,
     onShowMechanic: (WheelSpecRecord) -> Unit,
+    onEditWheelValve: (WheelSpecRecord) -> Unit,
     onExportSample: (BikePhotoRecord) -> Unit
 ) {
     Card(
@@ -361,11 +358,39 @@ private fun BikeProfileCard(
                         wheel.etrtoCode?.let { code ->
                             PartBadge(kind = PartKind.TIRE, text = "Tire $code")
                         }
-                        val friendlyValve = wheel.valveType.displayName.substringBefore(" (")
-                        PartBadge(
-                            kind = PartKind.INNER_TUBE,
-                            text = friendlyValve
-                        )
+                        if (wheel.valveType == ValveType.UNKNOWN) {
+                            Surface(
+                                onClick = { onEditWheelValve(wheel) },
+                                shape = RoundedCornerShape(999.dp),
+                                color = MaterialTheme.colorScheme.primaryContainer,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.6f))
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Text(
+                                        text = "Set valve",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                                    )
+                                    Icon(
+                                        imageVector = Icons.Rounded.Edit,
+                                        contentDescription = "Set valve type",
+                                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        modifier = Modifier.size(12.dp)
+                                    )
+                                }
+                            }
+                        } else {
+                            val friendlyValve = wheel.valveType.displayName.substringBefore(" (")
+                            PartBadge(
+                                kind = PartKind.INNER_TUBE,
+                                text = friendlyValve
+                            )
+                        }
                         val rimText = if (wheel.innerRimWidthMm != null) {
                             "Rim ${wheel.bsdMm}×${wheel.innerRimWidthMm}"
                         } else {

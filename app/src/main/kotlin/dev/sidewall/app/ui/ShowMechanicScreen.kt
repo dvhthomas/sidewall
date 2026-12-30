@@ -23,14 +23,17 @@ import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.HelpOutline
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Warning
@@ -75,6 +78,7 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -82,6 +86,8 @@ import dev.sidewall.app.BuildConfig
 import dev.sidewall.core.BikeProfile
 import dev.sidewall.core.MechanicCardModel
 import dev.sidewall.core.ShoppingLinkBuilder
+import dev.sidewall.core.TireClearanceCalculator
+import dev.sidewall.core.ValveType
 import dev.sidewall.core.WarningSeverity
 import dev.sidewall.core.WheelSpecRecord
 import java.io.File
@@ -104,6 +110,12 @@ fun ShowMechanicScreen(
     savedWheel: WheelSpecRecord? = null,
     onRenameBike: ((String) -> Unit)? = null,
     onRenameWheel: ((String) -> Unit)? = null,
+    onUpdateValve: ((ValveType) -> Unit)? = null,
+    onSnapValvePhoto: (() -> Unit)? = null,
+    onPickValvePhoto: (() -> Unit)? = null,
+    onUpdateTireWidth: ((Int) -> Unit)? = null,
+    onUpdateFrameClearance: ((Int?) -> Unit)? = null,
+    onFixSize: (() -> Unit)? = null,
     onDeleteWheel: (() -> Unit)? = null,
     onDeleteBike: (() -> Unit)? = null
 ) {
@@ -121,6 +133,9 @@ fun ShowMechanicScreen(
     var copiedMessage by remember { mutableStateOf<String?>(null) }
     var zoomedPhotoIndex by rememberSaveable { mutableStateOf<Int?>(null) }
     var menuExpanded by remember { mutableStateOf(false) }
+    var showValvePicker by rememberSaveable { mutableStateOf(false) }
+    var showConfirmWidthDialog by rememberSaveable { mutableStateOf(false) }
+    var showClearanceDialog by rememberSaveable { mutableStateOf(false) }
     var showRenameBikeDialog by rememberSaveable { mutableStateOf(false) }
     var showRenameWheelDialog by rememberSaveable { mutableStateOf(false) }
     var showDeleteWheelDialog by rememberSaveable { mutableStateOf(false) }
@@ -164,6 +179,41 @@ fun ShowMechanicScreen(
                                 expanded = menuExpanded,
                                 onDismissRequest = { menuExpanded = false }
                             ) {
+                                if (onUpdateValve != null) {
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(
+                                                if (card.valveType == ValveType.UNKNOWN) "Set valve type" else "Change valve type"
+                                            )
+                                        },
+                                        onClick = {
+                                            menuExpanded = false
+                                            showValvePicker = true
+                                        }
+                                    )
+                                }
+                                if (!card.widthConfirmed && onUpdateTireWidth != null) {
+                                    DropdownMenuItem(
+                                        text = { Text("Confirm tire width") },
+                                        onClick = {
+                                            menuExpanded = false
+                                            showConfirmWidthDialog = true
+                                        }
+                                    )
+                                }
+                                if (onUpdateFrameClearance != null) {
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(
+                                                if (savedBike.maxFrameClearanceMm == null) "Add frame clearance" else "Edit frame clearance"
+                                            )
+                                        },
+                                        onClick = {
+                                            menuExpanded = false
+                                            showClearanceDialog = true
+                                        }
+                                    )
+                                }
                                 if (onRenameWheel != null) {
                                     DropdownMenuItem(
                                         text = { Text("Label wheelset") },
@@ -221,6 +271,7 @@ fun ShowMechanicScreen(
         ) {
             // High-contrast shop-counter hero card — clearly badged TIRE or WHEEL RIM
             val isRimOnly = !card.widthConfirmed && card.primaryHeadline.contains("×", ignoreCase = true)
+            val canConfirmWidth = !card.widthConfirmed && (onUpdateTireWidth != null || onFixSize != null)
             Surface(
                 shape = RoundedCornerShape(18.dp),
                 color = MaterialTheme.colorScheme.surface,
@@ -235,17 +286,50 @@ fun ShowMechanicScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         PartBadge(kind = if (isRimOnly) PartKind.WHEEL_RIM else PartKind.TIRE)
-                        Surface(
-                            shape = RoundedCornerShape(999.dp),
-                            color = if (card.widthConfirmed) palette.confirmedBg else palette.cautionBg
-                        ) {
-                            Text(
-                                text = if (card.widthConfirmed) "CONFIRMED" else "CHECK WIDTH",
-                                color = if (card.widthConfirmed) palette.confirmedInk else palette.cautionInk,
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                            )
+                        if (canConfirmWidth) {
+                            Surface(
+                                onClick = {
+                                    if (onUpdateTireWidth != null) {
+                                        showConfirmWidthDialog = true
+                                    } else {
+                                        onFixSize?.invoke()
+                                    }
+                                },
+                                shape = RoundedCornerShape(999.dp),
+                                color = palette.cautionBg
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Text(
+                                        text = "CHECK WIDTH · Set",
+                                        color = palette.cautionInk,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                    Icon(
+                                        imageVector = Icons.Rounded.Edit,
+                                        contentDescription = "Set tire width",
+                                        tint = palette.cautionInk,
+                                        modifier = Modifier.size(12.dp)
+                                    )
+                                }
+                            }
+                        } else {
+                            Surface(
+                                shape = RoundedCornerShape(999.dp),
+                                color = if (card.widthConfirmed) palette.confirmedBg else palette.cautionBg
+                            ) {
+                                Text(
+                                    text = if (card.widthConfirmed) "CONFIRMED" else "CHECK WIDTH",
+                                    color = if (card.widthConfirmed) palette.confirmedInk else palette.cautionInk,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                )
+                            }
                         }
                     }
                     Spacer(Modifier.height(8.dp))
@@ -332,7 +416,7 @@ fun ShowMechanicScreen(
                 }
             }
 
-            // INNER TUBE card: box labels + valve together
+            // INNER TUBE card: box labels + interactive valve picker
             Card(
                 colors = CardDefaults.cardColors(containerColor = PartKind.INNER_TUBE.cardContainerColor()),
                 border = cardBorder,
@@ -341,7 +425,7 @@ fun ShowMechanicScreen(
             ) {
                 Column(
                     modifier = Modifier.padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -349,13 +433,78 @@ fun ShowMechanicScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         PartBadge(kind = PartKind.INNER_TUBE)
-                        Text(
-                            text = "Valve: ${card.valveLabel}",
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
+                        if (onUpdateValve != null && card.valveType != ValveType.UNKNOWN) {
+                            Surface(
+                                onClick = { showValvePicker = true },
+                                shape = RoundedCornerShape(999.dp),
+                                color = MaterialTheme.colorScheme.surfaceVariant
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                ) {
+                                    Text(
+                                        text = "Valve: ${card.valveLabel}",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Icon(
+                                        imageVector = Icons.Rounded.Edit,
+                                        contentDescription = "Change valve type",
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                }
+                            }
+                        } else if (onUpdateValve == null) {
+                            Text(
+                                text = "Valve: ${card.valveLabel}",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
                     }
+
+                    if (onUpdateValve != null && card.valveType == ValveType.UNKNOWN) {
+                        Surface(
+                            onClick = { showValvePicker = true },
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "Valve: ${card.valveLabel}",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = "Tap to pick Presta or Schrader",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                    contentDescription = "Pick valve type",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+
                     if (card.tubeBoxLabels.isNotEmpty()) {
                         card.tubeBoxLabels.forEach { label ->
                             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -389,7 +538,27 @@ fun ShowMechanicScreen(
                     modifier = Modifier.padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    PartBadge(kind = PartKind.WHEEL_RIM, text = "RIM & REPLACEMENT TIRE")
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        PartBadge(kind = PartKind.WHEEL_RIM, text = "RIM & REPLACEMENT TIRE")
+                        if (savedBike != null && onUpdateFrameClearance != null) {
+                            TextButton(
+                                onClick = { showClearanceDialog = true },
+                                colors = ButtonDefaults.textButtonColors(
+                                    contentColor = MaterialTheme.colorScheme.primary
+                                )
+                            ) {
+                                Text(
+                                    text = if (savedBike.maxFrameClearanceMm == null) "Add clearance" else "Edit clearance",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                        }
+                    }
                     Text(
                         text = card.replacementTireGuidance,
                         style = MaterialTheme.typography.bodyMedium,
@@ -544,6 +713,120 @@ fun ShowMechanicScreen(
             },
             dismissButton = {
                 TextButton(onClick = { showDeleteBikeDialog = false }) { Text("Cancel") }
+            }
+        )
+    }
+
+    if (showValvePicker && onUpdateValve != null) {
+        ValvePickerSheet(
+            selectedValve = card.valveType,
+            onSelectValve = { picked -> onUpdateValve(picked) },
+            onSnapValvePhoto = onSnapValvePhoto,
+            onPickValvePhoto = onPickValvePhoto,
+            onDismiss = { showValvePicker = false }
+        )
+    }
+
+    if (showConfirmWidthDialog && savedWheel != null && onUpdateTireWidth != null) {
+        var draftWidth by rememberSaveable(savedWheel.id, savedWheel.etrtoWidthMm) {
+            mutableStateOf(savedWheel.etrtoWidthMm?.toString().orEmpty())
+        }
+        val parsed = draftWidth.trim().toIntOrNull()
+        val isValid = parsed != null && parsed in 18..150
+        AlertDialog(
+            onDismissRequest = { showConfirmWidthDialog = false },
+            title = { Text("Confirm Tire Width") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "Enter the tire width in millimeters (e.g. the first number in 37-${savedWheel.bsdMm}).",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    OutlinedTextField(
+                        value = draftWidth,
+                        onValueChange = { next ->
+                            if (next.length <= 3 && next.all { it.isDigit() }) {
+                                draftWidth = next
+                            }
+                        },
+                        label = { Text("Tire width (mm)") },
+                        placeholder = { Text("e.g. 37") },
+                        supportingText = { Text("Valid range: 18–150 mm") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    enabled = isValid,
+                    onClick = {
+                        onUpdateTireWidth(parsed!!)
+                        showConfirmWidthDialog = false
+                    }
+                ) { Text("Save") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showConfirmWidthDialog = false }) { Text("Cancel") }
+            }
+        )
+    }
+
+    if (showClearanceDialog && savedBike != null && onUpdateFrameClearance != null) {
+        var draft by rememberSaveable(savedBike.id, savedBike.maxFrameClearanceMm) {
+            mutableStateOf(savedBike.maxFrameClearanceMm?.toString().orEmpty())
+        }
+        val parsed = draft.trim().toIntOrNull()
+        val isValid = parsed != null && parsed in TireClearanceCalculator.MIN_VALID_GAP_MM..TireClearanceCalculator.MAX_VALID_GAP_MM
+        AlertDialog(
+            onDismissRequest = { showClearanceDialog = false },
+            title = { Text("Frame & Fork Clearance") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "Measure the narrowest opening between your fork blades, chainstays, or brake calipers in millimeters.",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    OutlinedTextField(
+                        value = draft,
+                        onValueChange = { next ->
+                            if (next.length <= 3 && next.all { it.isDigit() }) {
+                                draft = next
+                            }
+                        },
+                        label = { Text("Narrowest gap (mm)") },
+                        placeholder = { Text("e.g. 46") },
+                        supportingText = {
+                            Text("Valid range: ${TireClearanceCalculator.MIN_VALID_GAP_MM}–${TireClearanceCalculator.MAX_VALID_GAP_MM} mm")
+                        },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    enabled = isValid,
+                    onClick = {
+                        onUpdateFrameClearance(parsed)
+                        showClearanceDialog = false
+                    }
+                ) { Text("Save") }
+            },
+            dismissButton = {
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (savedBike.maxFrameClearanceMm != null) {
+                        TextButton(
+                            onClick = {
+                                onUpdateFrameClearance(null)
+                                showClearanceDialog = false
+                            }
+                        ) { Text("Clear") }
+                    }
+                    TextButton(onClick = { showClearanceDialog = false }) { Text("Cancel") }
+                }
             }
         )
     }
