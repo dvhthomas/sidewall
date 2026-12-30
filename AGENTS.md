@@ -10,6 +10,7 @@ Kotlin Android bike tire sidewall reader (100% on-device) with a Kotlin Multipla
 - Red-before-green TDD; `:core-tire` JaCoCo ≥ 85% line / ≥ 75% branch; 0 Android Lint errors.
 - Outsider reviewers (`tester`, `security`, `architect`, `designer`) run in **clean-room blind sessions** (zero Builder history, fed only a sanitized packet). Never claim clean-room if single-session—mark `DEGRADED`.
 - Never declare done without `./scripts/verify.sh` passing and fresh `build/evidence/latest-report.md`.
+- **Human-friendly release notes**: Before tagging any `vX.Y.Z` release, add a plain-English rider-focused entry at the top of `CHANGELOG.md`. It automatically feeds GitHub Releases, Google Play "What's New", and the in-app **Settings → About → What's New** dialog.
 
 ## One-Liner Commands
 - `./scripts/test.sh` — unit + 14 canonical fixtures + JaCoCo gate + invariants

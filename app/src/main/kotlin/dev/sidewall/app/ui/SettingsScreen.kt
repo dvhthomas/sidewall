@@ -36,14 +36,21 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import dev.sidewall.app.BuildConfig
 import dev.sidewall.app.ai.EngineAvailability
 import dev.sidewall.app.ai.EngineStatus
 import dev.sidewall.app.ai.ReaderEngine
+import dev.sidewall.core.ReleaseNotesParser
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -62,6 +69,13 @@ fun SettingsScreen(
     onOpenAdvancedEngine: () -> Unit,
     onOpenSamples: () -> Unit
 ) {
+    val context = LocalContext.current
+    var showReleaseNotes by rememberSaveable { mutableStateOf(false) }
+    val releaseNotes = remember(context) {
+        runCatching {
+            context.assets.open("CHANGELOG.md").bufferedReader().use { it.readText() }
+        }.map { ReleaseNotesParser.parse(it) }.getOrDefault(emptyList())
+    }
     val cardBorder = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     val neutralOutlined = ButtonDefaults.outlinedButtonColors(
         contentColor = MaterialTheme.colorScheme.onSurface
@@ -322,12 +336,65 @@ fun SettingsScreen(
                         SettingsInfoRow("AI reader", activeModelLabel)
                         SettingsInfoRow("License", "MIT (Open Source)")
                         SettingsInfoRow("Privacy", "100% offline · No internet permission")
+                        if (releaseNotes.isNotEmpty()) {
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                            OutlinedButton(
+                                onClick = { showReleaseNotes = true },
+                                colors = neutralOutlined,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text("What's New (Release Notes)")
+                            }
+                        }
                     }
                 }
 
                 Spacer(Modifier.height(24.dp))
             }
         }
+    }
+
+    if (showReleaseNotes && releaseNotes.isNotEmpty()) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { showReleaseNotes = false },
+            title = { Text("What's New in Sidewall", fontWeight = FontWeight.Bold) },
+            text = {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    for (entry in releaseNotes) {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            val heading = if (entry.date != null) {
+                                "${entry.version} · ${entry.date}"
+                            } else {
+                                entry.version
+                            }
+                            Text(
+                                text = heading,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            for (item in entry.highlights) {
+                                Text(
+                                    text = "• $item",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showReleaseNotes = false }) {
+                    Text("Close")
+                }
+            }
+        )
     }
 }
 

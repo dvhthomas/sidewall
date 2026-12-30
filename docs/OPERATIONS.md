@@ -60,14 +60,15 @@ This creates a gitignored `release.keystore` and `keystore.properties` and print
 > **Lost your keystore?** Because Sidewall is distributed directly (not locked to Google Play App Signing), recovery is simple: run `./scripts/init-keystore.sh` to create a new key, update the 4 GitHub Secrets, uninstall the old app from your phone once, and install the newly signed APK.
 
 ### Publishing a Release APK via GitHub Actions
-Push a version tag (e.g., `v0.1.0`, `v0.2.0`):
+1. Add a human-friendly section for the new version at the top of `CHANGELOG.md` (plain-English bullets for riders, not raw commit hashes) and commit it on `main`.
+2. Push the matching version tag (e.g., `v0.10.0`):
 
 ```bash
-git tag v0.2.0
-git push origin v0.2.0
+git tag v0.10.0
+git push origin v0.10.0
 ```
 
-`.github/workflows/release.yml` automatically runs `./scripts/test.sh` and `./scripts/build-release.sh`, then publishes `sidewall-v0.2.0-release.apk` and `SHA256SUMS.txt` to **GitHub → Releases**.
+`.github/workflows/release.yml` automatically runs `./scripts/test.sh`, `./scripts/build-release.sh`, and `scripts/extract_release_notes.py`, then publishes `sidewall-v0.10.0-release.apk`, `SHA256SUMS.txt`, and the human-friendly release notes to **GitHub → Releases**, **Google Play Internal Testing ("What's New")**, and inside the APK itself (**Settings → About → What's New**).
 
 You can also trigger a manual release build anytime from **GitHub → Actions → Release APK → Run workflow**.
 

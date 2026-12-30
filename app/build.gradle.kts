@@ -119,6 +119,15 @@ android {
     }
 }
 
+val changelogAssetDir = layout.buildDirectory.dir("generated/assets/changelog")
+val syncChangelogAsset = tasks.register<Copy>("syncChangelogAsset") {
+    from(rootProject.file("CHANGELOG.md"))
+    into(changelogAssetDir)
+}
+
+android.sourceSets.getByName("main").assets.srcDir(changelogAssetDir)
+tasks.named("preBuild").configure { dependsOn(syncChangelogAsset) }
+
 kotlin {
     compilerOptions {
         jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
