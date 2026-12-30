@@ -2,6 +2,9 @@
 
 Human-friendly summary of what changed in each release. This file is the single source of truth for GitHub Releases, Google Play "What's New", and the in-app **Settings → About → What's New** screen.
 
+## v0.9.24 — 2026-12-30
+- **Clean release with Cobalt Blue theme, Shop Online & Play Store sync**: Ships the refreshed Cobalt Blue UI, matching app icon, multi-store **Shop Online** sheet (Inner Tubes & Replacement Tires), and resilient automated Play Store listing image sync.
+
 ## v0.9.23 — 2026-12-30
 - **Live Google Play graphics sync**: Published the new Cobalt Blue app icon, feature banner, and real app screenshots directly to the Google Play listing alongside the release build.
 
