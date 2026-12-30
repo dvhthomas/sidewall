@@ -242,6 +242,8 @@ def upload_changed_images(assets: dict[str, list[Path]]) -> None:
     from google.oauth2 import service_account
 
     info = json.loads(sa_json)
+    client_email = info.get("client_email", "<unknown>")
+    print(f"Authenticating as service account: {client_email}")
     creds = service_account.Credentials.from_service_account_info(
         info,
         scopes=["https://www.googleapis.com/auth/androidpublisher"],
@@ -292,8 +294,10 @@ def upload_changed_images(assets: dict[str, list[Path]]) -> None:
 
     if any_changed:
         cr = requests.post(f"{base_url}/edits/{edit_id}:commit", headers=headers, timeout=30)
-        if not cr.ok and "changesNotSentForReview" in cr.text:
-            print("Google Play requested changesNotSentForReview=true; retrying commit...")
+        if cr.status_code in (400, 403):
+            print(
+                f"Commit returned HTTP {cr.status_code}; retrying with changesNotSentForReview=true..."
+            )
             cr = requests.post(
                 f"{base_url}/edits/{edit_id}:commit",
                 headers=headers,
@@ -307,8 +311,9 @@ def upload_changed_images(assets: dict[str, list[Path]]) -> None:
             )
             if cr.status_code == 403:
                 print(
-                    "HINT: If this is a permission error, grant 'Manage store presence' to the "
-                    "service account in Google Play Console -> Users and permissions.",
+                    f"HINT: Verify '{client_email}' has 'Manage store presence' enabled for "
+                    f"{PACKAGE_NAME} in Google Play Console -> Users and permissions "
+                    "(new Play Console permission changes can also take a few minutes to propagate).",
                     file=sys.stderr,
                 )
             cr.raise_for_status()

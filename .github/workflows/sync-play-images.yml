@@ -1,0 +1,23 @@
+name: Sync Play Store Images
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: release-play
+  cancel-in-progress: false
+
+jobs:
+  sync-images:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Sync changed Play Store listing images
+        env:
+          GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+        run: |
+          python3 -m pip install --quiet pillow requests google-auth
+          python3 scripts/sync_play_store_images.py --upload
