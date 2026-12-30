@@ -2,6 +2,9 @@
 
 Human-friendly summary of what changed in each release. This file is the single source of truth for GitHub Releases, Google Play "What's New", and the in-app **Settings → About → What's New** screen.
 
+## v0.9.20 — 2026-12-30
+- **New Cobalt Blue accent & matching app icon**: Switched the app's single accent color and launcher icon from forest green to crisp mechanic-tool Cobalt Blue (`#1D5FD6`) paired with clean cool neutrals across Light and Dark mode.
+
 ## v0.9.19 — 2026-12-30
 - **Calm, purposeful color & typography system**: Replaced the competing multi-color badges, rainbow bike medallions, decorative card stripes, and tinted banners with a restrained architectural neutral palette and a single forest-emerald accent reserved strictly for primary actions, active selections, and actionable links (with amber and red used only for genuine cautions and errors). Added a unified typographic scale across every screen for crisp, effortless scanning.
 
