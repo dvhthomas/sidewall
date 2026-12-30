@@ -45,6 +45,13 @@ interface BikeGarageStore {
     fun renameWheel(bikeId: String, wheelId: String, newLabel: String): BikeProfile?
     fun updateWheelValve(bikeId: String, wheelId: String, valveType: ValveType): BikeProfile?
     fun updateWheelWidth(bikeId: String, wheelId: String, widthMm: Int): BikeProfile?
+    fun updateWheelFromRescan(
+        bikeId: String,
+        targetWheelId: String?,
+        updatedWheel: WheelSpecRecord,
+        photoId: String? = null,
+        updatedRawText: String? = null
+    ): BikeProfile?
     fun deleteWheel(bikeId: String, wheelId: String): BikeProfile?
     fun importBikes(imported: List<ImportedBike>): Int
     fun resolvePhotoFile(photo: BikePhotoRecord): File?
@@ -243,6 +250,48 @@ class LocalBikeGarageRepository(
         }
         if (!changed) return null
         val updated = existing.copy(wheels = nextWheels, updatedAtEpochMs = clock())
+        persistSnapshot(snapshot.copy(bikes = snapshot.bikes.map { if (it.id == bikeId) updated else it }))
+        return updated
+    }
+
+    @Synchronized
+    override fun updateWheelFromRescan(
+        bikeId: String,
+        targetWheelId: String?,
+        updatedWheel: WheelSpecRecord,
+        photoId: String?,
+        updatedRawText: String?
+    ): BikeProfile? {
+        val snapshot = loadSnapshot()
+        val existing = snapshot.bikes.firstOrNull { it.id == bikeId } ?: return null
+        val normalizedIncoming = updatedWheel.copy(
+            id = updatedWheel.id.ifBlank { UUID.randomUUID().toString() },
+            label = updatedWheel.label.trim()
+        )
+        var replaced = false
+        val nextWheels = if (targetWheelId != null) {
+            existing.wheels.map { wheel ->
+                val key = wheel.id.ifBlank { "${wheel.position.name}_${wheel.sourceMarking}" }
+                if (key == targetWheelId || wheel.id == targetWheelId) {
+                    replaced = true
+                    normalizedIncoming.copy(id = wheel.id.ifBlank { normalizedIncoming.id })
+                } else {
+                    wheel
+                }
+            }.let { list -> if (replaced) list else list + normalizedIncoming }
+        } else {
+            existing.wheels + normalizedIncoming
+        }
+        val nextPhotos = if (photoId != null && updatedRawText != null) {
+            existing.photos.map { p -> if (p.id == photoId) p.copy(parsedRawText = updatedRawText) else p }
+        } else {
+            existing.photos
+        }
+        val updated = existing.copy(
+            wheels = nextWheels,
+            photos = nextPhotos,
+            updatedAtEpochMs = clock()
+        )
         persistSnapshot(snapshot.copy(bikes = snapshot.bikes.map { if (it.id == bikeId) updated else it }))
         return updated
     }

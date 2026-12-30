@@ -31,13 +31,18 @@ import androidx.compose.material.icons.rounded.AddPhotoAlternate
 import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -64,12 +69,15 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.sidewall.core.BikePhotoKind
 import dev.sidewall.core.BikePhotoRecord
 import dev.sidewall.core.BikeProfile
+import dev.sidewall.core.RescanComparison
+import dev.sidewall.core.RescanComparisonBuilder
 import dev.sidewall.core.TireClearanceCalculator
 import dev.sidewall.core.ValveType
 import dev.sidewall.core.WheelSpecRecord
@@ -91,7 +99,14 @@ fun BikeDetailScreen(
     onUpdateFrameClearance: (Int?) -> Unit = {},
     onUpdateWheelValve: (WheelSpecRecord, ValveType) -> Unit = { _, _ -> },
     onSnapValvePhoto: (() -> Unit)? = null,
-    onScanTire: () -> Unit = {}
+    onScanTire: () -> Unit = {},
+    onShareWheel: ((WheelSpecRecord) -> Unit)? = null,
+    onRescanPhoto: ((BikePhotoRecord) -> Unit)? = null,
+    rescanningPhotoId: String? = null,
+    rescanComparison: RescanComparison? = null,
+    onSelectRescanTargetWheel: (String) -> Unit = {},
+    onConfirmRescanUpdate: () -> Unit = {},
+    onDismissRescanComparison: () -> Unit = {}
 ) {
     var showRenameDialog by rememberSaveable(bike.id) { mutableStateOf(false) }
     var showDeleteDialog by rememberSaveable(bike.id) { mutableStateOf(false) }
@@ -199,6 +214,17 @@ fun BikeDetailScreen(
                                         fontWeight = FontWeight.SemiBold,
                                         modifier = Modifier.weight(1f)
                                     )
+                                    if (onShareWheel != null) {
+                                        IconButton(
+                                            onClick = { onShareWheel(wheel) }
+                                        ) {
+                                            Icon(
+                                                Icons.Rounded.Share,
+                                                contentDescription = "Share ${wheel.displayHeading} shop card",
+                                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                    }
                                     Icon(
                                         Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                                         contentDescription = "Open ${wheel.displayHeading} shop card",
@@ -375,10 +401,34 @@ fun BikeDetailScreen(
                                     }
                                     Spacer(Modifier.height(4.dp))
                                     Text(photo.kind.displayName, style = MaterialTheme.typography.labelSmall)
+                                    val rescanCallback = onRescanPhoto
+                                    val canRescan = rescanCallback != null &&
+                                        (photo.kind == BikePhotoKind.SIDEWALL || photo.kind == BikePhotoKind.RIM)
+                                    if (canRescan) {
+                                        val isThisRescanning = rescanningPhotoId == photo.id
+                                        TextButton(
+                                            enabled = rescanningPhotoId == null,
+                                            onClick = { rescanCallback(photo) },
+                                            modifier = Modifier.semantics {
+                                                contentDescription = "Re-scan ${photo.kind.displayName} photo with active AI model"
+                                            }
+                                        ) {
+                                            if (isThisRescanning) {
+                                                CircularProgressIndicator(
+                                                    modifier = Modifier.size(14.dp),
+                                                    strokeWidth = 2.dp
+                                                )
+                                            } else {
+                                                Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(14.dp))
+                                            }
+                                            Spacer(Modifier.width(4.dp))
+                                            Text("Re-scan", style = MaterialTheme.typography.labelSmall)
+                                        }
+                                    }
                                     TextButton(
                                         onClick = { onExportSample(photo) },
                                         colors = ButtonDefaults.textButtonColors(
-                                            contentColor = MaterialTheme.colorScheme.onSurface
+                                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant
                                         ),
                                         modifier = Modifier.semantics {
                                             contentDescription = "Export EXIF-free ${photo.kind.displayName} sample"
@@ -479,8 +529,9 @@ fun BikeDetailScreen(
                 OutlinedTextField(
                     value = draft,
                     onValueChange = { draft = it },
-                    label = { Text("Bike name") },
+                    label = { Text("Bike name", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     singleLine = true,
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                     modifier = Modifier.fillMaxWidth()
                 )
             },
@@ -495,6 +546,132 @@ fun BikeDetailScreen(
             },
             dismissButton = {
                 TextButton(onClick = { showRenameDialog = false }) { Text("Cancel") }
+            }
+        )
+    }
+
+    rescanComparison?.takeIf { it.bikeId == bike.id }?.let { comp ->
+        AlertDialog(
+            onDismissRequest = onDismissRescanComparison,
+            title = { Text("Re-scan Result (${comp.engineLabel})") },
+            text = {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    if (bike.wheels.size > 1) {
+                        Text("Compare against wheelset:", style = MaterialTheme.typography.labelMedium)
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            bike.wheels.forEach { wheel ->
+                                val key = RescanComparisonBuilder.wheelKey(wheel)
+                                FilterChip(
+                                    selected = comp.targetWheelId == key,
+                                    onClick = { onSelectRescanTargetWheel(key) },
+                                    label = { Text(wheel.displayHeading) }
+                                )
+                            }
+                        }
+                    }
+
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(12.dp)) {
+                            Text(
+                                text = "CURRENT SAVED",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                text = comp.currentHeadline,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = comp.currentDetails,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    val positiveScan = comp.hasNewMatch && !comp.isLikelyDowngrade
+                    val newScanBg = if (positiveScan) {
+                        MaterialTheme.colorScheme.primaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.errorContainer
+                    }
+                    val newScanInk = if (positiveScan) {
+                        MaterialTheme.colorScheme.onPrimaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.onErrorContainer
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = newScanBg,
+                        contentColor = newScanInk,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(12.dp)) {
+                            Text(
+                                text = "NEW SCAN (${comp.engineLabel.uppercase()})",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = newScanInk
+                            )
+                            Text(
+                                text = comp.newHeadline,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = newScanInk
+                            )
+                            Text(
+                                text = comp.newDetails,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = newScanInk
+                            )
+                        }
+                    }
+
+                    if (comp.isLikelyDowngrade) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                Icons.Rounded.Warning,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(
+                                text = "This scan has less confirmed detail than your saved record. Consider keeping your existing record.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        }
+                    } else if (!comp.hasChanges && comp.hasNewMatch) {
+                        Text(
+                            text = "Matches your saved record — no changes needed.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    enabled = comp.hasNewMatch && comp.proposedWheel != null,
+                    onClick = onConfirmRescanUpdate
+                ) {
+                    Text(if (comp.targetWheelId == null) "Add to Bike" else "Update Record")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = onDismissRescanComparison) {
+                    Text("Keep Existing")
+                }
             }
         )
     }

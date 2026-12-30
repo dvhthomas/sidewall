@@ -38,6 +38,7 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
@@ -88,10 +89,12 @@ import dev.sidewall.app.ai.ReadResult
 import dev.sidewall.app.ai.ReaderEngine
 import dev.sidewall.core.CanonicalFixture
 import dev.sidewall.core.MatchConfidence
+import dev.sidewall.core.MeasurementSystem
 import dev.sidewall.core.MechanicCardFormatter
 import dev.sidewall.core.RimAnalysis
 import dev.sidewall.core.ShoppingLinkBuilder
 import dev.sidewall.core.SidewallAnalysis
+import dev.sidewall.core.TireDisplayFormatter
 import dev.sidewall.core.TireStandards
 import dev.sidewall.core.ValveType
 import dev.sidewall.core.WarningSeverity
@@ -126,7 +129,10 @@ fun ResultScreen(
     onShowMechanic: () -> Unit,
     onOpenFieldGuide: () -> Unit,
     onCheckRim: () -> Unit,
-    onOpenSizingHelp: () -> Unit = {}
+    onOpenSizingHelp: () -> Unit = {},
+    preferredMeasurementSystem: MeasurementSystem = MeasurementSystem.FRENCH,
+    onSelectMeasurementSystem: (MeasurementSystem) -> Unit = {},
+    onShareCard: (() -> Unit)? = null
 ) {
     val uriHandler = LocalUriHandler.current
     val haptic = LocalHapticFeedback.current
@@ -218,6 +224,11 @@ fun ResultScreen(
                     }
                 },
                 actions = {
+                    if ((tire != null || rim != null) && onShareCard != null) {
+                        IconButton(onClick = onShareCard) {
+                            Icon(Icons.Rounded.Share, contentDescription = "Share shop card")
+                        }
+                    }
                     if (capturedBitmap != null) {
                         IconButton(onClick = onRescan, enabled = !isScanning) {
                             Icon(Icons.Rounded.Refresh, contentDescription = "Re-scan")
@@ -357,11 +368,15 @@ fun ResultScreen(
 
             // ── STEP 1: YOUR TIRE (or YOUR WHEEL RIM) ───────────────────────
             if (tire != null) {
-                val primaryDisplay = tire.equivalentLabels.french ?: tire.etrtoCode
-                val secondaryDisplay = if (tire.equivalentLabels.french != null) {
-                    "${tire.etrtoCode} · ${tire.widthMm} mm wide"
-                } else {
-                    "${tire.equivalentLabels.imperial} · ${tire.widthMm} mm wide"
+                val tireDisplay = remember(tire, preferredMeasurementSystem, analysis.parsedMarkings) {
+                    TireDisplayFormatter.formatTireDisplay(
+                        tire = tire,
+                        preferred = preferredMeasurementSystem,
+                        allMarkings = analysis.parsedMarkings
+                    )
+                }
+                val formattedPressure = remember(analysis.pressure, tireDisplay.activeSystem) {
+                    TireDisplayFormatter.formatPressure(analysis.pressure, tireDisplay.activeSystem)
                 }
 
                 Card(
@@ -448,31 +463,33 @@ fun ResultScreen(
 
                         Spacer(Modifier.height(10.dp))
                         Text(
-                            text = primaryDisplay,
+                            text = tireDisplay.primaryLabel,
                             style = MaterialTheme.typography.displaySmall,
                             fontWeight = FontWeight.ExtraBold,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Spacer(Modifier.height(2.dp))
                         Text(
-                            text = secondaryDisplay,
+                            text = tireDisplay.secondaryLabel,
                             style = MaterialTheme.typography.titleSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
 
-                        analysis.pressure?.let { p ->
+                        Spacer(Modifier.height(12.dp))
+                        MeasurementSystemToggle(
+                            availableSystems = tireDisplay.availableSystems,
+                            activeSystem = tireDisplay.activeSystem,
+                            onSelect = onSelectMeasurementSystem
+                        )
+
+                        formattedPressure?.let { pressureText ->
                             Spacer(Modifier.height(10.dp))
-                            val psiText = if (p.minPsi != null && p.maxPsi != null) {
-                                "${p.minPsi}–${p.maxPsi} PSI"
-                            } else {
-                                "Max ${p.maxPsi ?: p.minPsi} PSI"
-                            }
                             Surface(
                                 shape = RoundedCornerShape(10.dp),
                                 color = MaterialTheme.colorScheme.surfaceVariant
                             ) {
                                 Text(
-                                    text = "Pressure: $psiText",
+                                    text = "Pressure: $pressureText",
                                     style = MaterialTheme.typography.labelLarge,
                                     color = MaterialTheme.colorScheme.onSurface,
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
@@ -668,9 +685,13 @@ fun ResultScreen(
                         }
 
                         activeTubes.firstOrNull()?.let { topTube ->
-                            val cleanBox = topTube.boxLabel.replace(Regex("\\s*\\([^)]*\\)"), "").trim()
+                            val formattedBox = TireDisplayFormatter.formatTubeLabel(
+                                tube = topTube,
+                                tire = tire,
+                                preferred = preferredMeasurementSystem
+                            )
                             Text(
-                                text = cleanBox,
+                                text = formattedBox,
                                 style = MaterialTheme.typography.headlineSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurface
@@ -850,7 +871,11 @@ fun ResultScreen(
                                 DetailRow("Imperial", tire.equivalentLabels.imperial)
                                 DetailRow("Wheel class", tire.equivalentLabels.wheelClass)
                                 DetailRow("Wheel rim diameter", "${tire.bsdMm} mm")
-                                DetailRow("Read from tire", tire.sourceMarking)
+                                val allCaptured = analysis.parsedMarkings.distinct().ifEmpty { listOf(tire.sourceMarking) }
+                                DetailRow(
+                                    if (allCaptured.size > 1) "Markings read" else "Read from tire",
+                                    allCaptured.joinToString(" · ")
+                                )
                             }
 
                             if (activeTubes.isNotEmpty()) {
@@ -929,7 +954,9 @@ fun ResultScreen(
                                 OutlinedTextField(
                                     value = draftText,
                                     onValueChange = { draftText = it },
-                                    label = { Text("Type tire or rim marking (e.g. 37-622, 622-19)") },
+                                    label = { Text("Tire or rim marking", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                    supportingText = { Text("e.g. 37-622, 700x35C, or 622-19") },
+                                    singleLine = true,
                                     modifier = Modifier.fillMaxWidth()
                                 )
                                 Button(

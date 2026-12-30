@@ -36,6 +36,7 @@ import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -78,12 +79,15 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import dev.sidewall.app.BuildConfig
 import dev.sidewall.core.BikeProfile
+import dev.sidewall.core.MeasurementSystem
 import dev.sidewall.core.MechanicCardModel
 import dev.sidewall.core.ShoppingLinkBuilder
 import dev.sidewall.core.TireClearanceCalculator
@@ -117,7 +121,9 @@ fun ShowMechanicScreen(
     onUpdateFrameClearance: ((Int?) -> Unit)? = null,
     onFixSize: (() -> Unit)? = null,
     onDeleteWheel: (() -> Unit)? = null,
-    onDeleteBike: (() -> Unit)? = null
+    onDeleteBike: (() -> Unit)? = null,
+    onSelectMeasurementSystem: ((MeasurementSystem) -> Unit)? = null,
+    onShareCard: (() -> Unit)? = null
 ) {
     @Suppress("DEPRECATION")
     val clipboard = LocalClipboardManager.current
@@ -270,7 +276,7 @@ fun ShowMechanicScreen(
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             // High-contrast shop-counter hero card — clearly badged TIRE or WHEEL RIM
-            val isRimOnly = !card.widthConfirmed && card.primaryHeadline.contains("×", ignoreCase = true)
+            val isRimOnly = card.isRimOnly
             val canConfirmWidth = !card.widthConfirmed && (onUpdateTireWidth != null || onFixSize != null)
             Surface(
                 shape = RoundedCornerShape(18.dp),
@@ -351,6 +357,14 @@ fun ShowMechanicScreen(
                         style = MaterialTheme.typography.titleSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                    if (card.availableSystems.size > 1 && onSelectMeasurementSystem != null) {
+                        Spacer(Modifier.height(12.dp))
+                        MeasurementSystemToggle(
+                            availableSystems = card.availableSystems,
+                            activeSystem = card.activeSystem,
+                            onSelect = onSelectMeasurementSystem
+                        )
+                    }
                     card.pressureLabel?.let { pressure ->
                         Spacer(Modifier.height(10.dp))
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -576,27 +590,65 @@ fun ShowMechanicScreen(
                 )
             }
 
-            // Single Material You primary CTA: Copy for Shop + one calm secondary Search Online action
-            Button(
-                onClick = {
-                    clipboard.setText(AnnotatedString(card.shopChecklistLines.joinToString("\n")))
-                    copiedMessage = "Copied shop details to clipboard"
-                },
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text("Copy for Shop")
-            }
+            // Primary CTA: Share Shop Card (PNG + copyable details) + secondary Copy & Search Online
+            if (onShareCard != null) {
+                Button(
+                    onClick = onShareCard,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Share Shop Card")
+                }
 
-            OutlinedButton(
-                onClick = { runCatching { uriHandler.openUri(shoppingLink.url) } },
-                colors = neutralOutlined,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text(shoppingLink.buttonLabel)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = {
+                            clipboard.setText(AnnotatedString(card.shopChecklistLines.joinToString("\n")))
+                            copiedMessage = "Copied shop details to clipboard"
+                        },
+                        colors = neutralOutlined,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Copy Text")
+                    }
+                    OutlinedButton(
+                        onClick = { runCatching { uriHandler.openUri(shoppingLink.url) } },
+                        colors = neutralOutlined,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(shoppingLink.buttonLabel)
+                    }
+                }
+            } else {
+                Button(
+                    onClick = {
+                        clipboard.setText(AnnotatedString(card.shopChecklistLines.joinToString("\n")))
+                        copiedMessage = "Copied shop details to clipboard"
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Copy for Shop")
+                }
+
+                OutlinedButton(
+                    onClick = { runCatching { uriHandler.openUri(shoppingLink.url) } },
+                    colors = neutralOutlined,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(shoppingLink.buttonLabel)
+                }
             }
 
             if (shoppingLink.isAffiliate) {
@@ -621,7 +673,9 @@ fun ShowMechanicScreen(
                 OutlinedTextField(
                     value = draft,
                     onValueChange = { draft = it },
+                    label = { Text("Bike name", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     singleLine = true,
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                     modifier = Modifier.fillMaxWidth()
                 )
             },
@@ -649,9 +703,11 @@ fun ShowMechanicScreen(
                 OutlinedTextField(
                     value = draftLabel,
                     onValueChange = { draftLabel = it },
-                    label = { Text("Label (leave blank for default)") },
-                    placeholder = { Text("e.g. Gravel wheelset, Winter tires") },
+                    label = { Text("Wheelset label", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    placeholder = { Text("e.g. Gravel wheels", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    supportingText = { Text("Leave blank for default. e.g. Winter tires, Commuter set") },
                     singleLine = true,
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                     modifier = Modifier.fillMaxWidth()
                 )
             },

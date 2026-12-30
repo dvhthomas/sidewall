@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -26,6 +27,8 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.sidewall.core.BikePhotoKind
 import dev.sidewall.core.GarageNaming
@@ -150,9 +153,11 @@ internal fun SaveToBikeFormContent(
         OutlinedTextField(
             value = bikeName,
             onValueChange = onBikeNameChange,
-            label = { Text("Bike name") },
-            placeholder = { Text("e.g. Peter's bike, My green bike") },
+            label = { Text("Bike name", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            placeholder = { Text("e.g. Green Townie", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            supportingText = { Text("e.g. Peter's bike, My green commuter") },
             singleLine = true,
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             modifier = Modifier.fillMaxWidth()
         )
 
@@ -192,9 +197,11 @@ internal fun SaveToBikeFormContent(
         OutlinedTextField(
             value = wheelLabel,
             onValueChange = onWheelLabelChange,
-            label = { Text("Wheelset or tire set (optional)") },
-            placeholder = { Text("e.g. Gravel wheelset, Winter tires") },
+            label = { Text("Wheelset label", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            placeholder = { Text("e.g. Gravel wheels", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            supportingText = { Text("Optional — e.g. Winter tires, Commuter set") },
             singleLine = true,
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             modifier = Modifier.fillMaxWidth()
         )
 

@@ -1,22 +1,26 @@
 package dev.sidewall.app.ui
 
 import android.app.Application
+import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
 import android.net.Uri
+import androidx.core.content.edit
 import androidx.exifinterface.media.ExifInterface
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import dev.sidewall.app.BuildConfig
 import dev.sidewall.app.ai.EngineStatus
 import dev.sidewall.app.ai.ReadResult
 import dev.sidewall.app.ai.ReaderEngine
 import dev.sidewall.app.ai.SidewallReaderCoordinator
 import dev.sidewall.app.data.BikeGarageStore
 import dev.sidewall.app.data.LocalBikeGarageRepository
-import dev.sidewall.app.data.SampleFixtureRepository
 import dev.sidewall.app.data.ModelImportPolicy
+import dev.sidewall.app.data.SampleFixtureRepository
+import dev.sidewall.app.data.ShopCardSharer
 import dev.sidewall.app.data.TrainingSampleExporter
 import dev.sidewall.app.data.UriBitmapDecoder
 import dev.sidewall.app.vision.ImageEnhancer
@@ -25,10 +29,14 @@ import dev.sidewall.core.BikePhotoRecord
 import dev.sidewall.core.BikeProfile
 import dev.sidewall.core.CanonicalFixture
 import dev.sidewall.core.HeuristicTireTextInterpreter
+import dev.sidewall.core.MeasurementSystem
 import dev.sidewall.core.MechanicCardFormatter
 import dev.sidewall.core.MechanicCardModel
+import dev.sidewall.core.RescanComparison
+import dev.sidewall.core.RescanComparisonBuilder
 import dev.sidewall.core.RimAnalysis
 import dev.sidewall.core.RimMarkingParser
+import dev.sidewall.core.ShoppingLinkBuilder
 import dev.sidewall.core.SidewallAnalysis
 import dev.sidewall.core.TireTextInterpreter
 import dev.sidewall.core.ValveType
@@ -65,10 +73,13 @@ sealed interface LiveScanHint {
 
 data class SidewallUiState(
     val selectedEngine: ReaderEngine = ReaderEngine.AUTO,
+    val preferredMeasurementSystem: MeasurementSystem = MeasurementSystem.FRENCH,
     val engineStatuses: List<EngineStatus> = emptyList(),
     val downloadBanner: String? = null,
     val isDownloadingGeminiNano: Boolean = false,
     val isScanning: Boolean = false,
+    val rescanningPhotoId: String? = null,
+    val pendingRescanComparison: RescanComparison? = null,
     val liveScanHint: LiveScanHint = LiveScanHint.Idle,
     val capturedBitmap: Bitmap? = null,
     val enhancedBitmap: Bitmap? = null,
@@ -99,13 +110,19 @@ data class SidewallUiState(
 
 class SidewallViewModel(application: Application) : AndroidViewModel(application) {
 
+    private val prefs = application.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
     private val interpreter: TireTextInterpreter = HeuristicTireTextInterpreter()
     private val coordinator = SidewallReaderCoordinator(application, interpreter)
     private val sampleRepo = SampleFixtureRepository(application)
     private val garageRepo: BikeGarageStore = LocalBikeGarageRepository(File(application.filesDir, "garage"))
 
-    private val _uiState = MutableStateFlow(SidewallUiState())
+    private val _uiState = MutableStateFlow(
+        SidewallUiState(preferredMeasurementSystem = loadSavedMeasurementSystem())
+    )
     val uiState: StateFlow<SidewallUiState> = _uiState.asStateFlow()
+
+    // Cached last rescan analysis so switching target wheels on multi-wheel bikes recomputes instantly
+    private var lastRescanContext: Triple<BikePhotoRecord, Pair<SidewallAnalysis, RimAnalysis?>, String>? = null
 
     // Rotation-safe target for attaching gallery photos to a bike in Garage
     private var pendingPhotoTarget: Pair<String, BikePhotoKind>? = null
@@ -574,18 +591,215 @@ class SidewallViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    fun openMechanicFromCurrentResult() {
+    private fun loadSavedMeasurementSystem(): MeasurementSystem {
+        val raw = prefs.getString(KEY_MEASUREMENT_SYSTEM, null) ?: return MeasurementSystem.FRENCH
+        return runCatching { MeasurementSystem.valueOf(raw) }.getOrDefault(MeasurementSystem.FRENCH)
+    }
+
+    fun selectMeasurementSystem(system: MeasurementSystem) {
+        prefs.edit { putString(KEY_MEASUREMENT_SYSTEM, system.name) }
+        _uiState.update { state ->
+            val refreshedCard = when {
+                state.activeMechanicCard == null -> null
+                state.activeMechanicBikeId != null && state.activeMechanicWheelId != null -> {
+                    val bike = state.bikes.firstOrNull { it.id == state.activeMechanicBikeId }
+                    val wheel = bike?.wheels?.firstOrNull { w ->
+                        val key = RescanComparisonBuilder.wheelKey(w)
+                        key == state.activeMechanicWheelId || w.id == state.activeMechanicWheelId
+                    }
+                    if (bike != null && wheel != null) {
+                        MechanicCardFormatter.fromBikeWheel(bike, wheel, preferredSystem = system)
+                    } else {
+                        state.activeMechanicCard
+                    }
+                }
+                state.analysis?.hasTireSize == true -> {
+                    MechanicCardFormatter.fromSidewallAnalysis(
+                        state.analysis,
+                        valveType = state.selectedValveType,
+                        preferredSystem = system
+                    )
+                }
+                else -> state.activeMechanicCard
+            }
+            state.copy(
+                preferredMeasurementSystem = system,
+                activeMechanicCard = refreshedCard
+            )
+        }
+    }
+
+    fun shareMechanicCard(card: MechanicCardModel) {
+        launchGuarded("Could not prepare shop card") {
+            val shoppingLink = ShoppingLinkBuilder.build(
+                query = card.shoppingSearchQuery,
+                storeName = BuildConfig.SHOPPING_STORE_NAME,
+                urlTemplate = BuildConfig.SHOPPING_URL_TEMPLATE,
+                isAffiliate = BuildConfig.SHOPPING_IS_AFFILIATE
+            )
+            val intent = withContext(Dispatchers.IO) {
+                ShopCardSharer.buildShareIntent(
+                    context = getApplication(),
+                    card = card,
+                    shoppingUrl = shoppingLink.url
+                )
+            }
+            _uiState.update { it.copy(pendingShareIntent = intent) }
+        }
+    }
+
+    fun shareCurrentScanCard() {
         val state = _uiState.value
         val valve = state.selectedValveType
+        val sys = state.preferredMeasurementSystem
         val card = when {
             state.analysis?.hasTireSize == true -> {
-                MechanicCardFormatter.fromSidewallAnalysis(state.analysis, valveType = valve)
+                MechanicCardFormatter.fromSidewallAnalysis(state.analysis, valveType = valve, preferredSystem = sys)
             }
             state.rimAnalysis?.hasRimSize == true -> {
                 MechanicCardFormatter.fromRimAnalysis(state.rimAnalysis, valveType = valve)
             }
             state.analysis != null -> {
-                MechanicCardFormatter.fromSidewallAnalysis(state.analysis, valveType = valve)
+                MechanicCardFormatter.fromSidewallAnalysis(state.analysis, valveType = valve, preferredSystem = sys)
+            }
+            else -> return
+        }
+        shareMechanicCard(card)
+    }
+
+    fun shareBikeWheelCard(bike: BikeProfile, wheel: WheelSpecRecord) {
+        val card = MechanicCardFormatter.fromBikeWheel(
+            bike = bike,
+            wheel = wheel,
+            preferredSystem = _uiState.value.preferredMeasurementSystem
+        )
+        shareMechanicCard(card)
+    }
+
+    fun rescanSavedBikePhoto(bike: BikeProfile, photo: BikePhotoRecord) {
+        if (_uiState.value.rescanningPhotoId != null) return
+        val engine = _uiState.value.selectedEngine
+        val preferredSystem = _uiState.value.preferredMeasurementSystem
+        launchGuarded("Could not re-scan saved photo") {
+            _uiState.update { it.copy(rescanningPhotoId = photo.id, statusToast = "Re-scanning with ${engine.label}…") }
+            try {
+                val file = withContext(Dispatchers.IO) {
+                    val candidate = _uiState.value.bikePhotoFiles[photo.id] ?: garageRepo.resolvePhotoFile(photo)
+                    candidate?.takeIf { it.exists() }
+                }
+                if (file == null) {
+                    _uiState.update { it.copy(statusToast = "Saved photo file could not be opened") }
+                    return@launchGuarded
+                }
+                val (readResult, pair) = withContext(Dispatchers.Default) {
+                    val bitmap = decodeSavedPhotoBitmap(file) ?: error("Could not decode saved photo")
+                    val enhanced = ImageEnhancer.enhanceEmbossedSidewall(bitmap)
+                    try {
+                        val outcome = coordinator.scan(
+                            rawBitmap = bitmap,
+                            enhancedBitmap = enhanced,
+                            preferredEngine = engine
+                        )
+                        val resolved = resolveTireOrRim(outcome.analysis, outcome.readResult.rawText)
+                        outcome.readResult to resolved
+                    } finally {
+                        bitmap.recycle()
+                        enhanced.recycle()
+                    }
+                }
+                val latestBike = _uiState.value.bikes.firstOrNull { it.id == bike.id } ?: bike
+                val engineLabel = readResult.engineUsed.label
+                lastRescanContext = Triple(photo, pair, engineLabel)
+                val comparison = RescanComparisonBuilder.build(
+                    bike = latestBike,
+                    photo = photo,
+                    engineLabel = engineLabel,
+                    newAnalysis = pair.first,
+                    newRimAnalysis = pair.second,
+                    preferredSystem = preferredSystem
+                )
+                _uiState.update {
+                    it.copy(
+                        rescanningPhotoId = null,
+                        pendingRescanComparison = comparison,
+                        statusToast = null
+                    )
+                }
+            } finally {
+                _uiState.update { it.copy(rescanningPhotoId = null) }
+            }
+        }
+    }
+
+    fun selectRescanTargetWheel(wheelId: String) {
+        val current = _uiState.value.pendingRescanComparison ?: return
+        val ctx = lastRescanContext ?: return
+        val bike = _uiState.value.bikes.firstOrNull { it.id == current.bikeId } ?: return
+        val (photo, pair, engineLabel) = ctx
+        val updated = RescanComparisonBuilder.build(
+            bike = bike,
+            photo = photo,
+            engineLabel = engineLabel,
+            newAnalysis = pair.first,
+            newRimAnalysis = pair.second,
+            targetWheelIdOverride = wheelId,
+            preferredSystem = _uiState.value.preferredMeasurementSystem
+        )
+        _uiState.update { it.copy(pendingRescanComparison = updated) }
+    }
+
+    fun confirmRescanUpdate() {
+        val comparison = _uiState.value.pendingRescanComparison ?: return
+        val proposed = comparison.proposedWheel ?: return
+        launchGuarded("Could not update bike record") {
+            withContext(Dispatchers.IO) {
+                garageRepo.updateWheelFromRescan(
+                    bikeId = comparison.bikeId,
+                    targetWheelId = comparison.targetWheelId,
+                    updatedWheel = proposed,
+                    photoId = comparison.photoId,
+                    updatedRawText = comparison.newRawText
+                )
+            }
+            refreshBikes()
+            lastRescanContext = null
+            _uiState.update {
+                it.copy(
+                    pendingRescanComparison = null,
+                    statusToast = "Updated ${comparison.bikeName} to ${comparison.newHeadline}"
+                )
+            }
+        }
+    }
+
+    fun dismissRescanComparison() {
+        lastRescanContext = null
+        _uiState.update { it.copy(pendingRescanComparison = null) }
+    }
+
+    private fun decodeSavedPhotoBitmap(file: File): Bitmap? {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(file.absolutePath, bounds)
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+        val opts = BitmapFactory.Options().apply {
+            inSampleSize = ImageEnhancer.computeInSampleSize(bounds.outWidth, bounds.outHeight, 1600)
+        }
+        return BitmapFactory.decodeFile(file.absolutePath, opts)
+    }
+
+    fun openMechanicFromCurrentResult() {
+        val state = _uiState.value
+        val valve = state.selectedValveType
+        val sys = state.preferredMeasurementSystem
+        val card = when {
+            state.analysis?.hasTireSize == true -> {
+                MechanicCardFormatter.fromSidewallAnalysis(state.analysis, valveType = valve, preferredSystem = sys)
+            }
+            state.rimAnalysis?.hasRimSize == true -> {
+                MechanicCardFormatter.fromRimAnalysis(state.rimAnalysis, valveType = valve)
+            }
+            state.analysis != null -> {
+                MechanicCardFormatter.fromSidewallAnalysis(state.analysis, valveType = valve, preferredSystem = sys)
             }
             else -> return
         }
@@ -608,7 +822,11 @@ class SidewallViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun openMechanicFromBike(bike: BikeProfile, wheel: WheelSpecRecord) {
-        val card = MechanicCardFormatter.fromBikeWheel(bike, wheel)
+        val card = MechanicCardFormatter.fromBikeWheel(
+            bike = bike,
+            wheel = wheel,
+            preferredSystem = _uiState.value.preferredMeasurementSystem
+        )
         val wheelKey = wheel.id.ifBlank { "${wheel.position.name}_${wheel.sourceMarking}" }
         viewModelScope.launch {
             val photos = withContext(Dispatchers.IO) {
@@ -737,7 +955,15 @@ class SidewallViewModel(application: Application) : AndroidViewModel(application
                     key == activeWheelId || w.id == activeWheelId
                 }
                 if (wheel != null) {
-                    _uiState.update { it.copy(activeMechanicCard = MechanicCardFormatter.fromBikeWheel(updated, wheel)) }
+                    _uiState.update {
+                        it.copy(
+                            activeMechanicCard = MechanicCardFormatter.fromBikeWheel(
+                                updated,
+                                wheel,
+                                preferredSystem = it.preferredMeasurementSystem
+                            )
+                        )
+                    }
                 }
             }
         }
@@ -762,7 +988,13 @@ class SidewallViewModel(application: Application) : AndroidViewModel(application
                             val key = w.id.ifBlank { "${w.position.name}_${w.sourceMarking}" }
                             key == activeWheelId || w.id == activeWheelId
                         }
-                        wheel?.let { MechanicCardFormatter.fromBikeWheel(updated, it) } ?: state.activeMechanicCard
+                        wheel?.let {
+                            MechanicCardFormatter.fromBikeWheel(
+                                updated,
+                                it,
+                                preferredSystem = state.preferredMeasurementSystem
+                            )
+                        } ?: state.activeMechanicCard
                     } else {
                         state.activeMechanicCard
                     }
@@ -800,7 +1032,15 @@ class SidewallViewModel(application: Application) : AndroidViewModel(application
                     key == wheelId || w.id == wheelId
                 }
                 if (wheel != null) {
-                    _uiState.update { it.copy(activeMechanicCard = MechanicCardFormatter.fromBikeWheel(updated, wheel)) }
+                    _uiState.update {
+                        it.copy(
+                            activeMechanicCard = MechanicCardFormatter.fromBikeWheel(
+                                updated,
+                                wheel,
+                                preferredSystem = it.preferredMeasurementSystem
+                            )
+                        )
+                    }
                 }
             }
         }
@@ -1137,5 +1377,10 @@ class SidewallViewModel(application: Application) : AndroidViewModel(application
     override fun onCleared() {
         super.onCleared()
         coordinator.close()
+    }
+
+    companion object {
+        private const val PREFS_NAME = "sidewall_prefs"
+        private const val KEY_MEASUREMENT_SYSTEM = "measurement_system"
     }
 }

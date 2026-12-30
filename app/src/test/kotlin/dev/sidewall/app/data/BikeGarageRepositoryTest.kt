@@ -360,4 +360,53 @@ class BikeGarageRepositoryTest {
         assertEquals(37, reloaded.wheels.single().etrtoWidthMm)
         assertTrue(reloaded.wheels.single().widthConfirmed)
     }
+
+    @Test
+    fun `updateWheelFromRescan updates target wheel in place without duplicating saved photos`() {
+        val repo = LocalBikeGarageRepository(tempDir) { nowMs }
+        val saved = repo.saveBikeWheel(
+            bikeId = null,
+            bikeName = "Green Townie",
+            wheel = WheelSpecRecord(
+                label = "Commuter set",
+                position = WheelPosition.BOTH,
+                etrtoWidthMm = 38,
+                bsdMm = 622,
+                widthConfirmed = false,
+                sourceMarking = "700C",
+                valveType = ValveType.PRESTA
+            ),
+            photoBytes = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xD9.toByte()),
+            photoKind = BikePhotoKind.SIDEWALL,
+            parsedRawText = "700C"
+        )
+        val originalWheel = saved.wheels.single()
+        val originalPhoto = saved.photos.single()
+
+        nowMs += 2_000L
+        val updated = assertNotNull(
+            repo.updateWheelFromRescan(
+                bikeId = saved.id,
+                targetWheelId = originalWheel.id,
+                updatedWheel = originalWheel.copy(
+                    etrtoWidthMm = 35,
+                    widthConfirmed = true,
+                    sourceMarking = "35-622",
+                    pressureSummary = "50–85 PSI"
+                ),
+                photoId = originalPhoto.id,
+                updatedRawText = "35-622 700x35C 50-85 PSI"
+            )
+        )
+
+        assertEquals(1, updated.wheels.size)
+        assertEquals(1, updated.photos.size)
+        assertEquals(originalWheel.id, updated.wheels.single().id)
+        assertEquals("Commuter set", updated.wheels.single().label)
+        assertEquals(ValveType.PRESTA, updated.wheels.single().valveType)
+        assertEquals(35, updated.wheels.single().etrtoWidthMm)
+        assertTrue(updated.wheels.single().widthConfirmed)
+        assertEquals("50–85 PSI", updated.wheels.single().pressureSummary)
+        assertEquals("35-622 700x35C 50-85 PSI", updated.photos.single().parsedRawText)
+    }
 }

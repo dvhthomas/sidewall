@@ -221,7 +221,9 @@ fun SidewallApp(viewModel: SidewallViewModel = viewModel()) {
                     onDeleteWheel = if (savedBike != null && savedWheelId != null) {
                         { viewModel.deleteWheel(savedBike.id, savedWheelId) }
                     } else null,
-                    onDeleteBike = savedBike?.let { bike -> { viewModel.deleteBike(bike.id) } }
+                    onDeleteBike = savedBike?.let { bike -> { viewModel.deleteBike(bike.id) } },
+                    onSelectMeasurementSystem = { viewModel.selectMeasurementSystem(it) },
+                    onShareCard = { viewModel.shareMechanicCard(mechanicCard) }
                 )
             }
 
@@ -250,7 +252,14 @@ fun SidewallApp(viewModel: SidewallViewModel = viewModel()) {
                             PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
                         )
                     },
-                    onExportSample = { photo -> viewModel.requestSampleExport(selectedBike, photo) }
+                    onExportSample = { photo -> viewModel.requestSampleExport(selectedBike, photo) },
+                    onShareWheel = { wheel -> viewModel.shareBikeWheelCard(selectedBike, wheel) },
+                    onRescanPhoto = { photo -> viewModel.rescanSavedBikePhoto(selectedBike, photo) },
+                    rescanningPhotoId = state.rescanningPhotoId,
+                    rescanComparison = state.pendingRescanComparison,
+                    onSelectRescanTargetWheel = { wheelId -> viewModel.selectRescanTargetWheel(wheelId) },
+                    onConfirmRescanUpdate = { viewModel.confirmRescanUpdate() },
+                    onDismissRescanComparison = { viewModel.dismissRescanComparison() }
                 )
             }
 
@@ -328,7 +337,10 @@ fun SidewallApp(viewModel: SidewallViewModel = viewModel()) {
                     onShowMechanic = { viewModel.openMechanicFromCurrentResult() },
                     onOpenFieldGuide = { activeHelpTab = HelpTab.HOW_TO_SCAN },
                     onCheckRim = { showManualDialog = true },
-                    onOpenSizingHelp = { activeHelpTab = HelpTab.SIZING_BASICS }
+                    onOpenSizingHelp = { activeHelpTab = HelpTab.SIZING_BASICS },
+                    preferredMeasurementSystem = state.preferredMeasurementSystem,
+                    onSelectMeasurementSystem = { viewModel.selectMeasurementSystem(it) },
+                    onShareCard = { viewModel.shareCurrentScanCard() }
                 )
             }
 

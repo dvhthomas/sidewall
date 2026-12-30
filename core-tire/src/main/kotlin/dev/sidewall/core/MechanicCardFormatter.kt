@@ -15,7 +15,10 @@ data class MechanicCardModel(
     val replacementTireGuidance: String,
     val warnings: List<TireWarning>,
     val shoppingSearchQuery: String,
-    val shopChecklistLines: List<String>
+    val shopChecklistLines: List<String>,
+    val activeSystem: MeasurementSystem = MeasurementSystem.ISO,
+    val availableSystems: List<MeasurementSystem> = emptyList(),
+    val isRimOnly: Boolean = false
 )
 
 object MechanicCardFormatter {
@@ -23,7 +26,8 @@ object MechanicCardFormatter {
     fun fromSidewallAnalysis(
         analysis: SidewallAnalysis,
         valveType: ValveType = ValveType.UNKNOWN,
-        bikeName: String? = null
+        bikeName: String? = null,
+        preferredSystem: MeasurementSystem? = null
     ): MechanicCardModel {
         val tire = analysis.primaryTire
         val title = bikeName?.takeIf { it.isNotBlank() } ?: "Tire & Tube Card"
@@ -45,10 +49,28 @@ object MechanicCardFormatter {
         }
 
         val labels = tire.equivalentLabels
-        val secondary = listOfNotNull(labels.french, labels.imperial).joinToString(" • ")
-        val topTubes = analysis.tubeRecommendations.map { it.boxLabel }.take(3)
-        val primaryTube = topTubes.firstOrNull()?.let(::cleanShoppingTubeLabel) ?: tire.etrtoCode
-        val pressureLabel = formatPressure(analysis.pressure)
+        val effectivePref = preferredSystem ?: MeasurementSystem.ISO
+        val display = TireDisplayFormatter.formatTireDisplay(tire, effectivePref, analysis.parsedMarkings)
+        val primaryHeadline = if (preferredSystem == null) tire.etrtoCode else display.primaryLabel
+        val secondary = if (preferredSystem == null) {
+            listOfNotNull(labels.french, labels.imperial).joinToString(" • ")
+        } else {
+            display.secondaryLabel
+        }
+        val rawTopTubes = analysis.tubeRecommendations.map { it.boxLabel }.take(3)
+        val formattedTopTubes = if (preferredSystem == null) {
+            rawTopTubes
+        } else {
+            analysis.tubeRecommendations.take(3).map { tube ->
+                TireDisplayFormatter.formatTubeLabel(tube, tire, preferredSystem)
+            }.distinct()
+        }
+        val primaryTube = rawTopTubes.firstOrNull()?.let(::cleanShoppingTubeLabel) ?: tire.etrtoCode
+        val pressureLabel = if (preferredSystem == null) {
+            formatPressure(analysis.pressure)
+        } else {
+            TireDisplayFormatter.formatPressure(analysis.pressure, preferredSystem)
+        }
         val replacementMin = (tire.widthMm - 3).coerceAtLeast(18)
         val replacementMax = tire.widthMm + 3
         val replacementGuidance =
@@ -58,9 +80,10 @@ object MechanicCardFormatter {
 
         val checklist = buildList {
             add("Bike: $title")
-            add("Tire Size (ISO/ETRTO): ${tire.etrtoCode} ($secondary)")
+            add("Tire Size: $primaryHeadline ($secondary)")
+            add("ISO / ETRTO: ${tire.etrtoCode}")
             add("Valve: ${valveType.displayName}")
-            if (topTubes.isNotEmpty()) add("Compatible Tubes: ${topTubes.joinToString(" / ")}")
+            if (formattedTopTubes.isNotEmpty()) add("Compatible Tubes: ${formattedTopTubes.joinToString(" / ")}")
             add("Replacement Tire: $replacementGuidance")
             pressureLabel?.let { add("Sidewall Pressure: $it") }
             if (analysis.warnings.isNotEmpty()) {
@@ -70,17 +93,20 @@ object MechanicCardFormatter {
 
         return MechanicCardModel(
             title = title,
-            primaryHeadline = tire.etrtoCode,
+            primaryHeadline = primaryHeadline,
             secondaryLabel = secondary,
             widthConfirmed = !tire.isEstimatedWidth,
             valveLabel = valveType.displayName,
             valveType = valveType,
             pressureLabel = pressureLabel,
-            tubeBoxLabels = topTubes,
+            tubeBoxLabels = formattedTopTubes,
             replacementTireGuidance = replacementGuidance,
             warnings = analysis.warnings,
             shoppingSearchQuery = query,
-            shopChecklistLines = checklist
+            shopChecklistLines = checklist,
+            activeSystem = display.activeSystem,
+            availableSystems = display.availableSystems,
+            isRimOnly = false
         )
     }
 
@@ -137,11 +163,16 @@ object MechanicCardFormatter {
             replacementTireGuidance = replacementGuidance,
             warnings = rimAnalysis.warnings,
             shoppingSearchQuery = query,
-            shopChecklistLines = checklist
+            shopChecklistLines = checklist,
+            isRimOnly = true
         )
     }
 
-    fun fromBikeWheel(bike: BikeProfile, wheel: WheelSpecRecord): MechanicCardModel {
+    fun fromBikeWheel(
+        bike: BikeProfile,
+        wheel: WheelSpecRecord,
+        preferredSystem: MeasurementSystem? = null
+    ): MechanicCardModel {
         val title = if (wheel.position == WheelPosition.BOTH) {
             bike.name
         } else {
@@ -154,7 +185,7 @@ object MechanicCardFormatter {
                 .takeIf { it.rimSpec?.beadSeatDiameterMm == wheel.bsdMm }
                 ?: RimMarkingParser.analyze("${wheel.bsdMm}x${wheel.innerRimWidthMm}")
             val base = fromRimAnalysis(rimAnalysis, wheel.valveType, title)
-            return applyFrameClearance(applySavedPressure(base, wheel.pressureSummary), bike.maxFrameClearanceMm)
+            return applyFrameClearance(applySavedPressure(base, wheel.pressureSummary, preferredSystem), bike.maxFrameClearanceMm)
         }
 
         // Tire record (either confirmed width or diameter-only sidewall clue such as "29er" / "650B")
@@ -168,10 +199,34 @@ object MechanicCardFormatter {
             wheel.etrtoWidthMm != null -> SidewallParser.analyze("${wheel.etrtoWidthMm}-${wheel.bsdMm}")
             else -> SidewallParser.analyze(wheel.sourceMarking)
         }
-        val base = fromSidewallAnalysis(analysis, wheel.valveType, title)
+        val base = fromSidewallAnalysis(analysis, wheel.valveType, title, preferredSystem)
             .copy(widthConfirmed = wheel.widthConfirmed)
-        return applyFrameClearance(applySavedPressure(base, wheel.pressureSummary), bike.maxFrameClearanceMm)
+        return applyFrameClearance(applySavedPressure(base, wheel.pressureSummary, preferredSystem), bike.maxFrameClearanceMm)
     }
+
+    /**
+     * Builds a concise, copy-and-buy friendly share message for Android's Share Sheet
+     * alongside the rendered Shop Card PNG.
+     */
+    fun buildShareText(card: MechanicCardModel, shoppingUrl: String? = null): String = buildList {
+        add("${card.title} — ${card.primaryHeadline}")
+        if (card.secondaryLabel.isNotBlank()) add(card.secondaryLabel)
+        if (card.tubeBoxLabels.isNotEmpty()) {
+            add("Tube to buy: ${card.tubeBoxLabels.joinToString(" / ")}")
+        }
+        add("Valve: ${card.valveLabel}")
+        card.pressureLabel?.takeIf { it.isNotBlank() }?.let { add("Pressure: $it") }
+        add("Replacement tire: ${card.replacementTireGuidance}")
+        if (card.warnings.isNotEmpty()) {
+            add("Watch out: ${card.warnings.joinToString("; ") { it.title }}")
+        }
+        val cleanUrl = shoppingUrl?.takeIf { it.isNotBlank() }
+        if (cleanUrl != null) {
+            add("Search online: $cleanUrl")
+        } else if (card.shoppingSearchQuery.isNotBlank()) {
+            add("Search online: ${card.shoppingSearchQuery}")
+        }
+    }.joinToString("\n")
 
     private fun applyFrameClearance(card: MechanicCardModel, maxFrameClearanceMm: Int?): MechanicCardModel {
         val sentence = TireClearanceCalculator.summarySentence(maxFrameClearanceMm) ?: return card
@@ -181,9 +236,20 @@ object MechanicCardFormatter {
         )
     }
 
-    private fun applySavedPressure(card: MechanicCardModel, savedPressure: String?): MechanicCardModel {
-        val pressure = savedPressure?.takeIf { it.isNotBlank() } ?: card.pressureLabel
-        if (pressure == null) return card
+    private fun applySavedPressure(
+        card: MechanicCardModel,
+        savedPressure: String?,
+        preferredSystem: MeasurementSystem? = null
+    ): MechanicCardModel {
+        val raw = savedPressure?.takeIf { it.isNotBlank() }
+        val pressure = when {
+            raw == null -> card.pressureLabel
+            preferredSystem != null -> {
+                val parsed = SidewallParser.extractPressure(raw)
+                TireDisplayFormatter.formatPressure(parsed, preferredSystem) ?: raw
+            }
+            else -> raw
+        } ?: return card
         val lines = if (card.shopChecklistLines.none { it.contains(pressure) }) {
             card.shopChecklistLines + "Sidewall Pressure: $pressure"
         } else {
