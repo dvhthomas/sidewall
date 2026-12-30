@@ -96,6 +96,7 @@ import dev.sidewall.core.ShoppingLinkBuilder
 import dev.sidewall.core.SidewallAnalysis
 import dev.sidewall.core.TireDisplayFormatter
 import dev.sidewall.core.TireStandards
+import dev.sidewall.core.TubeBuyingGuideBuilder
 import dev.sidewall.core.ValveType
 import dev.sidewall.core.WarningSeverity
 
@@ -475,13 +476,6 @@ fun ResultScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
 
-                        Spacer(Modifier.height(12.dp))
-                        MeasurementSystemToggle(
-                            availableSystems = tireDisplay.availableSystems,
-                            activeSystem = tireDisplay.activeSystem,
-                            onSelect = onSelectMeasurementSystem
-                        )
-
                         formattedPressure?.let { pressureText ->
                             Spacer(Modifier.height(10.dp))
                             Surface(
@@ -645,8 +639,24 @@ fun ResultScreen(
                 }
             }
 
-            // ── STEP 2: TUBE TO BUY (1 clear top pick + guided Valve picker) ───────
+            // ── STEP 2: TUBE TO BUY (compatible tubes for this verified tire + valve stem) ───────
             if (tire != null || rim != null) {
+                val tubeGuide = remember(tire, rim, activeTubes, selectedValveType, preferredMeasurementSystem) {
+                    when {
+                        tire != null -> TubeBuyingGuideBuilder.forTire(
+                            tire = tire,
+                            recommendations = activeTubes,
+                            valveType = selectedValveType,
+                            preferredSystem = preferredMeasurementSystem
+                        )
+                        rim != null -> TubeBuyingGuideBuilder.forRim(
+                            rim = rim,
+                            recommendations = activeTubes,
+                            valveType = selectedValveType
+                        )
+                        else -> null
+                    }
+                }
                 Card(
                     colors = CardDefaults.cardColors(containerColor = PartKind.INNER_TUBE.cardContainerColor()),
                     border = cardBorder,
@@ -667,15 +677,22 @@ fun ResultScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            PartBadge(kind = PartKind.INNER_TUBE, text = "TUBE TO BUY")
-                            if (activeTubes.isNotEmpty()) {
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                PartBadge(kind = PartKind.INNER_TUBE, text = "TUBE TO BUY")
+                                Text(
+                                    text = if (tire != null) "Compatible tubes for this tire" else "Possible tubes for this rim",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            tubeGuide?.options?.firstOrNull()?.let { topOpt ->
                                 Surface(
                                     shape = RoundedCornerShape(999.dp),
-                                    color = MaterialTheme.colorScheme.surfaceVariant
+                                    color = if (topOpt.isBestFit) palette.confirmedBg else MaterialTheme.colorScheme.surfaceVariant
                                 ) {
                                     Text(
-                                        text = "Top Pick",
-                                        color = MaterialTheme.colorScheme.onSurface,
+                                        text = topOpt.fitBadge,
+                                        color = if (topOpt.isBestFit) palette.confirmedInk else MaterialTheme.colorScheme.onSurface,
                                         style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.SemiBold,
                                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
@@ -684,18 +701,40 @@ fun ResultScreen(
                             }
                         }
 
-                        activeTubes.firstOrNull()?.let { topTube ->
-                            val formattedBox = TireDisplayFormatter.formatTubeLabel(
-                                tube = topTube,
-                                tire = tire,
-                                preferred = preferredMeasurementSystem
-                            )
+                        tubeGuide?.options?.firstOrNull()?.let { topOpt ->
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    text = topOpt.primaryBoxLabel,
+                                    style = MaterialTheme.typography.headlineSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                val aliasSuffix = if (topOpt.alternateBoxLabels.isNotEmpty()) {
+                                    " · also ${topOpt.alternateBoxLabels.joinToString(", ")}"
+                                } else {
+                                    ""
+                                }
+                                Text(
+                                    text = "ETRTO ${topOpt.etrtoRange}$aliasSuffix",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+
+                        tubeGuide?.let { guide ->
                             Text(
-                                text = formattedBox,
-                                style = MaterialTheme.typography.headlineSmall,
-                                fontWeight = FontWeight.Bold,
+                                text = guide.anyBoxRule,
+                                style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
+                            if (guide.commonCodes.isNotEmpty()) {
+                                Text(
+                                    text = "Common codes: ${guide.commonCodes.joinToString(" · ")}",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
 
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -753,13 +792,15 @@ fun ResultScreen(
                                             fontWeight = FontWeight.SemiBold,
                                             color = MaterialTheme.colorScheme.onSurface
                                         )
-                                        if (!valvePicked) {
-                                            Text(
-                                                text = "Tap to match Presta or Schrader",
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                        }
+                                        Text(
+                                            text = if (valvePicked) {
+                                                TubeBuyingGuideBuilder.valveStemGuidance(selectedValveType)
+                                            } else {
+                                                "Tap to match Presta or Schrader"
+                                            },
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
                                     }
                                 }
                                 if (valvePicked) {

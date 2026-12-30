@@ -113,7 +113,7 @@ class SidewallViewModel(application: Application) : AndroidViewModel(application
     private val garageRepo: BikeGarageStore = LocalBikeGarageRepository(File(application.filesDir, "garage"))
 
     private val _uiState = MutableStateFlow(
-        SidewallUiState(preferredMeasurementSystem = loadSavedMeasurementSystem())
+        SidewallUiState(preferredMeasurementSystem = MeasurementSystem.FRENCH)
     )
     val uiState: StateFlow<SidewallUiState> = _uiState.asStateFlow()
 

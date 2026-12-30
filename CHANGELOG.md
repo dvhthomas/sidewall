@@ -2,6 +2,10 @@
 
 Human-friendly summary of what changed in each release. This file is the single source of truth for GitHub Releases, Google Play "What's New", and the in-app **Settings → About → What's New** screen.
 
+## v0.9.12 — 2026-12-30
+- **Shop-ready Inner Tube Buying Card**: Shows what to ask for at the bike shop (including valve stem length guidance), real shelf box labels instead of confusing converted inch sizes, **Best fit** vs. **Also fits** rankings, ETRTO box-check rules, and common Schwalbe & Continental tube codes.
+- **Cleaner Shop Card layout**: Removed the redundant unit toggle, tucked the tire photo right onto the verified Tire card (tap to zoom), and moved the Inner Tube card front and center above the fold.
+
 ## v0.9.11 — 2026-12-30
 - **Move wheelsets or tires to another bike**: Open a wheelset's **Show Mechanic** menu (`⋮ → Move to another bike`) or tap the move icon on any wheelset in **Bike Detail** to transfer it—along with its saved photos if you choose—to another existing bike without losing the destination bike's existing wheelsets.
 - **No unvalidated rim labels**: Wheelset cards no longer display a rim pill when only a tire sidewall was scanned, and the **Show Mechanic** card clearly labels rim diameter as inferred from tire size unless a rim width was measured or a rim photo is saved.

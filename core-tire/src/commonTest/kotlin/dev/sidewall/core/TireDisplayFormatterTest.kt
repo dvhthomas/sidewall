@@ -77,7 +77,7 @@ class TireDisplayFormatterTest {
         val topTube = analysis.tubeRecommendations.first()
 
         assertEquals("700 × 28–38c", TireDisplayFormatter.formatTubeLabel(topTube, tire, MeasurementSystem.FRENCH))
-        assertEquals("28 × 1.1–1.5\"", TireDisplayFormatter.formatTubeLabel(topTube, tire, MeasurementSystem.IMPERIAL))
+        assertEquals("700 × 28–38c", TireDisplayFormatter.formatTubeLabel(topTube, tire, MeasurementSystem.IMPERIAL))
         assertEquals("ETRTO 28/38-622", TireDisplayFormatter.formatTubeLabel(topTube, tire, MeasurementSystem.ISO))
     }
 
@@ -162,7 +162,7 @@ class TireDisplayFormatterTest {
 
         val road650c = requireNotNull(SidewallParser.analyze("23-571").primaryTire)
         val tube650c = InnerTubeMatcher.match(road650c).first()
-        assertEquals("26 × 0.8–1.1\"", TireDisplayFormatter.formatTubeLabel(tube650c, road650c, MeasurementSystem.IMPERIAL))
+        assertEquals("650C × 20–25c", TireDisplayFormatter.formatTubeLabel(tube650c, road650c, MeasurementSystem.IMPERIAL))
 
         val exoticTube = TubeRecommendation("700 × custom", "custom", TubeFitQuality.EXACT, "")
         assertEquals("700 × custom", TireDisplayFormatter.formatTubeLabel(exoticTube, null, MeasurementSystem.IMPERIAL))

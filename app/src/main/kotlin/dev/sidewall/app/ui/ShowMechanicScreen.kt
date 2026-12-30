@@ -305,9 +305,10 @@ fun ShowMechanicScreen(
                 }
             }
 
-            // High-contrast shop-counter hero card — clearly badged TIRE or WHEEL RIM
+            // Compact, high-contrast verified TIRE (or WHEEL RIM) data card
             val isRimOnly = card.isRimOnly
             val canConfirmWidth = !card.widthConfirmed && (onUpdateTireWidth != null || onFixSize != null)
+            val primaryPhoto = photos.firstOrNull()
             Surface(
                 shape = RoundedCornerShape(18.dp),
                 color = MaterialTheme.colorScheme.surface,
@@ -315,7 +316,7 @@ fun ShowMechanicScreen(
                 contentColor = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Column(modifier = Modifier.padding(18.dp)) {
+                Column(modifier = Modifier.padding(16.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -354,12 +355,17 @@ fun ShowMechanicScreen(
                                 }
                             }
                         } else {
+                            val badgeLabel = when {
+                                card.widthConfirmed && primaryPhoto != null -> "VERIFIED FROM PHOTO"
+                                card.widthConfirmed -> "CONFIRMED"
+                                else -> "CHECK WIDTH"
+                            }
                             Surface(
                                 shape = RoundedCornerShape(999.dp),
                                 color = if (card.widthConfirmed) palette.confirmedBg else palette.cautionBg
                             ) {
                                 Text(
-                                    text = if (card.widthConfirmed) "CONFIRMED" else "CHECK WIDTH",
+                                    text = badgeLabel,
                                     color = if (card.widthConfirmed) palette.confirmedInk else palette.cautionInk,
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.SemiBold,
@@ -368,32 +374,67 @@ fun ShowMechanicScreen(
                             }
                         }
                     }
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        text = card.title,
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Text(
-                        text = card.primaryHeadline,
-                        style = MaterialTheme.typography.displayMedium,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        text = card.secondaryLabel,
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    if (card.availableSystems.size > 1 && onSelectMeasurementSystem != null) {
-                        Spacer(Modifier.height(12.dp))
-                        MeasurementSystemToggle(
-                            availableSystems = card.availableSystems,
-                            activeSystem = card.activeSystem,
-                            onSelect = onSelectMeasurementSystem
-                        )
+                    Spacer(Modifier.height(10.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = card.title,
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = card.primaryHeadline,
+                                style = MaterialTheme.typography.headlineLarge,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                text = card.secondaryLabel,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        if (primaryPhoto != null) {
+                            val thumbBmp = primaryPhoto.bitmap ?: rememberDecodedFileBitmap(primaryPhoto.file, maxEdgePx = 240)
+                            Surface(
+                                onClick = { zoomedPhotoIndex = 0 },
+                                shape = RoundedCornerShape(12.dp),
+                                color = palette.mediaBackdrop,
+                                border = cardBorder,
+                                modifier = Modifier.size(72.dp)
+                            ) {
+                                Box(modifier = Modifier.fillMaxSize()) {
+                                    if (thumbBmp != null) {
+                                        Image(
+                                            bitmap = thumbBmp.asImageBitmap(),
+                                            contentDescription = "${primaryPhoto.label} photo — tap to zoom",
+                                            contentScale = ContentScale.Crop,
+                                            modifier = Modifier.fillMaxSize()
+                                        )
+                                    }
+                                    Surface(
+                                        shape = RoundedCornerShape(topStart = 8.dp),
+                                        color = Color.Black.copy(alpha = 0.65f),
+                                        modifier = Modifier.align(Alignment.BottomEnd)
+                                    ) {
+                                        Text(
+                                            text = if (photos.size > 1) "${photos.size}" else "Zoom",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = Color.White,
+                                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
                     card.pressureLabel?.let { pressure ->
                         Spacer(Modifier.height(10.dp))
@@ -443,40 +484,31 @@ fun ShowMechanicScreen(
                 }
             }
 
-            // Attached tire / rim / valve / tube-box photos decoded asynchronously off the Main thread
-            if (photos.isNotEmpty()) {
-                Text(
-                    text = "Photos (Tap to zoom)",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold
-                )
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    itemsIndexed(photos, key = { index, item -> "${index}_${item.label}" }) { index, item ->
-                        MechanicPhotoTile(
-                            item = item,
-                            onZoom = { zoomedPhotoIndex = index }
-                        )
-                    }
-                }
-            }
-
-            // INNER TUBE card: box labels + interactive valve picker
+            // INNER TUBE BUYING CARD — front and center right under the verified tire
+            val guide = card.tubeBuyingGuide
             Card(
                 colors = CardDefaults.cardColors(containerColor = PartKind.INNER_TUBE.cardContainerColor()),
                 border = cardBorder,
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(18.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
-                    modifier = Modifier.padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        PartBadge(kind = PartKind.INNER_TUBE)
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            PartBadge(kind = PartKind.INNER_TUBE, text = "INNER TUBE TO BUY")
+                            Text(
+                                text = if (isRimOnly) "Possible tubes for this rim" else "Compatible tubes for this tire",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                         if (onUpdateValve != null && card.valveType != ValveType.UNKNOWN) {
                             Surface(
                                 onClick = { showValvePicker = true },
@@ -489,7 +521,7 @@ fun ShowMechanicScreen(
                                     horizontalArrangement = Arrangement.spacedBy(5.dp)
                                 ) {
                                     Text(
-                                        text = "Valve: ${card.valveLabel}",
+                                        text = card.valveLabel,
                                         style = MaterialTheme.typography.labelLarge,
                                         fontWeight = FontWeight.SemiBold,
                                         color = MaterialTheme.colorScheme.onSurface
@@ -549,7 +581,144 @@ fun ShowMechanicScreen(
                         }
                     }
 
-                    if (card.tubeBoxLabels.isNotEmpty()) {
+                    if (guide != null) {
+                        // Crisp "Ask for / Search for" data block
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                            border = cardBorder,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                Text(
+                                    text = "ASK FOR AT THE SHOP",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text(
+                                    text = guide.askForLine,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = guide.valveStemGuidance,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+
+                        // Ranked compatible box sizes
+                        if (guide.options.isNotEmpty()) {
+                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                guide.options.forEach { option ->
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.Top
+                                    ) {
+                                        Icon(
+                                            Icons.Rounded.CheckCircle,
+                                            contentDescription = null,
+                                            tint = if (option.isBestFit) {
+                                                palette.confirmedInk
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurfaceVariant
+                                            },
+                                            modifier = Modifier
+                                                .padding(top = 2.dp)
+                                                .size(18.dp)
+                                        )
+                                        Spacer(Modifier.width(8.dp))
+                                        Column(
+                                            modifier = Modifier.weight(1f),
+                                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Text(
+                                                    text = option.primaryBoxLabel,
+                                                    style = MaterialTheme.typography.titleSmall,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = MaterialTheme.colorScheme.onSurface,
+                                                    modifier = Modifier.weight(1f)
+                                                )
+                                                Spacer(Modifier.width(8.dp))
+                                                Surface(
+                                                    shape = RoundedCornerShape(999.dp),
+                                                    color = if (option.isBestFit) {
+                                                        palette.confirmedBg
+                                                    } else {
+                                                        MaterialTheme.colorScheme.surfaceVariant
+                                                    }
+                                                ) {
+                                                    Text(
+                                                        text = option.fitBadge,
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        fontWeight = FontWeight.SemiBold,
+                                                        color = if (option.isBestFit) {
+                                                            palette.confirmedInk
+                                                        } else {
+                                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                                        },
+                                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                                    )
+                                                }
+                                            }
+                                            val aliasText = if (option.alternateBoxLabels.isNotEmpty()) {
+                                                " · also ${option.alternateBoxLabels.joinToString(", ")}"
+                                            } else {
+                                                ""
+                                            }
+                                            Text(
+                                                text = "ETRTO ${option.etrtoRange}$aliasText",
+                                                style = MaterialTheme.typography.labelMedium,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                            Text(
+                                                text = option.fitReason,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                        // Universal "Any box covering ..." rule + common shop codes
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(
+                                text = guide.anyBoxRule,
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            if (guide.commonCodes.isNotEmpty()) {
+                                Text(
+                                    text = "Common codes: ${guide.commonCodes.joinToString(" · ")}",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            guide.buyingCaution?.let { caution ->
+                                Text(
+                                    text = caution,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = palette.cautionInk
+                                )
+                            }
+                        }
+                    } else if (card.tubeBoxLabels.isNotEmpty()) {
                         card.tubeBoxLabels.forEach { label ->
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Icon(
@@ -611,6 +780,23 @@ fun ShowMechanicScreen(
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurface
                     )
+                }
+            }
+
+            // Additional attached photos (shown below when there are multiple photos; single photo is inline on Tire card)
+            if (photos.size > 1) {
+                Text(
+                    text = "Photos (Tap to zoom)",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold
+                )
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    itemsIndexed(photos, key = { index, item -> "${index}_${item.label}" }) { index, item ->
+                        MechanicPhotoTile(
+                            item = item,
+                            onZoom = { zoomedPhotoIndex = index }
+                        )
+                    }
                 }
             }
 

@@ -128,8 +128,9 @@ object TireDisplayFormatter {
                 }
             }
             MeasurementSystem.IMPERIAL -> {
-                // If the box label is already imperial (e.g. 29 × ..., 27.5 × ..., 26 × ..., 20 × ..., 16 × ...), keep it!
-                if (!cleanBox.startsWith("700") && !cleanBox.startsWith("650") && !cleanBox.startsWith("ISO ")) {
+                // Keep real bike-shop box labels: 29", 27.5", 26", 20", 16", AND 700c (<48 mm) / 650C (571 mm),
+                // because shops do NOT sell 700x28-38c tubes labeled "28 x 1.1-1.5\"" or 650C labeled "26 x 0.8-1.1\"".
+                if (!cleanBox.startsWith("650B") && !cleanBox.startsWith("ISO ")) {
                     cleanBox
                 } else {
                     val match = etrtoRangeRegex.matchEntire(tube.etrtoRange)
@@ -140,10 +141,8 @@ object TireDisplayFormatter {
                         val loIn = formatInchesWidth(lo / 25.4)
                         val hiIn = formatInchesWidth(hi / 25.4)
                         val wheelIn = when (bsd) {
-                            622 -> if (hi >= 48) "29" else "28"
+                            622 -> if (hi >= 48) "29" else null
                             584 -> "27.5"
-                            571 -> "26"
-                            635 -> "28"
                             else -> null
                         }
                         if (wheelIn != null) "$wheelIn × $loIn–$hiIn\"" else cleanBox

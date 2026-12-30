@@ -19,7 +19,8 @@ data class MechanicCardModel(
     val activeSystem: MeasurementSystem = MeasurementSystem.ISO,
     val availableSystems: List<MeasurementSystem> = emptyList(),
     val isRimOnly: Boolean = false,
-    val rimValidated: Boolean = false
+    val rimValidated: Boolean = false,
+    val tubeBuyingGuide: TubeBuyingGuide? = null
 )
 
 /**
@@ -88,6 +89,12 @@ object MechanicCardFormatter {
                 TireDisplayFormatter.formatTubeLabel(tube, tire, preferredSystem)
             }.distinct()
         }
+        val buyingGuide = TubeBuyingGuideBuilder.forTire(
+            tire = tire,
+            recommendations = analysis.tubeRecommendations,
+            valveType = valveType,
+            preferredSystem = preferredSystem ?: MeasurementSystem.FRENCH
+        )
         val primaryTube = rawTopTubes.firstOrNull()?.let(::cleanShoppingTubeLabel) ?: tire.etrtoCode
         val pressureLabel = if (preferredSystem == null) {
             formatPressure(analysis.pressure)
@@ -108,8 +115,10 @@ object MechanicCardFormatter {
             add("Bike: $title")
             add("Tire Size: $primaryHeadline ($secondary)")
             add("ISO / ETRTO: ${tire.etrtoCode}")
+            add("Ask for: ${buyingGuide.askForLine}")
             add("Valve: ${valveType.displayName}")
             if (formattedTopTubes.isNotEmpty()) add("Compatible Tubes: ${formattedTopTubes.joinToString(" / ")}")
+            add("Box Check: ${buyingGuide.anyBoxRule}")
             add("Replacement Tire: $replacementGuidance")
             pressureLabel?.let { add("Sidewall Pressure: $it") }
             if (analysis.warnings.isNotEmpty()) {
@@ -133,7 +142,8 @@ object MechanicCardFormatter {
             activeSystem = display.activeSystem,
             availableSystems = display.availableSystems,
             isRimOnly = false,
-            rimValidated = rimValidated
+            rimValidated = rimValidated,
+            tubeBuyingGuide = buyingGuide
         )
     }
 
@@ -163,6 +173,11 @@ object MechanicCardFormatter {
 
         val stdName = rim.matchedStandard?.commonName ?: "${rim.beadSeatDiameterMm}mm"
         val topTubes = rimAnalysis.tubeRecommendations.map { it.boxLabel }.take(3)
+        val buyingGuide = TubeBuyingGuideBuilder.forRim(
+            rim = rim,
+            recommendations = rimAnalysis.tubeRecommendations,
+            valveType = valveType
+        )
         val widthRange = rim.recommendedTireWidthRangeMm
         val replacementGuidance =
             "Rim ${rim.etrtoRimCode} supports ~${widthRange.first}–${widthRange.last} mm wide tires (check frame clearance & current tire width)."
@@ -173,6 +188,7 @@ object MechanicCardFormatter {
             add("Bike: $title")
             add("Rim Marking: ${rim.etrtoRimCode} • $stdName")
             add("Note: Tire width not confirmed from rim alone")
+            add("Ask for: ${buyingGuide.askForLine}")
             add("Valve: ${valveType.displayName}")
             if (topTubes.isNotEmpty()) add("Likely Tubes: ${topTubes.joinToString(" / ")}")
             add("Replacement Tire Range: $replacementGuidance")
@@ -192,7 +208,8 @@ object MechanicCardFormatter {
             shoppingSearchQuery = query,
             shopChecklistLines = checklist,
             isRimOnly = true,
-            rimValidated = true
+            rimValidated = true,
+            tubeBuyingGuide = buyingGuide
         )
     }
 

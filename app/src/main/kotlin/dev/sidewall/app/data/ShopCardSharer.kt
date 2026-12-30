@@ -98,10 +98,28 @@ object ShopCardSharer {
         val pressureLayout = card.pressureLabel?.takeIf { it.isNotBlank() }?.let {
             buildLayout("Pressure: $it", bodyPaint, contentWidth)
         }
-        val tubeLayouts = card.tubeBoxLabels.take(3).map { label ->
-            buildLayout("• $label", bodyBoldPaint, contentWidth)
+        val guide = card.tubeBuyingGuide
+        val askLayout = guide?.askForLine?.takeIf { it.isNotBlank() }?.let {
+            buildLayout("Ask for: $it", bodyBoldPaint, contentWidth)
         }
-        val valveLayout = buildLayout("Valve: ${card.valveLabel}", bodyPaint, contentWidth)
+        val tubeLayouts = if (guide != null && guide.options.isNotEmpty()) {
+            guide.options.take(3).map { opt ->
+                buildLayout("• ${opt.primaryBoxLabel} (${opt.fitBadge} · ETRTO ${opt.etrtoRange})", bodyPaint, contentWidth)
+            }
+        } else {
+            card.tubeBoxLabels.take(3).map { label ->
+                buildLayout("• $label", bodyBoldPaint, contentWidth)
+            }
+        }
+        val anyBoxLayout = guide?.anyBoxRule?.takeIf { it.isNotBlank() }?.let {
+            buildLayout(it, secondaryPaint, contentWidth)
+        }
+        val valveText = if (guide != null) {
+            "Valve: ${card.valveLabel} — ${guide.valveStemGuidance}"
+        } else {
+            "Valve: ${card.valveLabel}"
+        }
+        val valveLayout = buildLayout(valveText, bodyPaint, contentWidth)
         val replacementLayout = buildLayout(card.replacementTireGuidance, bodyPaint, contentWidth)
         val warningLayouts = card.warnings.take(2).map { w ->
             val isCaution = w.severity == WarningSeverity.CAUTION
@@ -131,7 +149,9 @@ object ShopCardSharer {
 
         cursorY += 48f // divider 1 (24 + 24)
         cursorY += 44f // TUBE TO BUY header
+        if (askLayout != null) cursorY += askLayout.height + 12f
         tubeLayouts.forEach { cursorY += it.height + 10f }
+        if (anyBoxLayout != null) cursorY += anyBoxLayout.height + 10f
         cursorY += 6f + valveLayout.height
         cursorY += 48f // divider 2 (24 + 24)
 
@@ -238,9 +258,17 @@ object ShopCardSharer {
 
         canvas.drawText("TUBE TO BUY", left, y + 26f, sectionHeaderPaint)
         y += 44f
+        if (askLayout != null) {
+            drawLayout(canvas, askLayout, left, y)
+            y += askLayout.height + 12f
+        }
         tubeLayouts.forEach { layout ->
             drawLayout(canvas, layout, left, y)
             y += layout.height + 10f
+        }
+        if (anyBoxLayout != null) {
+            drawLayout(canvas, anyBoxLayout, left, y)
+            y += anyBoxLayout.height + 10f
         }
         y += 6f
         drawLayout(canvas, valveLayout, left, y)

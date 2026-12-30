@@ -80,7 +80,10 @@ data class TubeRecommendation(
     val boxLabel: String,
     val etrtoRange: String,
     val fitQuality: TubeFitQuality,
-    val notes: String
+    val notes: String,
+    val shelfAliases: List<String> = emptyList(),
+    val brandCodes: List<String> = emptyList(),
+    val isSweetSpot: Boolean = false
 )
 
 data class ValveGuideItem(
