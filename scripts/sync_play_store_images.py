@@ -301,10 +301,8 @@ def upload_changed_images(assets: dict[str, list[Path]]) -> None:
 
     if any_changed:
         cr = requests.post(f"{base_url}/edits/{edit_id}:commit", headers=headers, timeout=30)
-        if cr.status_code in (400, 403):
-            print(
-                f"Commit returned HTTP {cr.status_code}; retrying with changesNotSentForReview=true..."
-            )
+        if not cr.ok and "changesNotSentForReview" in cr.text:
+            print("Google Play requested changesNotSentForReview=true; retrying commit...")
             cr = requests.post(
                 f"{base_url}/edits/{edit_id}:commit",
                 headers=headers,
