@@ -2,6 +2,9 @@
 
 Human-friendly summary of what changed in each release. This file is the single source of truth for GitHub Releases, Google Play "What's New", and the in-app **Settings → About → What's New** screen.
 
+## v0.9.22 — 2026-12-30
+- **Reliable Google Play store-listing image sync**: Improved Google Play edit commit handling (including automatic `changesNotSentForReview` fallback and diagnostic reporting) so updated icons, feature banners, and screenshots publish cleanly on every release.
+
 ## v0.9.21 — 2026-12-30
 - **Fresh real app screenshots & Play Store graphics**: Updated the GitHub README and Google Play listing with real Cobalt Blue screenshots, a new `512 × 512` app icon, and a `1024 × 500` feature banner—plus automatic SHA-256-diffed Play Store image syncing on every release.
 

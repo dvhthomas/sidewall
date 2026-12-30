@@ -292,7 +292,26 @@ def upload_changed_images(assets: dict[str, list[Path]]) -> None:
 
     if any_changed:
         cr = requests.post(f"{base_url}/edits/{edit_id}:commit", headers=headers, timeout=30)
-        cr.raise_for_status()
+        if not cr.ok and "changesNotSentForReview" in cr.text:
+            print("Google Play requested changesNotSentForReview=true; retrying commit...")
+            cr = requests.post(
+                f"{base_url}/edits/{edit_id}:commit",
+                headers=headers,
+                params={"changesNotSentForReview": "true"},
+                timeout=30,
+            )
+        if not cr.ok:
+            print(
+                f"ERROR: Google Play edit commit failed (HTTP {cr.status_code}):\n{cr.text}",
+                file=sys.stderr,
+            )
+            if cr.status_code == 403:
+                print(
+                    "HINT: If this is a permission error, grant 'Manage store presence' to the "
+                    "service account in Google Play Console -> Users and permissions.",
+                    file=sys.stderr,
+                )
+            cr.raise_for_status()
         print(f"Committed Google Play edit {edit_id} with updated store listing images.")
     else:
         requests.delete(f"{base_url}/edits/{edit_id}", headers=headers, timeout=30)

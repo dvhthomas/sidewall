@@ -10,6 +10,7 @@ Kotlin Android bike tire sidewall reader (100% on-device) with a Kotlin Multipla
 - Red-before-green TDD; `:core-tire` JaCoCo ≥ 85% line / ≥ 75% branch; 0 Android Lint errors.
 - Outsider reviewers (`tester`, `security`, `architect`, `designer`) run in **clean-room blind sessions** (zero Builder history, fed only a sanitized packet). Never claim clean-room if single-session—mark `DEGRADED`.
 - Never declare done without `./scripts/verify.sh` passing and fresh `build/evidence/latest-report.md`.
+- **Release-green termination gate (Hard Requirement)**: Pushing a `vX.Y.Z` tag is **NOT** done. After tagging/pushing any release, you MUST monitor the GitHub Actions release workflow (`gh run list` / `gh run watch`) until it finishes with `conclusion: success`. If it fails, inspect `gh run view <id> --log-failed`, fix the root cause, verify locally, and re-run/ship until the release workflow is green. You may stop before green **only** when a genuine human-only intervention is required (e.g., granting a Google Play Console permission, rotating a secret, or approving a store policy), in which case you must report the exact failing step, raw error message, and exact steps for the human.
 - **Human-friendly release notes**: Before tagging any `vX.Y.Z` release, add a plain-English rider-focused entry at the top of `CHANGELOG.md`. It automatically feeds GitHub Releases, Google Play "What's New", and the in-app **Settings → About → What's New** dialog.
 
 ## One-Liner Commands
