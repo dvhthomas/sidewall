@@ -76,6 +76,7 @@ import androidx.compose.ui.unit.dp
 import dev.sidewall.core.BikePhotoKind
 import dev.sidewall.core.BikePhotoRecord
 import dev.sidewall.core.BikeProfile
+import dev.sidewall.core.ClearanceUnit
 import dev.sidewall.core.RescanComparison
 import dev.sidewall.core.RescanComparisonBuilder
 import dev.sidewall.core.TireClearanceCalculator
@@ -730,33 +731,91 @@ fun BikeDetailScreen(
     }
 
     if (showClearanceDialog) {
+        var selectedUnit by rememberSaveable(bike.id) { mutableStateOf(ClearanceUnit.MM) }
         var draft by rememberSaveable(bike.id, bike.maxFrameClearanceMm) {
             mutableStateOf(bike.maxFrameClearanceMm?.toString().orEmpty())
         }
-        val parsed = draft.trim().toIntOrNull()
-        val isValid = parsed != null && parsed in TireClearanceCalculator.MIN_VALID_GAP_MM..TireClearanceCalculator.MAX_VALID_GAP_MM
+        val parsedMm = TireClearanceCalculator.parseGapToMm(draft, selectedUnit)
+        val previewClearance = TireClearanceCalculator.evaluate(parsedMm)
+        val isValid = previewClearance != null
         AlertDialog(
             onDismissRequest = { showClearanceDialog = false },
             title = { Text("Frame & Fork Clearance") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
-                        text = "Measure the narrowest opening between your fork blades, chainstays, or brake calipers in millimeters.",
+                        text = "Measure the narrowest inside opening in the rear frame (near the seat tube) and the front fork, then enter the smaller measurement.",
                         style = MaterialTheme.typography.bodyMedium
                     )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        FilterChip(
+                            selected = selectedUnit == ClearanceUnit.MM,
+                            onClick = {
+                                if (selectedUnit != ClearanceUnit.MM) {
+                                    selectedUnit = ClearanceUnit.MM
+                                    draft = parsedMm?.toString().orEmpty()
+                                }
+                            },
+                            label = { Text("Millimeters (mm)") }
+                        )
+                        FilterChip(
+                            selected = selectedUnit == ClearanceUnit.INCHES,
+                            onClick = {
+                                if (selectedUnit != ClearanceUnit.INCHES) {
+                                    selectedUnit = ClearanceUnit.INCHES
+                                    draft = ""
+                                }
+                            },
+                            label = { Text("Inches (in)") }
+                        )
+                    }
                     OutlinedTextField(
                         value = draft,
                         onValueChange = { next ->
-                            if (next.length <= 3 && next.all { it.isDigit() }) {
+                            val maxLen = if (selectedUnit == ClearanceUnit.MM) 5 else 10
+                            val allowed = if (selectedUnit == ClearanceUnit.MM) {
+                                next.all { it.isDigit() || it == '.' }
+                            } else {
+                                next.all { it.isDigit() || it == '.' || it == '/' || it == ' ' || it == '-' || it == '"' }
+                            }
+                            if (next.length <= maxLen && allowed) {
                                 draft = next
                             }
                         },
-                        label = { Text("Narrowest gap (mm)") },
-                        placeholder = { Text("e.g. 46") },
-                        supportingText = {
-                            Text("Valid range: ${TireClearanceCalculator.MIN_VALID_GAP_MM}–${TireClearanceCalculator.MAX_VALID_GAP_MM} mm")
+                        label = {
+                            Text(
+                                if (selectedUnit == ClearanceUnit.MM) "Narrowest gap (mm)" else "Narrowest gap (in)"
+                            )
                         },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        placeholder = {
+                            Text(
+                                if (selectedUnit == ClearanceUnit.MM) "e.g. 46" else "e.g. 1.75 or 1 3/4"
+                            )
+                        },
+                        supportingText = {
+                            if (previewClearance != null) {
+                                val prefix = if (selectedUnit == ClearanceUnit.INCHES) {
+                                    "≈ ${previewClearance.measuredGapMm} mm → "
+                                } else {
+                                    ""
+                                }
+                                Text("${prefix}up to ~${previewClearance.maxDryTireWidthMm} mm (dry) or ~${previewClearance.maxMudTireWidthMm} mm (mud)")
+                            } else {
+                                Text(
+                                    if (selectedUnit == ClearanceUnit.MM) {
+                                        "Valid range: ${TireClearanceCalculator.MIN_VALID_GAP_MM}–${TireClearanceCalculator.MAX_VALID_GAP_MM} mm"
+                                    } else {
+                                        "Enter decimals (1.75) or fractions (1 3/4). Valid: 0.8–5.5 in"
+                                    }
+                                )
+                            }
+                        },
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = if (selectedUnit == ClearanceUnit.MM) KeyboardType.Decimal else KeyboardType.Text
+                        ),
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -766,7 +825,7 @@ fun BikeDetailScreen(
                 Button(
                     enabled = isValid,
                     onClick = {
-                        onUpdateFrameClearance(parsed)
+                        onUpdateFrameClearance(parsedMm)
                         showClearanceDialog = false
                     }
                 ) { Text("Save") }

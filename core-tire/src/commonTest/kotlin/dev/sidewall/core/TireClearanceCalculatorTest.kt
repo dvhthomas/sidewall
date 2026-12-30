@@ -38,4 +38,28 @@ class TireClearanceCalculatorTest {
     fun `returns null when frame gap is narrower than rim minimum tire width`() {
         assertNull(TireClearanceCalculator.effectiveWidthRange(40..65, measuredGapMm = 42))
     }
+
+    @Test
+    fun `parses millimeter gap input within valid range`() {
+        assertEquals(46, TireClearanceCalculator.parseGapToMm("46", ClearanceUnit.MM))
+        assertEquals(47, TireClearanceCalculator.parseGapToMm(" 46.6 ", ClearanceUnit.MM))
+        assertNull(TireClearanceCalculator.parseGapToMm("10", ClearanceUnit.MM))
+        assertNull(TireClearanceCalculator.parseGapToMm("200", ClearanceUnit.MM))
+        assertNull(TireClearanceCalculator.parseGapToMm("", ClearanceUnit.MM))
+        assertNull(TireClearanceCalculator.parseGapToMm("abc", ClearanceUnit.MM))
+    }
+
+    @Test
+    fun `converts decimal and fractional inch measurements to millimeters`() {
+        assertEquals(44, TireClearanceCalculator.parseGapToMm("1.75", ClearanceUnit.INCHES))
+        assertEquals(51, TireClearanceCalculator.parseGapToMm("2", ClearanceUnit.INCHES))
+        assertEquals(44, TireClearanceCalculator.parseGapToMm("1 3/4", ClearanceUnit.INCHES))
+        assertEquals(44, TireClearanceCalculator.parseGapToMm("1-3/4\"", ClearanceUnit.INCHES))
+        assertEquals(54, TireClearanceCalculator.parseGapToMm("2 1/8", ClearanceUnit.INCHES))
+        assertEquals(22, TireClearanceCalculator.parseGapToMm("7/8", ClearanceUnit.INCHES))
+        assertNull(TireClearanceCalculator.parseGapToMm("0.5", ClearanceUnit.INCHES))
+        assertNull(TireClearanceCalculator.parseGapToMm("1 3/0", ClearanceUnit.INCHES))
+        assertNull(TireClearanceCalculator.parseGapToMm("7", ClearanceUnit.INCHES))
+        assertNull(TireClearanceCalculator.parseGapToMm("-2", ClearanceUnit.INCHES))
+    }
 }

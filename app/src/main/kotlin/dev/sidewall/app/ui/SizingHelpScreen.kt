@@ -1,9 +1,11 @@
 package dev.sidewall.app.ui
 
+import android.graphics.Bitmap
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -42,6 +44,8 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -64,6 +68,7 @@ import dev.sidewall.core.FieldGuidance
 import dev.sidewall.core.GuideCategory
 import dev.sidewall.core.SizingBasicsGuide
 import dev.sidewall.core.SizingGuideTopic
+import dev.sidewall.core.TireClearanceCalculator
 
 enum class HelpTab(val title: String) {
     HOW_TO_SCAN("How to Scan"),
@@ -512,61 +517,78 @@ private fun SizingTopicMiniDiagram(topicId: String) {
             }
 
             "frame-fork-clearance" -> {
+                val rearBmp = rememberDecodedAssetBitmap("guides/rear_triangle_clearance.jpg", maxEdgePx = 1024)
+                val forkBmp = rememberDecodedAssetBitmap("guides/front_fork_clearance.jpg", maxEdgePx = 1024)
+                var zoomedGuide by remember { mutableStateOf<Pair<String, Bitmap>?>(null) }
+
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                        .padding(horizontal = 12.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Text(
-                        text = "Leave ~4–6 mm of open space on each side",
-                        style = MaterialTheme.typography.labelMedium,
+                        text = "Where to measure: the two tightest spots",
+                        style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.Bold,
                         color = accent
                     )
-                    Canvas(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(78.dp)
+
+                    ClearancePhotoCallout(
+                        title = "1. Rear frame (near seat tube)",
+                        caption = "Measure straight across the narrowest inside gap between the rear stays where they meet the upright seat tube.",
+                        bitmap = rearBmp,
+                        contentDescription = "Photo of a bicycle rear triangle showing the narrowest inside gap in millimeters between the rear stays near the upright seat tube",
+                        onTap = { bmp -> zoomedGuide = "Rear frame clearance" to bmp }
+                    )
+
+                    ClearancePhotoCallout(
+                        title = "2. Front fork (just below fork crown)",
+                        caption = "Measure the narrowest inside distance high up between the fork legs—just below the fork crown where the blades pinch closest to the tire.",
+                        bitmap = forkBmp,
+                        contentDescription = "Photo of a bicycle front fork showing the narrowest inside gap in millimeters high up between the fork legs just below the fork crown",
+                        onTap = { bmp -> zoomedGuide = "Front fork clearance" to bmp }
+                    )
+
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        val cx = size.width / 2f
-                        val forkHalf = size.width * 0.24f
-                        val tireHalf = size.width * 0.13f
-                        val crownY = size.height * 0.18f
-                        val bottomY = size.height * 0.88f
-
-                        // Front fork arch + legs
-                        val forkPath = Path().apply {
-                            moveTo(cx - forkHalf, bottomY)
-                            lineTo(cx - forkHalf, crownY + 14.dp.toPx())
-                            quadraticTo(cx, crownY - 6.dp.toPx(), cx + forkHalf, crownY + 14.dp.toPx())
-                            lineTo(cx + forkHalf, bottomY)
+                        Column(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Text(
+                                text = "Quick inch → mm guide (1 in = 25.4 mm)",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = ink
+                            )
+                            Text(
+                                text = TireClearanceCalculator.quickInchToMmReference.joinToString("  ·  ") { (inch, mm) ->
+                                    "$inch ≈ $mm mm"
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                color = muted
+                            )
                         }
-                        drawPath(forkPath, color = ink.copy(alpha = 0.8f), style = Stroke(width = 5.dp.toPx(), cap = StrokeCap.Round))
-
-                        // Tire oval centered inside fork
-                        drawOval(
-                            color = ink.copy(alpha = 0.22f),
-                            topLeft = Offset(cx - tireHalf, crownY + 16.dp.toPx()),
-                            size = Size(tireHalf * 2f, bottomY - crownY - 12.dp.toPx())
-                        )
-                        drawOval(
-                            color = ink.copy(alpha = 0.75f),
-                            topLeft = Offset(cx - tireHalf, crownY + 16.dp.toPx()),
-                            size = Size(tireHalf * 2f, bottomY - crownY - 12.dp.toPx()),
-                            style = Stroke(width = 2.5.dp.toPx())
-                        )
-
-                        // Highlighted side clearance gaps (left & right)
-                        val gapY = size.height * 0.56f
-                        drawLine(accent, Offset(cx - forkHalf + 5.dp.toPx(), gapY), Offset(cx - tireHalf - 3.dp.toPx(), gapY), 3.dp.toPx(), StrokeCap.Round)
-                        drawLine(accent, Offset(cx + tireHalf + 3.dp.toPx(), gapY), Offset(cx + forkHalf - 5.dp.toPx(), gapY), 3.dp.toPx(), StrokeCap.Round)
                     }
+
                     Text(
-                        text = "Measure the tightest gap between fork legs or rear frame",
+                        text = "Tap either photo to zoom in. Use the smaller of the two gaps and leave ~4–6 mm of open space on each side.",
                         style = MaterialTheme.typography.labelSmall,
                         color = muted
+                    )
+                }
+
+                zoomedGuide?.let { (label, bmp) ->
+                    ZoomablePhotoDialog(
+                        label = label,
+                        bitmap = bmp,
+                        file = null,
+                        onDismiss = { zoomedGuide = null }
                     )
                 }
             }
@@ -685,5 +707,43 @@ private fun SizingTopicMiniDiagram(topicId: String) {
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun ClearancePhotoCallout(
+    title: String,
+    caption: String,
+    bitmap: Bitmap?,
+    contentDescription: String,
+    onTap: (Bitmap) -> Unit
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+        if (bitmap != null) {
+            Image(
+                bitmap = bitmap.asImageBitmap(),
+                contentDescription = contentDescription,
+                contentScale = ContentScale.FillWidth,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(SidewallTheme.palette.mediaBackdrop)
+                    .clickable { onTap(bitmap) }
+            )
+        }
+        Text(
+            text = caption,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }

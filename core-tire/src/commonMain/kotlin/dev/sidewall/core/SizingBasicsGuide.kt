@@ -79,10 +79,11 @@ object SizingBasicsGuide {
             id = "frame-fork-clearance",
             category = GuideCategory.FRAME_CLEARANCE,
             title = "Checking Space Around the Tire",
-            summary = "Any wider tire still needs room to spin past your fork and frame.",
+            summary = "Check the two tightest spots where a wider tire can rub: the rear frame near the seat tube and the front fork.",
             points = listOf(
-                "Measure the tightest gap with a ruler and leave ~4–6 mm of space on each side.",
-                "Save that gap on your bike in Sidewall to cap tire suggestions automatically."
+                "Measure straight across the narrowest inside opening where the tire passes—using a millimeter ruler or an inch tape measure (1 in = 25.4 mm).",
+                "Leave ~4–6 mm of open space on each side of the tire so the wheel won't rub when flexing or picking up grit.",
+                "Save the smaller of your two measurements on your bike in Sidewall (in mm or inches) to cap tire suggestions automatically."
             )
         )
     )
