@@ -232,67 +232,11 @@ fun BikeDetailScreen(
                                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
-                                FlowRow(
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    wheel.etrtoCode?.let { code ->
-                                        PartBadge(kind = PartKind.TIRE, text = "Tire $code")
-                                    }
-                                    val isUnknownValve = wheel.valveType == ValveType.UNKNOWN
-                                    val friendlyValve = if (isUnknownValve) {
-                                        "Set valve"
-                                    } else {
-                                        wheel.valveType.displayName.substringBefore(" (")
-                                    }
-                                    Surface(
-                                        onClick = { valvePickerWheelKey = wheelKey },
-                                        shape = RoundedCornerShape(999.dp),
-                                        color = if (isUnknownValve) {
-                                            MaterialTheme.colorScheme.primaryContainer
-                                        } else {
-                                            PartKind.INNER_TUBE.badgeContainerColor()
-                                        },
-                                        border = if (isUnknownValve) {
-                                            BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.6f))
-                                        } else {
-                                            null
-                                        }
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                        ) {
-                                            Text(
-                                                text = friendlyValve,
-                                                style = MaterialTheme.typography.labelSmall,
-                                                fontWeight = FontWeight.Bold,
-                                                color = if (isUnknownValve) {
-                                                    MaterialTheme.colorScheme.onPrimaryContainer
-                                                } else {
-                                                    PartKind.INNER_TUBE.badgeContentColor()
-                                                }
-                                            )
-                                            Icon(
-                                                imageVector = Icons.Rounded.Edit,
-                                                contentDescription = if (isUnknownValve) "Set valve type" else "Change valve type",
-                                                tint = if (isUnknownValve) {
-                                                    MaterialTheme.colorScheme.onPrimaryContainer
-                                                } else {
-                                                    PartKind.INNER_TUBE.badgeContentColor()
-                                                },
-                                                modifier = Modifier.size(12.dp)
-                                            )
-                                        }
-                                    }
-                                    val rimText = if (wheel.innerRimWidthMm != null) {
-                                        "Rim ${wheel.bsdMm}×${wheel.innerRimWidthMm}"
-                                    } else {
-                                        "Rim ${wheel.bsdMm} mm"
-                                    }
-                                    PartBadge(kind = PartKind.WHEEL_RIM, text = rimText)
-                                }
+                                WheelSpecBadgeRow(
+                                    wheel = wheel,
+                                    onEditValve = { valvePickerWheelKey = wheelKey },
+                                    alwaysEditableValve = true
+                                )
                             }
                         }
                     }

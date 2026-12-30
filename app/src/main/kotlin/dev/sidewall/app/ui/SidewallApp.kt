@@ -295,7 +295,8 @@ fun SidewallApp(viewModel: SidewallViewModel = viewModel()) {
                         onUpdateWheelValve = { bike, wheel, valve ->
                             val wheelKey = dev.sidewall.core.GarageStateEngine.wheelKey(wheel)
                             viewModel.updateWheelValve(bike.id, wheelKey, valve)
-                        }
+                        },
+                        onLookupSize = { typed -> viewModel.analyzeManualInput(typed) }
                     )
                 }
             }
