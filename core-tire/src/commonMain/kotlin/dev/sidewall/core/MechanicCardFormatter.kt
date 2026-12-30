@@ -429,8 +429,24 @@ object MechanicCardFormatter {
             .replace('–', '-')
             .replace('—', '-')
             .replace(Regex("\\s*x\\s*", RegexOption.IGNORE_CASE), "x")
+            .replace(Regex("(\\d+\\.\\d*?[1-9])0+\\b"), "$1")
+            .replace(Regex("(\\d+)\\.00\\b"), "$1.0")
             .replace(Regex("\\s+"), " ")
             .trim()
+
+    internal fun shortValveSearchTerm(valveType: ValveType): String? = when (valveType) {
+        ValveType.PRESTA -> "Presta"
+        ValveType.SCHRADER -> "Schrader"
+        ValveType.DUNLOP -> "Dunlop"
+        ValveType.UNKNOWN -> null
+    }
+
+    internal fun explicitPrestaSearchStem(rimDepthMm: Int?, preferredStemLengthMm: Int?): String? =
+        if (preferredStemLengthMm != null || (rimDepthMm != null && rimDepthMm > 30)) {
+            TubeBuyingGuideBuilder.recommendedPrestaSearchStem(rimDepthMm, preferredStemLengthMm)
+        } else {
+            null
+        }
 
     private fun buildShoppingQuery(
         sizeToken: String?,
@@ -440,9 +456,9 @@ object MechanicCardFormatter {
     ): String =
         buildList {
             sizeToken?.takeIf { it.isNotBlank() }?.let { add(it) }
-            if (valveType != ValveType.UNKNOWN) add(valveType.searchTerm)
+            shortValveSearchTerm(valveType)?.let { add(it) }
             if (valveType == ValveType.PRESTA) {
-                add(TubeBuyingGuideBuilder.recommendedPrestaSearchStem(rimDepthMm, preferredStemLengthMm))
+                explicitPrestaSearchStem(rimDepthMm, preferredStemLengthMm)?.let { add(it) }
             }
             add("bike inner tube")
         }.joinToString(" ")

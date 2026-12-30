@@ -2,6 +2,9 @@
 
 Human-friendly summary of what changed in each release. This file is the single source of truth for GitHub Releases, Google Play "What's New", and the in-app **Settings → About → What's New** screen.
 
+## v0.9.26 — 2026-12-30
+- **Fixed Shop Online search links**: Fixed BikeTiresDirect's search URL (`?kw2=`) so it no longer lands on "No Results Found", simplified strict bike-shop queries (BikeTiresDirect, Jenson USA, Universal Cycles, Evans Cycles) so they return real matching tubes and tires instead of zero results, and made EU store searches brand-agnostic using ETRTO + valve type instead of locking to a single brand.
+
 ## v0.9.25 — 2026-12-30
 - **Per-wheelset frame clearance & fenders/racks**: Moved frame clearance onto each wheelset (since smaller wheels like `27.5" / 650B` sit lower where stays are wider than `29" / 700c`), added a **Fenders or rack installed** toggle, added a concise clearance reminder when shopping for **Replacement Tires**, and added a new side-by-side **Wheel Size & Fenders** measurement diagram in **Sizing Basics**.
 

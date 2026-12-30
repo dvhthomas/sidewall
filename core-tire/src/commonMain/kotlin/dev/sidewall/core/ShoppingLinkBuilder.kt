@@ -46,11 +46,18 @@ data class ShopQueries(
     val tubeQuery: String,
     val euTubeQuery: String,
     val tireQuery: String,
-    val euTireQuery: String
+    val euTireQuery: String,
+    val specialistTubeQuery: String = tubeQuery,
+    val specialistTireQuery: String = tireQuery
 ) {
     fun primaryQuery(partType: ShopPartType): String = when (partType) {
         ShopPartType.INNER_TUBE -> tubeQuery
         ShopPartType.TIRE -> tireQuery
+    }
+
+    fun specialistQuery(partType: ShopPartType): String = when (partType) {
+        ShopPartType.INNER_TUBE -> specialistTubeQuery
+        ShopPartType.TIRE -> specialistTireQuery
     }
 }
 
@@ -71,6 +78,7 @@ object ShoppingLinkBuilder {
     private const val QUERY_PLACEHOLDER = "{query}"
     private const val HEX_DIGITS = "0123456789ABCDEF"
     private val etrtoRegex = Regex("""\b(\d{2,3}-\d{3})\b""")
+    private val bsdRegex = Regex("""\b(622|630|635|584|571|590|597|559|540|520|507|451|406|349|305|203)\b""")
 
     fun build(
         query: String,
@@ -106,45 +114,59 @@ object ShoppingLinkBuilder {
     fun buildQueries(card: MechanicCardModel): ShopQueries {
         val tubeQuery = card.shoppingSearchQuery.trim().ifBlank { "bike inner tube" }
         val etrto = extractEtrtoCode(card)
+        val valveShort = MechanicCardFormatter.shortValveSearchTerm(card.valveType)
         val stemToken = if (card.valveType == ValveType.PRESTA) {
-            TubeBuyingGuideBuilder.recommendedPrestaSearchStem(card.rimDepthMm, card.preferredStemLengthMm)
+            MechanicCardFormatter.explicitPrestaSearchStem(card.rimDepthMm, card.preferredStemLengthMm)
         } else null
+        val wheelFamily = extractWheelFamilyToken(card, etrto)
 
-        val schwalbeCode = card.tubeBuyingGuide?.commonCodes
-            ?.firstOrNull { it.startsWith("Schwalbe ", ignoreCase = true) && !it.contains("/") }
-        val euTubeQuery = when {
-            schwalbeCode != null && stemToken != null -> "$schwalbeCode $stemToken"
-            schwalbeCode != null -> schwalbeCode
-            etrto != null -> buildList {
+        val specialistTubeQuery = if (wheelFamily != null) {
+            buildList {
+                add(wheelFamily)
+                valveShort?.let { add(it) }
+                add("tube")
+            }.joinToString(" ")
+        } else {
+            tubeQuery
+        }
+
+        val euTubeQuery = if (etrto != null) {
+            buildList {
                 add(etrto)
-                if (card.valveType != ValveType.UNKNOWN) add(card.valveType.searchTerm)
+                valveShort?.let { add(it) }
                 stemToken?.let { add(it) }
                 add("tube")
             }.joinToString(" ")
-            else -> tubeQuery
+        } else {
+            tubeQuery
         }
 
         val cleanHeadline = card.primaryHeadline
             .replace('×', 'x')
             .replace("ISO ", "")
             .trim()
-        val tireQuery = buildList {
-            if (cleanHeadline.isNotBlank() && !cleanHeadline.equals("Size not yet read", ignoreCase = true)) {
-                add(cleanHeadline)
-            }
-            if (etrto != null && !cleanHeadline.contains(etrto)) {
-                add(etrto)
-            }
-            add("bike tire")
-        }.joinToString(" ")
+        val hasUsableHeadline = cleanHeadline.isNotBlank() &&
+            !cleanHeadline.equals("Size not yet read", ignoreCase = true) &&
+            !cleanHeadline.equals("Rim marking not read", ignoreCase = true) &&
+            !cleanHeadline.endsWith("Rim", ignoreCase = true)
+        val tireSizeToken = when {
+            hasUsableHeadline -> cleanHeadline
+            etrto != null -> etrto
+            wheelFamily != null -> wheelFamily
+            else -> null
+        }
+        val tireQuery = listOfNotNull(tireSizeToken, "bike tire").joinToString(" ")
 
-        val euTireQuery = if (etrto != null) "$etrto bike tire" else tireQuery
+        val specialistTireQuery = if (wheelFamily != null) "$wheelFamily tire" else tireQuery
+        val euTireQuery = if (etrto != null) "$etrto tire" else tireQuery
 
         return ShopQueries(
             tubeQuery = tubeQuery,
             euTubeQuery = euTubeQuery,
             tireQuery = tireQuery,
-            euTireQuery = euTireQuery
+            euTireQuery = euTireQuery,
+            specialistTubeQuery = specialistTubeQuery,
+            specialistTireQuery = specialistTireQuery
         )
     }
 
@@ -158,12 +180,14 @@ object ShoppingLinkBuilder {
     ): List<ShopDestination> {
         val queries = buildQueries(card)
         val generalQuery = queries.primaryQuery(partType)
+        val specialistQuery = queries.specialistQuery(partType)
         val euQuery = when (partType) {
             ShopPartType.INNER_TUBE -> queries.euTubeQuery
             ShopPartType.TIRE -> queries.euTireQuery
         }
         val region = ShopRegion.fromCountryCode(countryCode)
         val encodedGeneral = percentEncode(generalQuery)
+        val encodedSpecialist = percentEncode(specialistQuery)
         val encodedEu = percentEncode(euQuery)
 
         return buildList {
@@ -203,8 +227,8 @@ object ShoppingLinkBuilder {
                             id = "biketiresdirect",
                             name = "BikeTiresDirect",
                             subtitle = "Huge tire & tube specialist (US)",
-                            url = "https://www.biketiresdirect.com/search?kw=$encodedGeneral",
-                            queryUsed = generalQuery
+                            url = "https://www.biketiresdirect.com/search?kw2=$encodedSpecialist",
+                            queryUsed = specialistQuery
                         )
                     )
                     add(
@@ -221,8 +245,8 @@ object ShoppingLinkBuilder {
                             id = "jenson_usa",
                             name = "Jenson USA",
                             subtitle = "Wide selection of tubes & tires",
-                            url = "https://www.jensonusa.com/search?q=$encodedGeneral",
-                            queryUsed = generalQuery
+                            url = "https://www.jensonusa.com/search?q=$encodedSpecialist",
+                            queryUsed = specialistQuery
                         )
                     )
                     add(
@@ -230,8 +254,8 @@ object ShoppingLinkBuilder {
                             id = "universal_cycles",
                             name = "Universal Cycles",
                             subtitle = "Hard-to-find sizes & valve adapters",
-                            url = "https://www.universalcycles.com/search.php?q=$encodedGeneral",
-                            queryUsed = generalQuery
+                            url = "https://www.universalcycles.com/search.php?q=$encodedSpecialist",
+                            queryUsed = specialistQuery
                         )
                     )
                     add(
@@ -281,8 +305,8 @@ object ShoppingLinkBuilder {
                             id = "evans_cycles",
                             name = "Evans Cycles",
                             subtitle = "UK delivery & Click & Collect",
-                            url = "https://www.evanscycles.com/searchresults?descriptionfilter=$encodedGeneral",
-                            queryUsed = generalQuery
+                            url = "https://www.evanscycles.com/searchresults?descriptionfilter=$encodedSpecialist",
+                            queryUsed = specialistQuery
                         )
                     )
                     add(
@@ -320,8 +344,8 @@ object ShoppingLinkBuilder {
                             id = "biketiresdirect",
                             name = "BikeTiresDirect",
                             subtitle = "US tire & tube specialist",
-                            url = "https://www.biketiresdirect.com/search?kw=$encodedGeneral",
-                            queryUsed = generalQuery
+                            url = "https://www.biketiresdirect.com/search?kw2=$encodedSpecialist",
+                            queryUsed = specialistQuery
                         )
                     )
                 }
@@ -347,6 +371,37 @@ object ShoppingLinkBuilder {
             etrtoRegex.find(line)?.groupValues?.get(1)?.let { return it }
         }
         return null
+    }
+
+    private fun extractWheelFamilyToken(card: MechanicCardModel, etrto: String?): String? {
+        if (etrto != null) {
+            val parts = etrto.split('-')
+            val width = parts.getOrNull(0)?.toIntOrNull()
+            val bsd = parts.getOrNull(1)?.toIntOrNull()
+            if (bsd != null) {
+                return wheelFamilyForBsd(bsd, width)
+            }
+        }
+        val bsdFromCard = bsdRegex.find(card.secondaryLabel)?.groupValues?.get(1)?.toIntOrNull()
+            ?: bsdRegex.find(card.primaryHeadline)?.groupValues?.get(1)?.toIntOrNull()
+        if (bsdFromCard != null) {
+            return wheelFamilyForBsd(bsdFromCard, widthMm = null)
+        }
+        return null
+    }
+
+    private fun wheelFamilyForBsd(bsdMm: Int, widthMm: Int?): String = when (bsdMm) {
+        622 -> if (widthMm != null && widthMm >= 48) "29" else "700"
+        630 -> "27"
+        635 -> "28"
+        584 -> if (widthMm != null && widthMm < 44) "650b" else "27.5"
+        571 -> if (widthMm != null && widthMm >= 40) "26" else "650c"
+        590, 597, 559 -> "26"
+        540, 520, 507 -> "24"
+        451, 406 -> "20"
+        349, 305 -> "16"
+        203 -> "12"
+        else -> "$bsdMm"
     }
 
     internal fun percentEncode(input: String): String {

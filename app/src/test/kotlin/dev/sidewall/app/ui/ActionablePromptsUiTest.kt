@@ -335,8 +335,7 @@ class ActionablePromptsUiTest {
         composeRule.waitForIdle()
 
         assertEquals(1, openedUrls.size)
-        assertTrue(openedUrls.first().startsWith("https://www.biketiresdirect.com/search?kw="))
-        assertTrue(openedUrls.first().contains("37-622"))
-        assertTrue(openedUrls.first().contains("tire"))
+        assertTrue(openedUrls.first().startsWith("https://www.biketiresdirect.com/search?kw2="))
+        assertTrue(openedUrls.first().contains("700+tire"))
     }
 }
