@@ -205,4 +205,68 @@ class GarageYamlCodecTest {
             GarageYamlCodec.decode("version: 99\nbikes: []\n")
         }
     }
+
+    @Test
+    fun `builds backup import preview with per-bike summaries existing matches and selective filtering`() {
+        val yaml = """
+            version: 1
+            bikes:
+              - name: Commuter
+                wheelsets:
+                  - position: both
+                    tire: 37-622
+                    rim_mm: 622
+                    valve: presta
+              - name: Cargo Bike
+                wheelsets:
+                  - position: front
+                    rim_mm: 406
+                    inner_rim_width_mm: 25
+                    valve: schrader
+                  - position: rear
+                    tire: 55-559
+                    rim_mm: 559
+                    valve: schrader
+              - name: Frame Only
+                wheelsets: []
+        """.trimIndent()
+
+        val existing = listOf(
+            BikeProfile(
+                id = "b-existing",
+                name = "  commuter ",
+                wheels = emptyList(),
+                createdAtEpochMs = 1L,
+                updatedAtEpochMs = 1L
+            )
+        )
+
+        val preview = GarageYamlCodec.previewImport(yaml, existing, sourceLabel = "backup.yaml")
+        assertEquals(3, preview.totalBikes)
+        assertEquals(3, preview.totalWheels)
+        assertEquals(1, preview.existingMatchesCount)
+        assertEquals("3 bikes · 3 wheelsets", preview.summaryHeadline())
+        assertEquals("backup.yaml", preview.sourceLabel)
+
+        val commuter = preview.items[0]
+        assertTrue(commuter.alreadyInGarage)
+        assertEquals(1, commuter.wheelCount)
+        assertEquals("37-622", commuter.sizeSummary)
+
+        val cargo = preview.items[1]
+        assertFalse(cargo.alreadyInGarage)
+        assertEquals(2, cargo.wheelCount)
+        assertEquals("406 mm rim, 55-559", cargo.sizeSummary)
+
+        val frameOnly = preview.items[2]
+        assertFalse(frameOnly.alreadyInGarage)
+        assertEquals(0, frameOnly.wheelCount)
+        assertEquals("No wheels saved", frameOnly.sizeSummary)
+
+        val selected = preview.selectedBikes(setOf(1))
+        assertEquals(1, selected.size)
+        assertEquals("Cargo Bike", selected.single().name)
+        assertTrue(preview.selectedBikes(emptySet()).isEmpty())
+    }
 }
+

@@ -18,10 +18,64 @@ data class YamlImportResult(
     val schemaVersion: Int? = null
 )
 
+data class BackupBikePreview(
+    val bike: ImportedBike,
+    val wheelCount: Int,
+    val sizeSummary: String,
+    val alreadyInGarage: Boolean
+)
+
+data class GarageBackupPreview(
+    val items: List<BackupBikePreview>,
+    val warnings: List<String> = emptyList(),
+    val sourceLabel: String? = null
+) {
+    val totalBikes: Int get() = items.size
+    val totalWheels: Int get() = items.sumOf { it.wheelCount }
+    val existingMatchesCount: Int get() = items.count { it.alreadyInGarage }
+
+    fun summaryHeadline(): String {
+        val bikeWord = if (totalBikes == 1) "1 bike" else "$totalBikes bikes"
+        val wheelWord = if (totalWheels == 1) "1 wheelset" else "$totalWheels wheelsets"
+        return "$bikeWord · $wheelWord"
+    }
+
+    fun selectedBikes(selectedIndices: Set<Int>): List<ImportedBike> =
+        items.mapIndexedNotNull { index, item ->
+            if (index in selectedIndices) item.bike else null
+        }
+}
+
 object GarageYamlCodec {
 
     const val SCHEMA_VERSION = 1
     const val MAX_IMPORT_CHARS = 512 * 1024
+
+    fun previewImport(
+        yamlText: String,
+        existingBikes: List<BikeProfile>,
+        sourceLabel: String? = null
+    ): GarageBackupPreview {
+        val decoded = decodeDetailed(yamlText)
+        val items = decoded.bikes.mapNotNull { bike ->
+            val cleanName = bike.name.trim()
+            if (cleanName.isEmpty()) return@mapNotNull null
+            val sizes = bike.wheels.map { w ->
+                w.etrtoCode ?: "${w.bsdMm} mm rim"
+            }.distinct()
+            BackupBikePreview(
+                bike = bike,
+                wheelCount = bike.wheels.size,
+                sizeSummary = if (sizes.isEmpty()) "No wheels saved" else sizes.joinToString(", "),
+                alreadyInGarage = GarageNaming.findBikeByName(existingBikes, cleanName) != null
+            )
+        }
+        return GarageBackupPreview(
+            items = items,
+            warnings = decoded.warnings,
+            sourceLabel = sourceLabel
+        )
+    }
 
     fun encode(bikes: List<BikeProfile>): String {
         val sb = StringBuilder()

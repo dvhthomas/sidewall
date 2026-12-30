@@ -108,6 +108,7 @@ data class SidewallUiState(
     val activeMechanicWheelId: String? = null,
     val mechanicPhotos: List<MechanicPhotoItem> = emptyList(),
     val pendingShareIntent: Intent? = null,
+    val pendingBackupPreview: dev.sidewall.core.GarageBackupPreview? = null,
     val statusToast: String? = null,
     val errorMessage: String? = null
 )
@@ -136,6 +137,7 @@ class SidewallViewModel(application: Application) : AndroidViewModel(application
     private var pendingValveCaptureFile: File? = null
     private var pendingValveCaptureBikeId: String? = null
     private val liveFrameBusy = AtomicBoolean(false)
+    private val liveScanTracker = dev.sidewall.core.LiveScanTracker(interpreter)
 
     init {
         viewModelScope.launch(Dispatchers.IO) {
@@ -275,11 +277,20 @@ class SidewallViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun startRimStickerCapture() {
-        _uiState.update { it.copy(capturingRimSticker = true, showGarage = false, errorMessage = null) }
+        liveScanTracker.reset()
+        _uiState.update {
+            it.copy(
+                capturingRimSticker = true,
+                showGarage = false,
+                errorMessage = null,
+                liveScanHint = LiveScanHint.Idle
+            )
+        }
     }
 
     fun cancelRimStickerCapture() {
-        _uiState.update { it.copy(capturingRimSticker = false) }
+        liveScanTracker.reset()
+        _uiState.update { it.copy(capturingRimSticker = false, liveScanHint = LiveScanHint.Idle) }
     }
 
     fun updateDraftValveAndStem(
@@ -553,6 +564,7 @@ class SidewallViewModel(application: Application) : AndroidViewModel(application
     fun clearResult() {
         scanJob?.cancel()
         scanJob = null
+        liveScanTracker.reset()
         originalCaptureJpegBytes = null
         originalValveJpegBytes = null
         _uiState.update {
@@ -596,6 +608,11 @@ class SidewallViewModel(application: Application) : AndroidViewModel(application
             frameBitmap.recycle()
             return
         }
+        val target = if (_uiState.value.capturingRimSticker) {
+            dev.sidewall.core.ScanTarget.RIM_STICKER
+        } else {
+            dev.sidewall.core.ScanTarget.TIRE_OR_RIM
+        }
         viewModelScope.launch {
             try {
                 val hint = withContext(Dispatchers.Default) {
@@ -603,7 +620,7 @@ class SidewallViewModel(application: Application) : AndroidViewModel(application
                         val strip = ImageEnhancer.cropSidewallStrip(frameBitmap, heightFraction = 0.42f)
                         val rawText = coordinator.quickReader.quickReadStrip(strip)
                         if (strip !== frameBitmap) strip.recycle()
-                        dev.sidewall.core.LiveScanEvaluator.evaluate(rawText, interpreter)
+                        liveScanTracker.onFrame(rawText, target)
                     } finally {
                         frameBitmap.recycle()
                     }
@@ -627,11 +644,14 @@ class SidewallViewModel(application: Application) : AndroidViewModel(application
     }
 
     private fun applyScannedRimSticker(rim: RimAnalysis, innerWidthMm: Int?) {
+        liveScanTracker.reset()
         val current = _uiState.value
         val bikeId = current.activeMechanicBikeId
         val wheelId = current.activeMechanicWheelId
         if (bikeId != null && wheelId != null && innerWidthMm != null) {
-            _uiState.update { it.copy(capturingRimSticker = false, isScanning = false) }
+            _uiState.update {
+                it.copy(capturingRimSticker = false, isScanning = false, liveScanHint = LiveScanHint.Idle)
+            }
             updateWheelRim(bikeId, wheelId, innerWidthMm, current.activeMechanicCard?.rimDepthMm)
             return
         }
@@ -640,12 +660,13 @@ class SidewallViewModel(application: Application) : AndroidViewModel(application
             val nextState = state.copy(
                 capturingRimSticker = false,
                 isScanning = false,
+                liveScanHint = LiveScanHint.Idle,
                 rimAnalysis = if (rim.hasRimSize) rim else state.rimAnalysis,
                 selectedRimInnerWidthMm = nextInner,
                 statusToast = if (innerWidthMm != null) {
                     "Read rim width: $innerWidthMm mm"
                 } else {
-                    "Couldn't read a rim width — you can type it instead"
+                    dev.sidewall.core.LiveScanEvaluator.rimCaptureMissMessage(rim.rawInput, interpreter)
                 }
             )
             val nextCard = if (nextState.activeMechanicCard != null && nextState.activeMechanicBikeId == null) {
@@ -1574,10 +1595,15 @@ class SidewallViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun importGarageYamlFromUri(uri: Uri) {
-        launchGuarded("Could not import bikes") {
-            val text = withContext(Dispatchers.IO) {
+        launchGuarded("Could not read backup") {
+            val (text, fileName) = withContext(Dispatchers.IO) {
                 val resolver = getApplication<Application>().contentResolver
-                resolver.openInputStream(uri)?.use { input ->
+                val displayName = runCatching {
+                    resolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+                        if (c.moveToFirst()) c.getString(0) else null
+                    }
+                }.getOrNull() ?: uri.lastPathSegment
+                val content = resolver.openInputStream(uri)?.use { input ->
                     val maxBytes = dev.sidewall.core.GarageYamlCodec.MAX_IMPORT_CHARS
                     val buffer = ByteArray(maxBytes + 1)
                     var offset = 0
@@ -1589,23 +1615,45 @@ class SidewallViewModel(application: Application) : AndroidViewModel(application
                     if (offset > maxBytes) error("File is larger than 512 KB.")
                     String(buffer, 0, offset, Charsets.UTF_8)
                 } ?: error("Could not read selected file")
+                content to displayName
             }
-            importGarageYamlText(text)
+            importGarageYamlText(text, sourceLabel = fileName)
         }
     }
 
-    fun importGarageYamlText(yamlText: String) {
+    fun importGarageYamlText(yamlText: String, sourceLabel: String? = null) {
+        launchGuarded("Could not read backup") {
+            val existingBikes = _uiState.value.bikes
+            val preview = withContext(Dispatchers.Default) {
+                dev.sidewall.core.GarageYamlCodec.previewImport(yamlText, existingBikes, sourceLabel)
+            }
+            if (preview.items.isEmpty()) error("No bikes found in that backup.")
+            _uiState.update { it.copy(pendingBackupPreview = preview, errorMessage = null) }
+        }
+    }
+
+    fun confirmBackupImport(selectedIndices: Set<Int>) {
+        val preview = _uiState.value.pendingBackupPreview ?: return
+        val selected = preview.selectedBikes(selectedIndices)
+        if (selected.isEmpty()) return
         launchGuarded("Could not import bikes") {
-            val (importedCount, warningCount) = withContext(Dispatchers.IO) {
-                val parsed = dev.sidewall.core.GarageYamlCodec.decodeDetailed(yamlText)
-                if (parsed.bikes.isEmpty()) error("No bikes found in that backup.")
-                val count = garageRepo.importBikes(parsed.bikes)
-                count to parsed.warnings.size
+            val importedCount = withContext(Dispatchers.IO) {
+                garageRepo.importBikes(selected)
             }
             refreshBikes()
+            val warningCount = preview.warnings.size
             val suffix = if (warningCount > 0) " ($warningCount minor line(s) skipped)" else ""
-            _uiState.update { it.copy(statusToast = "Imported $importedCount bike(s)$suffix") }
+            _uiState.update {
+                it.copy(
+                    pendingBackupPreview = null,
+                    statusToast = "Imported $importedCount bike(s)$suffix"
+                )
+            }
         }
+    }
+
+    fun dismissBackupPreview() {
+        _uiState.update { it.copy(pendingBackupPreview = null) }
     }
 
     fun downloadGeminiNano() {

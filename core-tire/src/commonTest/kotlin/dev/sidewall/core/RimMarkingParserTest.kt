@@ -84,4 +84,24 @@ class RimMarkingParserTest {
         assertTrue(rareRim.tubeRecommendations.isNotEmpty())
         assertTrue(rareRim.hasRimSize)
     }
+
+    @Test
+    fun `parses width-first rim stamps like Ryde 29C x 622 without matching tire ETRTO`() {
+        val ryde = RimMarkingParser.analyze("RYDE\n29C x 622")
+        val rydeRim = assertNotNull(ryde.rimSpec)
+        assertEquals(622, rydeRim.beadSeatDiameterMm)
+        assertEquals(29, rydeRim.innerRimWidthMm)
+        assertEquals("C", rydeRim.rimProfileSuffix)
+        assertEquals("622×29C", rydeRim.etrtoRimCode)
+
+        val tcRim = assertNotNull(RimMarkingParser.analyze("21TC × 584").rimSpec)
+        assertEquals(584, tcRim.beadSeatDiameterMm)
+        assertEquals(21, tcRim.innerRimWidthMm)
+        assertEquals("TC", tcRim.rimProfileSuffix)
+
+        // Tire ETRTO (no C/TC/TSS profile suffix, hyphenated) must never match as a rim
+        assertNull(RimMarkingParser.analyze("29-622").rimSpec)
+        assertNull(RimMarkingParser.analyze("50-622 SCHWALBE MARATHON").rimSpec)
+    }
 }
+

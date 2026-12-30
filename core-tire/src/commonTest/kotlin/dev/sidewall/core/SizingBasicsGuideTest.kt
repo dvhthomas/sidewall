@@ -35,10 +35,16 @@ class SizingBasicsGuideTest {
     }
 
     @Test
-    fun `links to Sheldon Brown tire sizing reference article`() {
+    fun `links to Sheldon Brown tire sizing reference article and official ISO 5775 standards`() {
         val article = SizingBasicsGuide.sourceArticle
         assertTrue(article.url.startsWith("https://www.sheldonbrown.com/tire-sizing"))
         assertTrue(article.author.contains("Sheldon Brown"))
+
+        val standards = SizingBasicsGuide.officialStandards
+        assertTrue(standards.size == 2)
+        assertTrue(standards.any { it.title.contains("ISO 5775-1") && it.url == "https://www.iso.org/standard/80740.html" })
+        assertTrue(standards.any { it.title.contains("ISO 5775-2") && it.url == "https://www.iso.org/standard/79924.html" })
+        assertTrue(standards.all { it.author.contains("ISO") && it.description.isNotBlank() })
     }
 
     @Test

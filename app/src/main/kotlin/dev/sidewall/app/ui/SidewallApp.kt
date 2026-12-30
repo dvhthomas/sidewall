@@ -139,14 +139,23 @@ fun SidewallApp(viewModel: SidewallViewModel = viewModel()) {
                 BackupRestoreScreen(
                     bikeCount = state.bikes.size,
                     statusToast = state.statusToast,
-                    onBack = { showBackupRestore = false },
-                    onGoHome = goHome,
+                    pendingBackupPreview = state.pendingBackupPreview,
+                    onBack = {
+                        viewModel.dismissBackupPreview()
+                        showBackupRestore = false
+                    },
+                    onGoHome = {
+                        viewModel.dismissBackupPreview()
+                        goHome()
+                    },
                     onExportFile = { yamlSaveLauncher.launch("sidewall-bikes.yaml") },
                     onShareText = { viewModel.shareGarageYaml() },
                     onImportFile = {
                         yamlImportLauncher.launch(arrayOf("text/*", "application/x-yaml", "application/yaml", "*/*"))
                     },
-                    onImportText = { viewModel.importGarageYamlText(it) }
+                    onImportText = { viewModel.importGarageYamlText(it) },
+                    onConfirmImport = { viewModel.confirmBackupImport(it) },
+                    onDismissImportPreview = { viewModel.dismissBackupPreview() }
                 )
             }
 
@@ -192,6 +201,7 @@ fun SidewallApp(viewModel: SidewallViewModel = viewModel()) {
                     selectedEngine = state.selectedEngine,
                     isScanning = state.isScanning,
                     liveScanHint = state.liveScanHint,
+                    scanTarget = dev.sidewall.core.ScanTarget.RIM_STICKER,
                     errorMessage = state.errorMessage,
                     sampleCount = state.sampleFixtures.size,
                     bikeCount = state.bikes.size,

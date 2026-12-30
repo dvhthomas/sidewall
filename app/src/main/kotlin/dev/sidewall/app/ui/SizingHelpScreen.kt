@@ -333,7 +333,7 @@ private fun SizingBasicsContent(initialTopicId: String? = null) {
                         )
                         Spacer(Modifier.width(8.dp))
                         Text(
-                            text = "Key Reference Article",
+                            text = "References & Official Standards",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold
                         )
@@ -360,8 +360,41 @@ private fun SizingBasicsContent(initialTopicId: String? = null) {
                         Spacer(Modifier.width(8.dp))
                         Text("Open Article in Browser")
                     }
+
+                    androidx.compose.material3.HorizontalDivider(
+                        modifier = Modifier.padding(vertical = 4.dp),
+                        color = MaterialTheme.colorScheme.outlineVariant
+                    )
+
+                    SizingBasicsGuide.officialStandards.forEach { standard ->
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(
+                                text = standard.title,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                text = standard.description,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            androidx.compose.material3.OutlinedButton(
+                                onClick = { runCatching { uriHandler.openUri(standard.url) } },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                Text("View on iso.org")
+                            }
+                        }
+                    }
+
                     Text(
-                        text = "Opens in your phone's browser when online. Sidewall itself stays 100% offline.",
+                        text = "Links open in your phone's browser when online. Sidewall itself stays 100% offline.",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

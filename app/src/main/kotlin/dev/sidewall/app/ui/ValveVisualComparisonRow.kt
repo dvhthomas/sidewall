@@ -297,12 +297,8 @@ fun ValvePickerSheet(
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
                 Text(
-                    text = if (hasCapableVlm) {
-                        "Or snap a valve photo to detect on-device"
-                    } else {
-                        "Not sure? Save a valve photo for the bike shop"
-                    },
-                    style = MaterialTheme.typography.labelLarge,
+                    text = dev.sidewall.core.ValveClassificationParser.valvePhotoGuidance(hasCapableVlm),
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
 

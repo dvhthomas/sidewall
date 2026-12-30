@@ -103,12 +103,8 @@ import dev.sidewall.app.ai.ReaderEngine
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicLong
 
-internal fun cameraTip(torchOn: Boolean): String =
-    if (torchOn) {
-        "Tilt slightly so light rakes sideways across raised text"
-    } else {
-        "Line up tire text · Tap to focus · Flash helps on black rubber"
-    }
+internal fun cameraTip(scanTarget: dev.sidewall.core.ScanTarget, torchOn: Boolean): String =
+    dev.sidewall.core.LiveScanHintFormatter.cameraTip(scanTarget, torchOn)
 
 internal val RAIL_WIDTH = 96.dp
 

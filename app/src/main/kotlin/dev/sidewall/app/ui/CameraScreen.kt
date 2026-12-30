@@ -1,6 +1,8 @@
 package dev.sidewall.app.ui
 
 import dev.sidewall.core.LiveScanHint
+import dev.sidewall.core.LiveScanHintFormatter
+import dev.sidewall.core.ScanTarget
 
 import android.Manifest
 import android.content.pm.PackageManager
@@ -110,6 +112,7 @@ fun CameraScreen(
     selectedEngine: ReaderEngine,
     isScanning: Boolean,
     liveScanHint: LiveScanHint,
+    scanTarget: ScanTarget = ScanTarget.TIRE_OR_RIM,
     errorMessage: String?,
     sampleCount: Int,
     bikeCount: Int,
@@ -202,6 +205,8 @@ fun CameraScreen(
 
     val reticleColor = when (liveScanHint) {
         is LiveScanHint.SizeLocked -> Color(0xFF7CE89B)
+        is LiveScanHint.WrongTargetSize -> Color(0xFFFFC857)
+        is LiveScanHint.NonSizeBikeText, LiveScanHint.NoSizeInFrame -> Color(0xFFFFD180)
         LiveScanHint.TextSpotted -> Color(0xFF9BD4F5)
         LiveScanHint.Idle -> Color(0xDDFFFFFF)
     }
@@ -424,6 +429,7 @@ fun CameraScreen(
                     modifier = Modifier.fillMaxWidth(),
                     contentAlignment = Alignment.Center
                 ) {
+                    val pillLabel = LiveScanHintFormatter.pillText(liveScanHint, scanTarget)
                     when (liveScanHint) {
                         is LiveScanHint.SizeLocked -> {
                             Surface(
@@ -444,7 +450,7 @@ fun CameraScreen(
                                     )
                                     Spacer(Modifier.width(6.dp))
                                     Text(
-                                        text = "Spotted ${liveScanHint.displayLabel} — tap to open",
+                                        text = pillLabel.orEmpty(),
                                         color = Color.White,
                                         style = MaterialTheme.typography.labelLarge,
                                         fontWeight = FontWeight.Bold,
@@ -455,15 +461,53 @@ fun CameraScreen(
                             }
                         }
 
+                        is LiveScanHint.WrongTargetSize -> {
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = Color(0xEE4A3312)
+                            ) {
+                                Text(
+                                    text = pillLabel.orEmpty(),
+                                    color = Color(0xFFFFE5B4),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    textAlign = TextAlign.Center,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                )
+                            }
+                        }
+
+                        is LiveScanHint.NonSizeBikeText, LiveScanHint.NoSizeInFrame -> {
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = Color(0xDD3D2E14)
+                            ) {
+                                Text(
+                                    text = pillLabel.orEmpty(),
+                                    color = Color(0xFFFFE9C2),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    textAlign = TextAlign.Center,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                )
+                            }
+                        }
+
                         LiveScanHint.TextSpotted -> {
                             Surface(
                                 shape = RoundedCornerShape(14.dp),
                                 color = Color(0xDD173142)
                             ) {
                                 Text(
-                                    text = "Text spotted — hold steady",
+                                    text = pillLabel.orEmpty(),
                                     color = Color(0xFFD2F0FF),
                                     style = MaterialTheme.typography.labelMedium,
+                                    textAlign = TextAlign.Center,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                                 )
                             }
@@ -515,7 +559,7 @@ fun CameraScreen(
                     .padding(horizontal = 16.dp, vertical = 8.dp)
             ) {
                 Text(
-                    text = cameraTip(torchOn),
+                    text = cameraTip(scanTarget, torchOn),
                     color = Color(0xFFE0E4EC),
                     style = MaterialTheme.typography.bodySmall,
                     maxLines = 2,
@@ -586,7 +630,7 @@ fun CameraScreen(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
-                    text = cameraTip(torchOn),
+                    text = cameraTip(scanTarget, torchOn),
                     color = Color(0xFFE0E4EC),
                     style = MaterialTheme.typography.bodySmall,
                     textAlign = TextAlign.Center

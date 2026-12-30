@@ -43,6 +43,21 @@ object SizingBasicsGuide {
         description = "The classic, plain-English reference on ISO/ETRTO numbers, traditional wheel sizes, and rim-to-tire width compatibility."
     )
 
+    val officialStandards: List<ReferenceArticle> = listOf(
+        ReferenceArticle(
+            title = "ISO 5775-1:2023 — Bicycle tyres (Part 1)",
+            author = "ISO (International Organization for Standardization)",
+            url = "https://www.iso.org/standard/80740.html",
+            description = "Official international standard defining bicycle tire size designations (e.g. 37-622) and dimensions."
+        ),
+        ReferenceArticle(
+            title = "ISO 5775-2:2021 — Bicycle rims (Part 2)",
+            author = "ISO (International Organization for Standardization)",
+            url = "https://www.iso.org/standard/79924.html",
+            description = "Official international standard defining bicycle rim dimensions, bead seat diameters, and rim markings (e.g. 622×21C)."
+        )
+    )
+
     val valveStemLengthTiers: List<ValveStemLengthTier> = listOf(
         ValveStemLengthTier(
             rimHeightLabel = "Standard rim (under 30 mm / ~1 in)",

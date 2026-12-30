@@ -2,6 +2,11 @@
 
 Human-friendly summary of what changed in each release. This file is the single source of truth for GitHub Releases, Google Play "What's New", and the in-app **Settings → About → What's New** screen.
 
+## v0.9.27 — 2026-12-30
+- **Smarter camera hints & rim-sticker scanning**: Removed the misleading "hold steady" prompt when clear text doesn't contain a size—the viewfinder now tells you when it spots bike/rim text without a size or a tire size instead of a rim width, lets you tap the shutter anytime, shows rim-specific framing tips, and now reads width-first rim stickers like `29C × 622` (common on Ryde rims).
+- **Backup & Restore review picker**: After selecting a backup file or pasting backup text, Sidewall now shows a summary of the bikes, wheelsets, sizes, and existing garage matches so you can restore all bikes or pick just the ones you want.
+- **Valve-width scale guidance & official ISO 5775 links**: On phones with on-device vision AI (Gemini Nano or a local model), the Valve step now explains how a side-on photo uses the valve stem's standard width as a scale bar to estimate rim height and stem length. **Sizing Basics** also now links directly to the official **ISO 5775-1** (tires) and **ISO 5775-2** (rims) standards.
+
 ## v0.9.26 — 2026-12-30
 - **Fixed Shop Online search links**: Fixed BikeTiresDirect's search URL (`?kw2=`) so it no longer lands on "No Results Found", simplified strict bike-shop queries (BikeTiresDirect, Jenson USA, Universal Cycles, Evans Cycles) so they return real matching tubes and tires instead of zero results, and made EU store searches brand-agnostic using ETRTO + valve type instead of locking to a single brand.
 

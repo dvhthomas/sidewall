@@ -1,0 +1,29 @@
+{
+  "description": "EXIF-stripped, downscaled close-up valve & rim-profile photos for on-device VLM valve-type and rim-depth evaluation.",
+  "fixtures": [
+    {
+      "id": "schrader_threaded_with_brake_pad",
+      "file": "schrader_threaded_with_brake_pad.jpg",
+      "expectedValveType": "SCHRADER",
+      "expectedRimDepthTier": "STANDARD",
+      "visualAnchors": ["schrader_stem_8mm", "rim_brake_pad"],
+      "notes": "Threaded metal Schrader valve (~7.7-8mm diameter) on a shallow box-section rim with a rim brake pad adjacent."
+    },
+    {
+      "id": "schrader_threaded_shallow_rim",
+      "file": "schrader_threaded_shallow_rim.jpg",
+      "expectedValveType": "SCHRADER",
+      "expectedRimDepthTier": "STANDARD",
+      "visualAnchors": ["schrader_stem_8mm"],
+      "notes": "Threaded metal Schrader valve (~7.7-8mm diameter) on a shallow box-section rim (~2x valve width tall)."
+    },
+    {
+      "id": "schrader_rubber_double_wall_rim",
+      "file": "schrader_rubber_double_wall_rim.jpg",
+      "expectedValveType": "SCHRADER",
+      "expectedRimDepthTier": "STANDARD",
+      "visualAnchors": ["schrader_stem_8mm"],
+      "notes": "Rubber-base Schrader valve (~8mm base) on a standard double-wall rim (~2.5-3x valve width tall)."
+    }
+  ]
+}

@@ -63,9 +63,19 @@ object ModelImportRules {
     }
 }
 
+enum class ScanTarget {
+    /** Main scanner: accepts either a tire sidewall size or a rim ETRTO stamp. */
+    TIRE_OR_RIM,
+    /** Dedicated rim-sticker capture: only accepts a rim ETRTO stamp (e.g. 622×21C). */
+    RIM_STICKER
+}
+
 sealed interface LiveScanHint {
     data object Idle : LiveScanHint
     data object TextSpotted : LiveScanHint
+    data object NoSizeInFrame : LiveScanHint
+    data class NonSizeBikeText(val target: ScanTarget) : LiveScanHint
+    data class WrongTargetSize(val detectedLabel: String, val target: ScanTarget) : LiveScanHint
     data class SizeLocked(val displayLabel: String, val rawText: String) : LiveScanHint
 }
 
@@ -74,18 +84,130 @@ sealed interface LiveScanHint {
  * platform-agnostic viewfinder lock hint.
  */
 object LiveScanEvaluator {
+    const val STEADY_NO_SIZE_FRAMES: Int = 2
+
+    private val bikeContextRegex = Regex(
+        """(?i)\b(?:psi|bar|kpa|tpi|erd|alloy|6061|7005|6106|double\s+wall|tubeless|tlr|tle|tcs|ust|disc|brake|rotation|direction|max\s+load|spoke|valve|clincher|hookless|folding|nylon|kevlar|puncture|safety|instructions|schwalbe|marathon|almotion|continental|grand\s+prix|maxxis|michelin|vittoria|pirelli|panaracer|kenda|wtb|bontrager|specialized|ryde|andra|mavic|dt\s+swiss|alexrims|stan'?s|hunt|zipp|enve|sunringle|velocity|weinmann|rigida|rodi|shimano|campagnolo)\b"""
+    )
+
+    fun isBikeRelatedNonSizeText(rawText: String): Boolean =
+        rawText.isNotBlank() && bikeContextRegex.containsMatchIn(rawText)
+
     fun evaluate(
         rawText: String,
+        target: ScanTarget = ScanTarget.TIRE_OR_RIM,
+        consecutiveNonSizeFrames: Int = 0,
         interpreter: TireTextInterpreter = HeuristicTireTextInterpreter()
     ): LiveScanHint {
         if (rawText.isBlank()) return LiveScanHint.Idle
+        if (target == ScanTarget.RIM_STICKER) {
+            val rim = RimMarkingParser.analyze(rawText).rimSpec
+            if (rim != null) return LiveScanHint.SizeLocked(rim.etrtoRimCode, rawText)
+            val tire = interpreter.interpret(rawText).primaryTire
+            if (tire != null) return LiveScanHint.WrongTargetSize(tire.etrtoCode, ScanTarget.RIM_STICKER)
+            return when {
+                isBikeRelatedNonSizeText(rawText) -> LiveScanHint.NonSizeBikeText(ScanTarget.RIM_STICKER)
+                consecutiveNonSizeFrames >= STEADY_NO_SIZE_FRAMES -> LiveScanHint.NoSizeInFrame
+                else -> LiveScanHint.TextSpotted
+            }
+        }
         val resolved = RimMarkingParser.resolveTireOrRim(interpreter.interpret(rawText), rawText)
         val tire = resolved.analysis.primaryTire
         val rim = resolved.rim?.rimSpec
         return when {
             tire != null -> LiveScanHint.SizeLocked(tire.etrtoCode, rawText)
             rim != null -> LiveScanHint.SizeLocked(rim.etrtoRimCode, rawText)
+            isBikeRelatedNonSizeText(rawText) -> LiveScanHint.NonSizeBikeText(ScanTarget.TIRE_OR_RIM)
+            consecutiveNonSizeFrames >= STEADY_NO_SIZE_FRAMES -> LiveScanHint.NoSizeInFrame
             else -> LiveScanHint.TextSpotted
+        }
+    }
+
+    /** Plain-English feedback when a shutter or gallery rim-sticker scan finds no rim width. */
+    fun rimCaptureMissMessage(
+        rawText: String,
+        interpreter: TireTextInterpreter = HeuristicTireTextInterpreter()
+    ): String {
+        val tire = interpreter.interpret(rawText).primaryTire
+        return when {
+            tire != null ->
+                "That looks like a tire size (${tire.etrtoCode}), not a rim width — aim at the rim sticker (e.g. 622×21) or type it"
+            isBikeRelatedNonSizeText(rawText) ->
+                "Found bike/rim text, but no rim size (like 622×21) — try another sticker or type it"
+            else ->
+                "Couldn't read a rim width — you can type it instead"
+        }
+    }
+}
+
+/**
+ * Tracks consecutive live-preview frames without a matching size so the viewfinder can
+ * guide the rider to pan/rotate or tap the shutter instead of repeating a static prompt.
+ */
+class LiveScanTracker(
+    private val interpreter: TireTextInterpreter = HeuristicTireTextInterpreter()
+) {
+    private var consecutiveNonSizeFrames: Int = 0
+    private var lastTarget: ScanTarget? = null
+
+    fun reset() {
+        consecutiveNonSizeFrames = 0
+        lastTarget = null
+    }
+
+    fun onFrame(rawText: String, target: ScanTarget): LiveScanHint {
+        if (lastTarget != target) {
+            consecutiveNonSizeFrames = 0
+            lastTarget = target
+        }
+        val hint = LiveScanEvaluator.evaluate(
+            rawText = rawText,
+            target = target,
+            consecutiveNonSizeFrames = consecutiveNonSizeFrames,
+            interpreter = interpreter
+        )
+        consecutiveNonSizeFrames = when (hint) {
+            LiveScanHint.Idle, is LiveScanHint.SizeLocked -> 0
+            else -> consecutiveNonSizeFrames + 1
+        }
+        return hint
+    }
+}
+
+/** Platform-agnostic viewfinder pill and tip copy shared by Android and iOS. */
+object LiveScanHintFormatter {
+    fun pillText(hint: LiveScanHint, target: ScanTarget): String? = when (hint) {
+        LiveScanHint.Idle -> null
+        is LiveScanHint.SizeLocked -> when (target) {
+            ScanTarget.RIM_STICKER -> "Spotted rim ${hint.displayLabel} — tap to use"
+            ScanTarget.TIRE_OR_RIM -> "Spotted ${hint.displayLabel} — tap to open"
+        }
+        is LiveScanHint.WrongTargetSize ->
+            "Looks like a tire size (${hint.detectedLabel}), not a rim width — aim at rim sticker"
+        is LiveScanHint.NonSizeBikeText -> when (hint.target) {
+            ScanTarget.RIM_STICKER -> "Bike/rim text, no rim size — look for e.g. 622×21 or tap shutter"
+            ScanTarget.TIRE_OR_RIM -> "Bike/tire text, no size here — rotate wheel or tap shutter"
+        }
+        LiveScanHint.NoSizeInFrame -> when (target) {
+            ScanTarget.RIM_STICKER -> "No rim size here — pan along rim or tap shutter"
+            ScanTarget.TIRE_OR_RIM -> "No size found here — rotate tire or tap shutter"
+        }
+        LiveScanHint.TextSpotted -> when (target) {
+            ScanTarget.RIM_STICKER -> "Text spotted — no rim size yet (or tap shutter)"
+            ScanTarget.TIRE_OR_RIM -> "Text spotted — no size yet (or tap shutter)"
+        }
+    }
+
+    fun cameraTip(target: ScanTarget, torchOn: Boolean): String = when (target) {
+        ScanTarget.RIM_STICKER -> if (torchOn) {
+            "Angle light slightly to avoid glare on shiny rim stickers"
+        } else {
+            "Line up rim sticker (e.g. 622×21) · Tap to focus · Tap shutter anytime"
+        }
+        ScanTarget.TIRE_OR_RIM -> if (torchOn) {
+            "Tilt slightly so light rakes sideways across raised text"
+        } else {
+            "Line up tire text · Tap to focus · Flash helps on black rubber"
         }
     }
 }
@@ -212,15 +334,26 @@ data class ValveClassificationResult(
 object ValveClassificationParser {
 
     const val CLASSIFY_VALVE_PROMPT: String = """
-You are looking at a close-up photo of a bicycle wheel valve stem.
+You are looking at a close-up side-on photo of a bicycle wheel valve stem against the rim.
 Identify ONLY:
-1. VALVE: one of PRESTA (skinny 6mm metal stem with tiny tip nut), SCHRADER (thick 8mm rubber/metal stem like a car tire), DUNLOP (woods valve with collar nut near the top), or UNKNOWN.
-2. RIM: optional rough rim height visible behind the valve — STANDARD (shallow ~20-25mm), DEEP (medium-tall ~35-45mm), VERY_TALL (deep aero ~55mm+), or UNKNOWN.
+1. VALVE: one of PRESTA (skinny 6mm metal stem with tiny tip nut), SCHRADER (thick ~8mm rubber or threaded metal stem like a car tire), DUNLOP (woods valve with collar nut near the top), or UNKNOWN.
+2. RIM: rough rim height (from tire bead to spoke bed) behind the valve. Use the valve stem's standardized diameter (~8mm for Schrader, 6mm for Presta) as a scale bar rather than stem length:
+   - STANDARD (shallow ~15-30mm, roughly 2-4 valve widths tall)
+   - DEEP (medium-tall ~35-48mm, roughly 5-7 valve widths tall)
+   - VERY_TALL (deep aero ~55mm+, 8+ valve widths tall)
+   - UNKNOWN (if the rim profile is not clearly visible)
 
 Reply in exactly two short lines:
 VALVE: <PRESTA|SCHRADER|DUNLOP|UNKNOWN>
 RIM: <STANDARD|DEEP|VERY_TALL|UNKNOWN>
 """
+
+    /** Plain-English valve photo framing tip, gated on whether this phone has a capable on-device VLM. */
+    fun valvePhotoGuidance(hasCapableVlm: Boolean): String = if (hasCapableVlm) {
+        "Your phone can spot the valve type and estimate rim height / stem length from a side-on photo — include the rim behind the valve (its stem width acts as a scale)."
+    } else {
+        "Not sure? Save a close-up photo of the valve and rim to show the bike shop."
+    }
 
     fun parse(rawOutput: String): ValveClassificationResult {
         val upper = rawOutput.uppercase()
