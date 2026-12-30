@@ -1,27 +1,52 @@
+import org.gradle.testing.jacoco.tasks.JacocoCoverageVerification
+import org.gradle.testing.jacoco.tasks.JacocoReport
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
-    alias(libs.plugins.kotlin.jvm)
+    alias(libs.plugins.kotlin.multiplatform)
     alias(libs.plugins.kotlin.serialization)
     jacoco
 }
 
-java {
-    sourceCompatibility = JavaVersion.VERSION_17
-    targetCompatibility = JavaVersion.VERSION_17
-}
-
 kotlin {
+    jvm {
+        compilerOptions {
+            jvmTarget.set(JvmTarget.JVM_17)
+        }
+    }
+
+    listOf(
+        iosArm64(),
+        iosSimulatorArm64(),
+        iosX64()
+    ).forEach { iosTarget ->
+        iosTarget.binaries.framework {
+            baseName = "SidewallCore"
+            isStatic = true
+        }
+    }
+
     compilerOptions {
-        jvmTarget.set(JvmTarget.JVM_17)
         allWarningsAsErrors.set(true)
     }
-}
 
-dependencies {
-    implementation(libs.kotlinx.serialization.json)
-    testImplementation(libs.kotlin.test)
-    testImplementation(libs.junit)
+    sourceSets {
+        commonMain {
+            dependencies {
+                implementation(libs.kotlinx.serialization.json)
+            }
+        }
+        commonTest {
+            dependencies {
+                implementation(libs.kotlin.test)
+            }
+        }
+        jvmTest {
+            dependencies {
+                implementation(libs.junit)
+            }
+        }
+    }
 }
 
 jacoco {
@@ -33,29 +58,37 @@ val jacocoExcludes = listOf(
     "**/*\$Companion*"
 )
 
-tasks.test {
-    finalizedBy(tasks.jacocoTestReport)
-}
+val jvmTestTask = tasks.named<Test>("jvmTest")
 
-tasks.jacocoTestReport {
-    dependsOn(tasks.test)
+val jacocoJvmTestReport = tasks.register<JacocoReport>("jacocoTestReport") {
+    dependsOn(jvmTestTask)
+    executionData.setFrom(layout.buildDirectory.file("jacoco/jvmTest.exec"))
+    sourceDirectories.setFrom(files("src/commonMain/kotlin", "src/jvmMain/kotlin"))
     classDirectories.setFrom(
-        files(classDirectories.files.map {
-            fileTree(it) { exclude(jacocoExcludes) }
-        })
+        files(layout.buildDirectory.dir("classes/kotlin/jvm/main")).asFileTree.matching {
+            exclude(jacocoExcludes)
+        }
     )
     reports {
         xml.required.set(true)
+        xml.outputLocation.set(layout.buildDirectory.file("reports/jacoco/test/jacocoTestReport.xml"))
         html.required.set(true)
+        html.outputLocation.set(layout.buildDirectory.dir("reports/jacoco/test/html"))
     }
 }
 
-tasks.jacocoTestCoverageVerification {
-    dependsOn(tasks.jacocoTestReport)
+jvmTestTask.configure {
+    finalizedBy(jacocoJvmTestReport)
+}
+
+val jacocoJvmCoverageVerification = tasks.register<JacocoCoverageVerification>("jacocoTestCoverageVerification") {
+    dependsOn(jacocoJvmTestReport)
+    executionData.setFrom(layout.buildDirectory.file("jacoco/jvmTest.exec"))
+    sourceDirectories.setFrom(files("src/commonMain/kotlin", "src/jvmMain/kotlin"))
     classDirectories.setFrom(
-        files(classDirectories.files.map {
-            fileTree(it) { exclude(jacocoExcludes) }
-        })
+        files(layout.buildDirectory.dir("classes/kotlin/jvm/main")).asFileTree.matching {
+            exclude(jacocoExcludes)
+        }
     )
     violationRules {
         rule {
@@ -73,6 +106,6 @@ tasks.jacocoTestCoverageVerification {
     }
 }
 
-tasks.check {
-    dependsOn(tasks.jacocoTestCoverageVerification)
+tasks.named("check") {
+    dependsOn(jacocoJvmCoverageVerification)
 }

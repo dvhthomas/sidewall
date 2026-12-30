@@ -72,7 +72,7 @@ class RimMarkingParserTest {
     }
 
     @Test
-    fun `maps narrow, gravel, plus, and fat internal rim widths to ETRTO tire ranges`() {
+    fun `maps narrow gravel plus and fat internal rim widths to ETRTO tire ranges`() {
         assertEquals(18..25, RimMarkingParser.analyze("622x13C").rimSpec?.recommendedTireWidthRangeMm)
         assertEquals(38..66, RimMarkingParser.analyze("622x23C").rimSpec?.recommendedTireWidthRangeMm)
         assertEquals(52..80, RimMarkingParser.analyze("584x30C").rimSpec?.recommendedTireWidthRangeMm)

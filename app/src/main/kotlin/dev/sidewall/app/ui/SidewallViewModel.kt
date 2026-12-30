@@ -1,5 +1,7 @@
 package dev.sidewall.app.ui
 
+import dev.sidewall.core.LiveScanHint
+
 import android.app.Application
 import android.content.Context
 import android.content.Intent
@@ -64,12 +66,6 @@ data class FixtureBenchmarkRow(
     val latencyMs: Long,
     val engineUsed: ReaderEngine
 )
-
-sealed interface LiveScanHint {
-    data object Idle : LiveScanHint
-    data object TextSpotted : LiveScanHint
-    data class SizeLocked(val displayLabel: String, val rawText: String) : LiveScanHint
-}
 
 data class SidewallUiState(
     val selectedEngine: ReaderEngine = ReaderEngine.AUTO,
@@ -440,18 +436,7 @@ class SidewallViewModel(application: Application) : AndroidViewModel(application
                         val strip = ImageEnhancer.cropSidewallStrip(frameBitmap, heightFraction = 0.42f)
                         val rawText = coordinator.quickReader.quickReadStrip(strip)
                         if (strip !== frameBitmap) strip.recycle()
-                        if (rawText.isBlank()) {
-                            LiveScanHint.Idle
-                        } else {
-                            val (analysis, rimAnalysis) = resolveTireOrRim(interpreter.interpret(rawText), rawText)
-                            val tire = analysis.primaryTire
-                            val rim = rimAnalysis?.rimSpec
-                            when {
-                                tire != null -> LiveScanHint.SizeLocked(tire.etrtoCode, rawText)
-                                rim != null -> LiveScanHint.SizeLocked(rim.etrtoRimCode, rawText)
-                                else -> LiveScanHint.TextSpotted
-                            }
-                        }
+                        dev.sidewall.core.LiveScanEvaluator.evaluate(rawText, interpreter)
                     } finally {
                         frameBitmap.recycle()
                     }
@@ -789,20 +774,12 @@ class SidewallViewModel(application: Application) : AndroidViewModel(application
 
     fun openMechanicFromCurrentResult() {
         val state = _uiState.value
-        val valve = state.selectedValveType
-        val sys = state.preferredMeasurementSystem
-        val card = when {
-            state.analysis?.hasTireSize == true -> {
-                MechanicCardFormatter.fromSidewallAnalysis(state.analysis, valveType = valve, preferredSystem = sys)
-            }
-            state.rimAnalysis?.hasRimSize == true -> {
-                MechanicCardFormatter.fromRimAnalysis(state.rimAnalysis, valveType = valve)
-            }
-            state.analysis != null -> {
-                MechanicCardFormatter.fromSidewallAnalysis(state.analysis, valveType = valve, preferredSystem = sys)
-            }
-            else -> return
-        }
+        val card = dev.sidewall.core.ScanResultMapper.toMechanicCard(
+            analysis = state.analysis,
+            rimAnalysis = state.rimAnalysis,
+            valveType = state.selectedValveType,
+            preferredSystem = state.preferredMeasurementSystem
+        ) ?: return
         val photos = buildList {
             state.capturedBitmap?.let { bmp ->
                 add(MechanicPhotoItem(label = if (state.rimAnalysis?.hasRimSize == true) "Wheel Rim" else "Tire Sidewall", bitmap = bmp))
@@ -827,7 +804,7 @@ class SidewallViewModel(application: Application) : AndroidViewModel(application
             wheel = wheel,
             preferredSystem = _uiState.value.preferredMeasurementSystem
         )
-        val wheelKey = wheel.id.ifBlank { "${wheel.position.name}_${wheel.sourceMarking}" }
+        val wheelKey = dev.sidewall.core.GarageStateEngine.wheelKey(wheel)
         viewModelScope.launch {
             val photos = withContext(Dispatchers.IO) {
                 bike.photos.mapNotNull { photo ->
@@ -856,31 +833,13 @@ class SidewallViewModel(application: Application) : AndroidViewModel(application
         addAsSeparateSet: Boolean = false
     ) {
         val state = _uiState.value
-        val tire = state.analysis?.primaryTire
-        val rim = state.rimAnalysis?.rimSpec
-        val wheel = when {
-            tire != null -> WheelSpecRecord(
-                label = wheelLabel.trim(),
-                position = position,
-                etrtoWidthMm = tire.widthMm,
-                bsdMm = tire.bsdMm,
-                widthConfirmed = !tire.isEstimatedWidth,
-                sourceMarking = tire.sourceMarking,
-                valveType = valve,
-                pressureSummary = MechanicCardFormatter.formatPressure(state.analysis.pressure)
-            )
-            rim != null -> WheelSpecRecord(
-                label = wheelLabel.trim(),
-                position = position,
-                etrtoWidthMm = null,
-                bsdMm = rim.beadSeatDiameterMm,
-                innerRimWidthMm = rim.innerRimWidthMm,
-                widthConfirmed = false,
-                sourceMarking = rim.sourceMarking,
-                valveType = valve
-            )
-            else -> return
-        }
+        val wheel = dev.sidewall.core.ScanResultMapper.toWheelSpec(
+            analysis = state.analysis,
+            rimAnalysis = state.rimAnalysis,
+            position = position,
+            valveType = valve,
+            wheelLabel = wheelLabel
+        ) ?: return
 
         val bitmap = state.capturedBitmap
         val valveBitmap = state.valveBitmap
@@ -1301,14 +1260,7 @@ class SidewallViewModel(application: Application) : AndroidViewModel(application
                     val outcome = coordinator.scan(raw, enhanced, engine)
                     val tire = outcome.analysis.primaryTire
                     val actualIso = tire?.etrtoCode
-                    val passed = if (fixture.expectedIsoBsdMm == null) {
-                        tire == null
-                    } else {
-                        tire != null &&
-                            tire.bsdMm == fixture.expectedIsoBsdMm &&
-                            (fixture.expectedIsoWidthMm == null ||
-                                kotlin.math.abs(tire.widthMm - fixture.expectedIsoWidthMm!!) <= 3)
-                    }
+                    val passed = dev.sidewall.core.FixtureBenchmarkEvaluator.matches(fixture, outcome.analysis)
                     rows += FixtureBenchmarkRow(
                         fixture = fixture,
                         passed = passed,

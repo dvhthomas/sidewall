@@ -86,12 +86,9 @@ class GeminiNanoReader : SidewallReader {
                 }
             )
             val elapsed = SystemClock.elapsedRealtime() - start
-            val text = response.candidates.firstOrNull()?.text.orEmpty().trim()
-            val sanitized = if (text.contains("NO_SIZE_VISIBLE", ignoreCase = true)) {
-                text.replace("NO_SIZE_VISIBLE", "", ignoreCase = true).trim()
-            } else {
-                text
-            }
+            val sanitized = dev.sidewall.core.SidewallPrompts.sanitizeModelOutput(
+                response.candidates.firstOrNull()?.text.orEmpty()
+            )
             ReadResult(
                 rawText = sanitized,
                 engineUsed = engine,

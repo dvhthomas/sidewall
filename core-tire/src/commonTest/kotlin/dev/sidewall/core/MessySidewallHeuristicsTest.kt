@@ -29,7 +29,7 @@ class MessySidewallHeuristicsTest {
     }
 
     @Test
-    fun `parses messy bike-slang, hyphenated fractions, and missing-x formats`() {
+    fun `parses messy bike-slang hyphenated fractions and missing-x formats`() {
         val cases = listOf(
             "700c 28mm" to Pair(28, 622),
             "700C x 38" to Pair(38, 622),

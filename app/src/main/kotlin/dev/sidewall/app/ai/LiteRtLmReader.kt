@@ -94,7 +94,7 @@ class LiteRtLmReader(private val appContext: Context) : SidewallReader {
             }
 
             val elapsed = SystemClock.elapsedRealtime() - start
-            val sanitized = reply.replace("NO_SIZE_VISIBLE", "", ignoreCase = true).trim()
+            val sanitized = dev.sidewall.core.SidewallPrompts.sanitizeModelOutput(reply)
             ReadResult(
                 rawText = sanitized,
                 engineUsed = engine,

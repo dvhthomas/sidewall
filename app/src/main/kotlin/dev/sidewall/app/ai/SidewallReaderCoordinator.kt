@@ -65,9 +65,7 @@ class SidewallReaderCoordinator(
         if (nanoStatus.availability == EngineAvailability.AVAILABLE) {
             val vlmResult = runCatching { geminiNano.read(rawBitmap, enhancedBitmap) }.getOrNull()
             if (vlmResult != null) {
-                val combinedText = listOf(vlmResult.rawText, ocrResult.rawText)
-                    .filter { it.isNotBlank() }
-                    .joinToString("\n")
+                val combinedText = dev.sidewall.core.SidewallPrompts.mergeTranscripts(vlmResult.rawText, ocrResult.rawText)
                 return ReadResult(
                     rawText = combinedText,
                     engineUsed = ReaderEngine.GEMINI_NANO,
@@ -81,9 +79,7 @@ class SidewallReaderCoordinator(
         if (litertStatus.availability == EngineAvailability.AVAILABLE && !ocrAnalysis.hasTireSize) {
             val vlmResult = runCatching { liteRtLm.read(rawBitmap, enhancedBitmap) }.getOrNull()
             if (vlmResult != null) {
-                val combinedText = listOf(vlmResult.rawText, ocrResult.rawText)
-                    .filter { it.isNotBlank() }
-                    .joinToString("\n")
+                val combinedText = dev.sidewall.core.SidewallPrompts.mergeTranscripts(vlmResult.rawText, ocrResult.rawText)
                 return ReadResult(
                     rawText = combinedText,
                     engineUsed = ReaderEngine.LITERT_LM,

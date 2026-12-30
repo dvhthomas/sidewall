@@ -7,7 +7,7 @@ import kotlin.test.assertTrue
 class SizingBasicsGuideTest {
 
     @Test
-    fun `covers tire sizing, tire width, rim bead width, and frame fork clearance`() {
+    fun `covers tire sizing tire width rim bead width and frame fork clearance`() {
         val ids = SizingBasicsGuide.topics.map { it.id }.toSet()
         assertTrue("tire-sizing-basics" in ids)
         assertTrue("tire-width" in ids)

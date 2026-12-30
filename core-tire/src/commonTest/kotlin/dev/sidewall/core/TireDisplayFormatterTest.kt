@@ -1,16 +1,16 @@
 package dev.sidewall.core
 
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlin.test.Test
 
 class TireDisplayFormatterTest {
 
     @Test
-    fun `700x35C tire exposes French, Imperial, and ISO systems and flips hero + subtitle cleanly`() {
+    fun `700x35C tire exposes French Imperial and ISO systems and flips hero + subtitle cleanly`() {
         val analysis = SidewallParser.analyze("CONTINENTAL 35-622 700x35C 50-85 PSI")
         val tire = requireNotNull(analysis.primaryTire)
 
@@ -22,21 +22,21 @@ class TireDisplayFormatterTest {
         val french = TireDisplayFormatter.formatTireDisplay(tire, MeasurementSystem.FRENCH, analysis.parsedMarkings)
         assertEquals(MeasurementSystem.FRENCH, french.activeSystem)
         assertEquals("700×35C", french.primaryLabel)
-        assertTrue("Expected ISO in subtitle: ${french.secondaryLabel}", french.secondaryLabel.contains("35-622"))
-        assertTrue("Expected Imperial in subtitle: ${french.secondaryLabel}", french.secondaryLabel.contains("28 × 1.4\""))
+        assertTrue(french.secondaryLabel.contains("35-622"), "Expected ISO in subtitle: ${french.secondaryLabel}")
+        assertTrue(french.secondaryLabel.contains("28 × 1.4\""), "Expected Imperial in subtitle: ${french.secondaryLabel}")
         assertEquals(listOf("35-622", "700×35C"), french.capturedMarkings)
 
         val imperial = TireDisplayFormatter.formatTireDisplay(tire, MeasurementSystem.IMPERIAL, analysis.parsedMarkings)
         assertEquals(MeasurementSystem.IMPERIAL, imperial.activeSystem)
         assertEquals("28 × 1.4\"", imperial.primaryLabel)
-        assertTrue("Expected French in subtitle: ${imperial.secondaryLabel}", imperial.secondaryLabel.contains("700×35C"))
-        assertTrue("Expected ISO in subtitle: ${imperial.secondaryLabel}", imperial.secondaryLabel.contains("35-622"))
+        assertTrue(imperial.secondaryLabel.contains("700×35C"), "Expected French in subtitle: ${imperial.secondaryLabel}")
+        assertTrue(imperial.secondaryLabel.contains("35-622"), "Expected ISO in subtitle: ${imperial.secondaryLabel}")
 
         val iso = TireDisplayFormatter.formatTireDisplay(tire, MeasurementSystem.ISO, analysis.parsedMarkings)
         assertEquals(MeasurementSystem.ISO, iso.activeSystem)
         assertEquals("35-622", iso.primaryLabel)
-        assertTrue("Expected French in subtitle: ${iso.secondaryLabel}", iso.secondaryLabel.contains("700×35C"))
-        assertTrue("Expected Imperial in subtitle: ${iso.secondaryLabel}", iso.secondaryLabel.contains("28 × 1.4\""))
+        assertTrue(iso.secondaryLabel.contains("700×35C"), "Expected French in subtitle: ${iso.secondaryLabel}")
+        assertTrue(iso.secondaryLabel.contains("28 × 1.4\""), "Expected Imperial in subtitle: ${iso.secondaryLabel}")
     }
 
     @Test
@@ -67,11 +67,11 @@ class TireDisplayFormatterTest {
 
         val imperial = TireDisplayFormatter.formatTireDisplay(tire, MeasurementSystem.IMPERIAL)
         assertEquals("29 × 2.25\"", imperial.primaryLabel)
-        assertFalse("Hero headline should not contain parenthetical prose", imperial.primaryLabel.contains("("))
+        assertFalse(imperial.primaryLabel.contains("("), "Hero headline should not contain parenthetical prose")
     }
 
     @Test
-    fun `tube recommendation flips cleanly across French, Imperial, and ISO`() {
+    fun `tube recommendation flips cleanly across French Imperial and ISO`() {
         val analysis = SidewallParser.analyze("35-622 700x35C")
         val tire = requireNotNull(analysis.primaryTire)
         val topTube = analysis.tubeRecommendations.first()
@@ -126,7 +126,7 @@ class TireDisplayFormatterTest {
     }
 
     @Test
-    fun `compactImperialLabel handles 650B, Schwinn, EA3, 700D, and fallback BSDs`() {
+    fun `compactImperialLabel handles 650B Schwinn EA3 700D and fallback BSDs`() {
         val cases = listOf(
             "47-584" to "27.5 × 1.85\"",
             "47-571" to "26 × 1¾\"",
@@ -139,12 +139,12 @@ class TireDisplayFormatterTest {
         )
         for ((input, expected) in cases) {
             val tire = requireNotNull(SidewallParser.analyze(input).primaryTire) { "Failed for $input" }
-            assertEquals("Mismatch for $input", expected, TireDisplayFormatter.compactImperialLabel(tire))
+            assertEquals(expected, TireDisplayFormatter.compactImperialLabel(tire), "Mismatch for $input")
         }
     }
 
     @Test
-    fun `formatTubeLabel covers French, Imperial, and ISO branches across rim families`() {
+    fun `formatTubeLabel covers French Imperial and ISO branches across rim families`() {
         val mtb29 = requireNotNull(SidewallParser.analyze("54-622").primaryTire)
         val tube29 = InnerTubeMatcher.match(mtb29).first()
         assertEquals("700 × 45–54c", TireDisplayFormatter.formatTubeLabel(tube29, mtb29, MeasurementSystem.FRENCH))
@@ -169,7 +169,7 @@ class TireDisplayFormatterTest {
     }
 
     @Test
-    fun `formatPressure handles min-only, max-only, and empty pressure ratings`() {
+    fun `formatPressure handles min-only max-only and empty pressure ratings`() {
         val maxOnlyPsi = PressureRating(minPsi = null, maxPsi = 65, minBar = null, maxBar = null, rawText = "MAX 65 PSI")
         assertEquals("Max 65 PSI", TireDisplayFormatter.formatPressure(maxOnlyPsi, MeasurementSystem.IMPERIAL))
         assertEquals("Max 4.5 BAR", TireDisplayFormatter.formatPressure(maxOnlyPsi, MeasurementSystem.ISO))
@@ -224,7 +224,7 @@ class TireDisplayFormatterTest {
         )
         val isoCard = MechanicCardFormatter.fromBikeWheel(bikeWithPressure, bikeWithPressure.wheels.single(), MeasurementSystem.ISO)
         assertEquals("37-590", isoCard.primaryHeadline)
-        assertTrue("Expected ETRTO tube label: ${isoCard.tubeBoxLabels}", isoCard.tubeBoxLabels.first().startsWith("ETRTO "))
+        assertTrue(isoCard.tubeBoxLabels.first().startsWith("ETRTO "), "Expected ETRTO tube label: ${isoCard.tubeBoxLabels}")
         assertEquals("3.4–4.8 BAR", isoCard.pressureLabel)
 
         val isoFromScan = MechanicCardFormatter.fromSidewallAnalysis(

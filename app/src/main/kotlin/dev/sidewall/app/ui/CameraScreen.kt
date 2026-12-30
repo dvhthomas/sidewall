@@ -1,5 +1,7 @@
 package dev.sidewall.app.ui
 
+import dev.sidewall.core.LiveScanHint
+
 import android.Manifest
 import android.content.pm.PackageManager
 import android.content.res.Configuration

@@ -168,11 +168,10 @@ fun SidewallApp(viewModel: SidewallViewModel = viewModel()) {
 
             mechanicCard != null -> {
                 val savedBike = state.activeMechanicBikeId?.let { id -> state.bikes.firstOrNull { it.id == id } }
-                val savedWheel = savedBike?.wheels?.firstOrNull { wheel ->
-                    val key = wheel.id.ifBlank { "${wheel.position.name}_${wheel.sourceMarking}" }
-                    key == state.activeMechanicWheelId || wheel.id == state.activeMechanicWheelId
-                }
                 val savedWheelId = state.activeMechanicWheelId
+                val savedWheel = if (savedBike != null && savedWheelId != null) {
+                    dev.sidewall.core.GarageStateEngine.findWheel(savedBike, savedWheelId)
+                } else null
                 ShowMechanicScreen(
                     card = mechanicCard,
                     photos = state.mechanicPhotos,
@@ -237,7 +236,7 @@ fun SidewallApp(viewModel: SidewallViewModel = viewModel()) {
                     onRenameBike = { newName -> viewModel.renameBike(selectedBike.id, newName) },
                     onUpdateFrameClearance = { gapMm -> viewModel.updateFrameClearance(selectedBike.id, gapMm) },
                     onUpdateWheelValve = { wheel, valve ->
-                        val wheelKey = wheel.id.ifBlank { "${wheel.position.name}_${wheel.sourceMarking}" }
+                        val wheelKey = dev.sidewall.core.GarageStateEngine.wheelKey(wheel)
                         viewModel.updateWheelValve(selectedBike.id, wheelKey, valve)
                     },
                     onSnapValvePhoto = {
@@ -294,7 +293,7 @@ fun SidewallApp(viewModel: SidewallViewModel = viewModel()) {
                         onRenameWheel = { bike, wheelId, newLabel -> viewModel.renameWheel(bike.id, wheelId, newLabel) },
                         onDeleteWheel = { bike, wheelId -> viewModel.deleteWheel(bike.id, wheelId) },
                         onUpdateWheelValve = { bike, wheel, valve ->
-                            val wheelKey = wheel.id.ifBlank { "${wheel.position.name}_${wheel.sourceMarking}" }
+                            val wheelKey = dev.sidewall.core.GarageStateEngine.wheelKey(wheel)
                             viewModel.updateWheelValve(bike.id, wheelKey, valve)
                         }
                     )

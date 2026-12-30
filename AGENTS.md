@@ -1,11 +1,11 @@
 # Sidewall — Agent Entry Point
 
-Kotlin Android bike tire sidewall reader (100% on-device) with a pure-Kotlin KMP-ready `:core-tire` engine.
+Kotlin Android bike tire sidewall reader (100% on-device) with a Kotlin Multiplatform (`jvm` + iOS `SidewallCore.framework`) `:core-tire` engine.
 
 **Context rule:** Do NOT preload files below. Read **only** the doc for your current phase or role. (Paths are plain backticks—never `@`-imported.)
 
 ## Hard Invariants (Never Violate)
-- `:core-tire` stays pure Kotlin (0 `android.*` / `androidx.*` imports; all tire/tube math lives here).
+- **KMP-first `:core-tire` (`commonMain`/`commonTest` for Android + iPhone)**: 0 `android.*` / `androidx.*` imports anywhere in `:core-tire`; 0 `java.*` / `javax.*` / `org.junit.*` imports in `commonMain`/`commonTest`; no commas in backticked `commonTest` function names (Kotlin/Native iOS constraint). All platform-agnostic logic (tire/tube/rim math, formatting, garage state transitions, pixel processing, EXIF stripping, VLM prompts/sanitization, scan/benchmark evaluation, validation rules) MUST live in `:core-tire` `commonMain`—never trapped in `:app`. Keep `:app` to thin Android adapters (CameraX, ML Kit/AICore/LiteRT-LM, `File`/`FileProvider`, Share Sheet, Compose UI).
 - `:app` stays 100% offline (0 `android.permission.INTERNET`, no cloud calls, no `.litertlm` weights in APK).
 - Red-before-green TDD; `:core-tire` JaCoCo ≥ 85% line / ≥ 75% branch; 0 Android Lint errors.
 - Outsider reviewers (`tester`, `security`, `architect`, `designer`) run in **clean-room blind sessions** (zero Builder history, fed only a sanitized packet). Never claim clean-room if single-session—mark `DEGRADED`.

@@ -25,7 +25,7 @@ class ReviewFindingsRegressionTest {
     }
 
     @Test
-    fun `modern ISO 5775 rim suffixes TC, TSS, and mm parse cleanly`() {
+    fun `modern ISO 5775 rim suffixes TC TSS and mm parse cleanly`() {
         assertEquals(21, RimMarkingParser.analyze("622x21TC").rimSpec?.innerRimWidthMm)
         assertEquals(25, RimMarkingParser.analyze("622x25TSS").rimSpec?.innerRimWidthMm)
         assertEquals(19, RimMarkingParser.analyze("622x19mm").rimSpec?.innerRimWidthMm)
@@ -106,7 +106,7 @@ class ReviewFindingsRegressionTest {
     }
 
     @Test
-    fun `recovers lowercase b, uppercase Q, and l or I OCR confusions in decimal and fractional sizes`() {
+    fun `recovers lowercase b uppercase Q and l or I OCR confusions in decimal and fractional sizes`() {
         assertEquals(Pair(47, 559), SidewallParser.analyze("47-55Q").primaryTire?.let { it.widthMm to it.bsdMm })
         assertEquals(Pair(82, 559), SidewallParser.analyze("b2-559").primaryTire?.let { it.widthMm to it.bsdMm })
         assertEquals(559, SidewallParser.analyze("26 x l.75").primaryTire?.bsdMm)

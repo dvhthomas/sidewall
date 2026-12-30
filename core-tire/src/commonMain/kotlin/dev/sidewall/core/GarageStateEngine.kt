@@ -1,0 +1,347 @@
+package dev.sidewall.core
+
+import kotlinx.serialization.json.Json
+
+data class GarageMutationResult(
+    val snapshot: BikeGarageSnapshot,
+    val bike: BikeProfile
+)
+
+data class GarageDeleteResult(
+    val snapshot: BikeGarageSnapshot,
+    val deletedBike: BikeProfile
+)
+
+data class GarageImportResult(
+    val snapshot: BikeGarageSnapshot,
+    val importedCount: Int
+)
+
+/**
+ * Pure-Kotlin (KMP) state engine for local bike garage mutations, wheel merging,
+ * snapshot JSON serialization, and photo filename safety.
+ *
+ * Platform repositories (Android `File` / iOS `FileManager`) only supply atomic disk persistence,
+ * wall-clock epoch milliseconds, and UUID strings.
+ */
+object GarageStateEngine {
+
+    const val MIN_CONFIRMED_WIDTH_MM: Int = 18
+    const val MAX_CONFIRMED_WIDTH_MM: Int = 150
+
+    private val snapshotJson = Json {
+        prettyPrint = true
+        ignoreUnknownKeys = true
+        encodeDefaults = true
+    }
+
+    fun encodeSnapshot(snapshot: BikeGarageSnapshot): String =
+        snapshotJson.encodeToString(BikeGarageSnapshot.serializer(), snapshot)
+
+    fun decodeSnapshot(jsonText: String): BikeGarageSnapshot =
+        snapshotJson.decodeFromString(BikeGarageSnapshot.serializer(), jsonText)
+
+    fun listBikesSorted(snapshot: BikeGarageSnapshot): List<BikeProfile> =
+        snapshot.bikes.sortedByDescending { it.updatedAtEpochMs }
+
+    fun wheelKey(wheel: WheelSpecRecord): String =
+        wheel.id.ifBlank { "${wheel.position.name}_${wheel.sourceMarking}" }
+
+    fun findWheel(bike: BikeProfile, wheelId: String): WheelSpecRecord? =
+        bike.wheels.firstOrNull { w -> wheelKey(w) == wheelId || w.id == wheelId }
+
+    fun isSafeRelativePhotoFileName(name: String): Boolean =
+        name.isNotBlank() && !name.contains('/') && !name.contains('\\') && !name.contains("..")
+
+    fun buildPhotoFileName(bikeName: String, kind: BikePhotoKind, photoId: String): String {
+        val safePrefix = GarageNaming.sanitizeFileComponent(bikeName)
+        val kindSlug = kind.name.lowercase()
+        return "${safePrefix}_${kindSlug}_${photoId.take(8)}.jpg"
+    }
+
+    fun mergeWheel(
+        existing: List<WheelSpecRecord>,
+        incoming: WheelSpecRecord,
+        addAsSeparateSet: Boolean
+    ): List<WheelSpecRecord> {
+        if (addAsSeparateSet) {
+            return existing + incoming
+        }
+        val incomingGroup = incoming.label.trim().lowercase()
+        val otherGroups = existing.filter { it.label.trim().lowercase() != incomingGroup }
+        val sameGroup = existing.filter { it.label.trim().lowercase() == incomingGroup }
+        val mergedGroup = when (incoming.position) {
+            WheelPosition.BOTH -> listOf(incoming)
+            WheelPosition.FRONT, WheelPosition.REAR -> {
+                sameGroup.filterNot { it.position == incoming.position || it.position == WheelPosition.BOTH } + incoming
+            }
+        }
+        return otherGroups + mergedGroup
+    }
+
+    fun saveBikeWheel(
+        snapshot: BikeGarageSnapshot,
+        bikeId: String?,
+        bikeName: String,
+        wheel: WheelSpecRecord,
+        savedPhoto: BikePhotoRecord? = null,
+        notes: String = "",
+        addAsSeparateSet: Boolean = false,
+        nowEpochMs: Long,
+        idGenerator: () -> String
+    ): GarageMutationResult {
+        val trimmedName = bikeName.trim().ifEmpty { "My Bike" }
+        val existing = bikeId?.let { id -> snapshot.bikes.firstOrNull { it.id == id } }
+            ?: GarageNaming.findBikeByName(snapshot.bikes, trimmedName)
+
+        val targetId = existing?.id ?: idGenerator()
+        val normalizedIncoming = wheel.copy(
+            id = wheel.id.ifBlank { idGenerator() },
+            label = wheel.label.trim()
+        )
+        val existingWithIds = existing?.wheels.orEmpty().map { w ->
+            if (w.id.isBlank()) w.copy(id = idGenerator()) else w
+        }
+        val updatedWheels = mergeWheel(existingWithIds, normalizedIncoming, addAsSeparateSet)
+        val updatedPhotos = buildList {
+            if (existing != null) addAll(existing.photos)
+            if (savedPhoto != null) add(savedPhoto)
+        }
+
+        val updatedBike = BikeProfile(
+            id = targetId,
+            name = trimmedName,
+            notes = notes.ifBlank { existing?.notes.orEmpty() },
+            maxFrameClearanceMm = existing?.maxFrameClearanceMm,
+            wheels = updatedWheels,
+            photos = updatedPhotos,
+            createdAtEpochMs = existing?.createdAtEpochMs ?: nowEpochMs,
+            updatedAtEpochMs = nowEpochMs
+        )
+
+        val nextBikes = snapshot.bikes.filterNot { it.id == targetId } + updatedBike
+        return GarageMutationResult(snapshot.copy(bikes = nextBikes), updatedBike)
+    }
+
+    fun attachPhoto(
+        snapshot: BikeGarageSnapshot,
+        bikeId: String,
+        photo: BikePhotoRecord,
+        nowEpochMs: Long
+    ): GarageMutationResult? {
+        val existing = snapshot.bikes.firstOrNull { it.id == bikeId } ?: return null
+        val updated = existing.copy(
+            photos = existing.photos + photo,
+            updatedAtEpochMs = nowEpochMs
+        )
+        return GarageMutationResult(
+            snapshot = snapshot.copy(bikes = snapshot.bikes.map { if (it.id == bikeId) updated else it }),
+            bike = updated
+        )
+    }
+
+    fun renameBike(
+        snapshot: BikeGarageSnapshot,
+        bikeId: String,
+        newName: String,
+        nowEpochMs: Long
+    ): GarageMutationResult? {
+        val clean = newName.trim()
+        if (clean.isEmpty()) return null
+        val existing = snapshot.bikes.firstOrNull { it.id == bikeId } ?: return null
+        val updated = existing.copy(name = clean, updatedAtEpochMs = nowEpochMs)
+        return GarageMutationResult(
+            snapshot = snapshot.copy(bikes = snapshot.bikes.map { if (it.id == bikeId) updated else it }),
+            bike = updated
+        )
+    }
+
+    fun updateFrameClearance(
+        snapshot: BikeGarageSnapshot,
+        bikeId: String,
+        maxFrameClearanceMm: Int?,
+        nowEpochMs: Long
+    ): GarageMutationResult? {
+        val existing = snapshot.bikes.firstOrNull { it.id == bikeId } ?: return null
+        val normalized = TireClearanceCalculator.evaluate(maxFrameClearanceMm)?.measuredGapMm
+        val updated = existing.copy(maxFrameClearanceMm = normalized, updatedAtEpochMs = nowEpochMs)
+        return GarageMutationResult(
+            snapshot = snapshot.copy(bikes = snapshot.bikes.map { if (it.id == bikeId) updated else it }),
+            bike = updated
+        )
+    }
+
+    fun deleteBike(
+        snapshot: BikeGarageSnapshot,
+        bikeId: String
+    ): GarageDeleteResult? {
+        val target = snapshot.bikes.firstOrNull { it.id == bikeId } ?: return null
+        return GarageDeleteResult(
+            snapshot = snapshot.copy(bikes = snapshot.bikes.filterNot { it.id == bikeId }),
+            deletedBike = target
+        )
+    }
+
+    fun renameWheel(
+        snapshot: BikeGarageSnapshot,
+        bikeId: String,
+        wheelId: String,
+        newLabel: String,
+        nowEpochMs: Long,
+        idGenerator: () -> String
+    ): GarageMutationResult? = updateWheel(snapshot, bikeId, wheelId, nowEpochMs, idGenerator) { wheel ->
+        wheel.copy(label = newLabel.trim())
+    }
+
+    fun updateWheelValve(
+        snapshot: BikeGarageSnapshot,
+        bikeId: String,
+        wheelId: String,
+        valveType: ValveType,
+        nowEpochMs: Long,
+        idGenerator: () -> String
+    ): GarageMutationResult? = updateWheel(snapshot, bikeId, wheelId, nowEpochMs, idGenerator) { wheel ->
+        wheel.copy(valveType = valveType)
+    }
+
+    fun updateWheelWidth(
+        snapshot: BikeGarageSnapshot,
+        bikeId: String,
+        wheelId: String,
+        widthMm: Int,
+        nowEpochMs: Long,
+        idGenerator: () -> String
+    ): GarageMutationResult? {
+        if (widthMm !in MIN_CONFIRMED_WIDTH_MM..MAX_CONFIRMED_WIDTH_MM) return null
+        return updateWheel(snapshot, bikeId, wheelId, nowEpochMs, idGenerator) { wheel ->
+            wheel.copy(etrtoWidthMm = widthMm, widthConfirmed = true)
+        }
+    }
+
+    fun updateWheelFromRescan(
+        snapshot: BikeGarageSnapshot,
+        bikeId: String,
+        targetWheelId: String?,
+        updatedWheel: WheelSpecRecord,
+        photoId: String? = null,
+        updatedRawText: String? = null,
+        nowEpochMs: Long,
+        idGenerator: () -> String
+    ): GarageMutationResult? {
+        val existing = snapshot.bikes.firstOrNull { it.id == bikeId } ?: return null
+        val normalizedIncoming = updatedWheel.copy(
+            id = updatedWheel.id.ifBlank { idGenerator() },
+            label = updatedWheel.label.trim()
+        )
+        var replaced = false
+        val nextWheels = if (targetWheelId != null) {
+            existing.wheels.map { wheel ->
+                if (wheelKey(wheel) == targetWheelId || wheel.id == targetWheelId) {
+                    replaced = true
+                    normalizedIncoming.copy(id = wheel.id.ifBlank { normalizedIncoming.id })
+                } else {
+                    wheel
+                }
+            }.let { list -> if (replaced) list else list + normalizedIncoming }
+        } else {
+            existing.wheels + normalizedIncoming
+        }
+        val nextPhotos = if (photoId != null && updatedRawText != null) {
+            existing.photos.map { p -> if (p.id == photoId) p.copy(parsedRawText = updatedRawText) else p }
+        } else {
+            existing.photos
+        }
+        val updated = existing.copy(
+            wheels = nextWheels,
+            photos = nextPhotos,
+            updatedAtEpochMs = nowEpochMs
+        )
+        return GarageMutationResult(
+            snapshot = snapshot.copy(bikes = snapshot.bikes.map { if (it.id == bikeId) updated else it }),
+            bike = updated
+        )
+    }
+
+    fun deleteWheel(
+        snapshot: BikeGarageSnapshot,
+        bikeId: String,
+        wheelId: String,
+        nowEpochMs: Long
+    ): GarageMutationResult? {
+        val existing = snapshot.bikes.firstOrNull { it.id == bikeId } ?: return null
+        val nextWheels = existing.wheels.filterNot { wheel ->
+            wheelKey(wheel) == wheelId || wheel.id == wheelId
+        }
+        if (nextWheels.size == existing.wheels.size) return null
+        val updated = existing.copy(wheels = nextWheels, updatedAtEpochMs = nowEpochMs)
+        return GarageMutationResult(
+            snapshot = snapshot.copy(bikes = snapshot.bikes.map { if (it.id == bikeId) updated else it }),
+            bike = updated
+        )
+    }
+
+    fun importBikes(
+        snapshot: BikeGarageSnapshot,
+        imported: List<ImportedBike>,
+        nowEpochMs: Long,
+        idGenerator: () -> String
+    ): GarageImportResult {
+        if (imported.isEmpty()) return GarageImportResult(snapshot, 0)
+        var bikes = snapshot.bikes
+        var count = 0
+        for (incoming in imported) {
+            val cleanName = incoming.name.trim()
+            if (cleanName.isEmpty()) continue
+            val existing = GarageNaming.findBikeByName(bikes, cleanName)
+            var mergedWheels = existing?.wheels.orEmpty().map { w ->
+                if (w.id.isBlank()) w.copy(id = idGenerator()) else w
+            }
+            for (w in incoming.wheels) {
+                val normalized = w.copy(
+                    id = w.id.ifBlank { idGenerator() },
+                    label = w.label.trim()
+                )
+                mergedWheels = mergeWheel(mergedWheels, normalized, addAsSeparateSet = false)
+            }
+            val updated = BikeProfile(
+                id = existing?.id ?: idGenerator(),
+                name = cleanName,
+                notes = incoming.notes.ifBlank { existing?.notes.orEmpty() },
+                maxFrameClearanceMm = incoming.maxFrameClearanceMm ?: existing?.maxFrameClearanceMm,
+                wheels = mergedWheels,
+                photos = existing?.photos.orEmpty(),
+                createdAtEpochMs = existing?.createdAtEpochMs ?: nowEpochMs,
+                updatedAtEpochMs = nowEpochMs
+            )
+            bikes = bikes.filterNot { it.id == updated.id } + updated
+            count++
+        }
+        return GarageImportResult(snapshot.copy(bikes = bikes), count)
+    }
+
+    private fun updateWheel(
+        snapshot: BikeGarageSnapshot,
+        bikeId: String,
+        wheelId: String,
+        nowEpochMs: Long,
+        idGenerator: () -> String,
+        transform: (WheelSpecRecord) -> WheelSpecRecord
+    ): GarageMutationResult? {
+        val existing = snapshot.bikes.firstOrNull { it.id == bikeId } ?: return null
+        var changed = false
+        val nextWheels = existing.wheels.map { wheel ->
+            if (wheelKey(wheel) == wheelId || wheel.id == wheelId) {
+                changed = true
+                transform(wheel.copy(id = wheel.id.ifBlank { idGenerator() }))
+            } else {
+                wheel
+            }
+        }
+        if (!changed) return null
+        val updated = existing.copy(wheels = nextWheels, updatedAtEpochMs = nowEpochMs)
+        return GarageMutationResult(
+            snapshot = snapshot.copy(bikes = snapshot.bikes.map { if (it.id == bikeId) updated else it }),
+            bike = updated
+        )
+    }
+}

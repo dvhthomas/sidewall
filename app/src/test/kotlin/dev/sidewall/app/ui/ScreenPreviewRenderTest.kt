@@ -1,5 +1,7 @@
 package dev.sidewall.app.ui
 
+import dev.sidewall.core.LiveScanHint
+
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import androidx.activity.ComponentActivity

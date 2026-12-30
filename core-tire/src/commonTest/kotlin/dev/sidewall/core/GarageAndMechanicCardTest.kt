@@ -125,7 +125,7 @@ class GarageAndMechanicCardTest {
     }
 
     @Test
-    fun `handles unparsed sidewall, unparsed rim, and rim-only saved bike wheel cleanly`() {
+    fun `handles unparsed sidewall unparsed rim and rim-only saved bike wheel cleanly`() {
         val emptySidewall = MechanicCardFormatter.fromSidewallAnalysis(
             SidewallParser.analyze("CONTINENTAL MAX 80 PSI"),
             ValveType.UNKNOWN
@@ -162,7 +162,7 @@ class GarageAndMechanicCardTest {
     }
 
     @Test
-    fun `provides structured FieldGuidance tips including wet finger, other tire, and rim fallback`() {
+    fun `provides structured FieldGuidance tips including wet finger other tire and rim fallback`() {
         val tips = FieldGuidance.huntTips
         assertTrue(tips.size >= 4)
         assertTrue(tips.any { it.detail.contains("wet finger", ignoreCase = true) })

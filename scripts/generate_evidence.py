@@ -46,17 +46,21 @@ def run_git(args: list[str]) -> str:
 def check_kmp_pure_core() -> dict:
     core_src = ROOT / "core-tire" / "src"
     violations: list[str] = []
-    pattern = re.compile(r"^\s*import\s+android[x]?\.", re.MULTILINE)
+    android_pattern = re.compile(r"^\s*import\s+android[x]?\.", re.MULTILINE)
+    java_pattern = re.compile(r"^\s*import\s+(?:java[x]?|org\.junit)\.", re.MULTILINE)
     for kt in core_src.rglob("*.kt"):
         text = kt.read_text(encoding="utf-8", errors="replace")
-        if pattern.search(text):
-            violations.append(str(kt.relative_to(ROOT)))
+        rel = str(kt.relative_to(ROOT))
+        if android_pattern.search(text):
+            violations.append(f"{rel} (android/androidx import)")
+        if ("commonMain" in kt.parts or "commonTest" in kt.parts) and java_pattern.search(text):
+            violations.append(f"{rel} (java/javax/junit import in KMP common source)")
     return {
         "id": "KMP_PURE_CORE",
         "passed": len(violations) == 0,
-        "detail": "0 android.*/androidx.* imports in core-tire/"
+        "detail": "0 android.*/androidx.* imports in core-tire/ and 0 java.*/org.junit.* imports in KMP commonMain/commonTest"
         if not violations
-        else f"Forbidden Android imports in: {', '.join(violations)}",
+        else f"Forbidden platform imports in: {', '.join(violations)}",
     }
 
 
@@ -275,7 +279,9 @@ def main() -> int:
     invariants.append(fix_check)
     invariants.append(check_secrets_hygiene())
 
-    core_tests = parse_junit_dir("core-tire/build/test-results/test/TEST-*.xml")
+    core_tests = parse_junit_dir("core-tire/build/test-results/jvmTest/TEST-*.xml")
+    if core_tests["tests"] == 0:
+        core_tests = parse_junit_dir("core-tire/build/test-results/test/TEST-*.xml")
     app_tests = parse_junit_dir("app/build/test-results/testDebugUnitTest/TEST-*.xml")
     jacoco = parse_jacoco()
     lint = parse_android_lint()

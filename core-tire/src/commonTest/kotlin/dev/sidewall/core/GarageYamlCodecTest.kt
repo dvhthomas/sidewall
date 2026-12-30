@@ -10,7 +10,7 @@ import kotlin.test.assertTrue
 class GarageYamlCodecTest {
 
     @Test
-    fun `round-trips bikes, multi-wheelsets, clearance, valves, and quoted names cleanly`() {
+    fun `round-trips bikes multi-wheelsets clearance valves and quoted names cleanly`() {
         val bikes = listOf(
             BikeProfile(
                 id = "b1",
@@ -104,7 +104,7 @@ class GarageYamlCodecTest {
     }
 
     @Test
-    fun `handles BOM, CRLF, leading tabs, inline comments, and 0-space or 4-space reformatted YAML`() {
+    fun `handles BOM CRLF leading tabs inline comments and 0-space or 4-space reformatted YAML`() {
         val messyYaml = "\uFEFFversion: 1 # exported from notes\r\n" +
             "bikes:\r\n" +
             "- name: 'Mom''s #1 Commuter' # favorite\r\n" +
@@ -195,7 +195,7 @@ class GarageYamlCodecTest {
     }
 
     @Test
-    fun `rejects oversized, binary, or unsupported future version files safely`() {
+    fun `rejects oversized binary or unsupported future version files safely`() {
         val huge = "a".repeat(GarageYamlCodec.MAX_IMPORT_CHARS + 1)
         assertFailsWith<IllegalArgumentException> { GarageYamlCodec.decode(huge) }
 
