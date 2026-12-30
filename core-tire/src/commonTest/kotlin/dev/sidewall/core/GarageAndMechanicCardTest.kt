@@ -23,7 +23,7 @@ class GarageAndMechanicCardTest {
         assertTrue(card.widthConfirmed)
         assertEquals("Presta (SV)", card.valveLabel)
         assertTrue(card.tubeBoxLabels.isNotEmpty())
-        assertEquals("700x35-45c Presta valve bike inner tube", card.shoppingSearchQuery)
+        assertEquals("700x35-45c Presta valve 48mm bike inner tube", card.shoppingSearchQuery)
         assertTrue(card.shopChecklistLines.any { it.contains("37-622") })
         assertNull(card.rimSummary)
         assertNull(card.frameClearanceSummary)

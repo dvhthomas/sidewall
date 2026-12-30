@@ -117,7 +117,7 @@ object MechanicCardFormatter {
             valveType = valveType
         )
 
-        val query = buildShoppingQuery(sizeToken = primaryTube, valveType = valveType)
+        val query = buildShoppingQuery(sizeToken = primaryTube, valveType = valveType, rimDepthMm = rimDepthMm)
 
         val checklist = buildList {
             add("Bike: $title")
@@ -199,7 +199,7 @@ object MechanicCardFormatter {
             explicitWidthRange = rim.recommendedTireWidthRangeMm
         ) ?: "Rim ${rim.etrtoRimCode} supports ~${rim.recommendedTireWidthRangeMm.first}–${rim.recommendedTireWidthRangeMm.last} mm wide tires."
         val rimSearchToken = stdName.substringBefore(" ").ifBlank { "${rim.beadSeatDiameterMm}mm" }
-        val query = buildShoppingQuery(sizeToken = rimSearchToken, valveType = valveType)
+        val query = buildShoppingQuery(sizeToken = rimSearchToken, valveType = valveType, rimDepthMm = rimDepthMm)
 
         val checklist = buildList {
             add("Bike: $title")
@@ -397,10 +397,15 @@ object MechanicCardFormatter {
             .replace(Regex("\\s+"), " ")
             .trim()
 
-    private fun buildShoppingQuery(sizeToken: String?, valveType: ValveType): String =
+    private fun buildShoppingQuery(
+        sizeToken: String?,
+        valveType: ValveType,
+        rimDepthMm: Int? = null
+    ): String =
         buildList {
             sizeToken?.takeIf { it.isNotBlank() }?.let { add(it) }
             if (valveType != ValveType.UNKNOWN) add(valveType.searchTerm)
+            if (valveType == ValveType.PRESTA) add(TubeBuyingGuideBuilder.recommendedPrestaSearchStem(rimDepthMm))
             add("bike inner tube")
         }.joinToString(" ")
 }

@@ -106,11 +106,13 @@ object SizingBasicsGuide {
         SizingGuideTopic(
             id = "rim-bead-width",
             category = GuideCategory.WHEEL_RIM,
-            title = "Inside Width of Your Metal Rim",
-            summary = "A rim stamp like 622×19 means a 622 wheel with a 19 mm inside gap.",
+            title = "Tire ETRTO vs. Rim Width & Rim Depth",
+            summary = "Your tire's ETRTO (35-622) does not include rim width or rim depth—those come from the wheel rim itself.",
             points = listOf(
-                "Always measure the inside gap where the tire sits—not the wider outside edge.",
-                "Scan or type your rim stamp in Sidewall for safe replacement tire widths."
+                "Tire ETRTO (35-622) = tire width + wheel circle. It tells you which inner tube fits, not how wide or tall your rim is.",
+                "Rim ETRTO (622×19C or 622-19, stamped on the metal rim) = wheel circle + inside rim width (19 mm). Inside rim width sets what replacement tire widths fit safely.",
+                "Rim depth (height) is never in either ETRTO number—it sets your Presta valve stem length (40–48 mm standard, 60 mm deep, 80 mm very tall).",
+                "Always measure the inside gap where the tire sits—not the wider outside edge."
             )
         ),
         SizingGuideTopic(

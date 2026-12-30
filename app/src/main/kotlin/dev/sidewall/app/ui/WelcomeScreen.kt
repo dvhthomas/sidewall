@@ -1,7 +1,6 @@
 package dev.sidewall.app.ui
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -43,16 +41,11 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import kotlin.math.PI
-import kotlin.math.cos
-import kotlin.math.sin
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -106,10 +99,7 @@ fun WelcomeScreen(
             ) {
                 Spacer(Modifier.height(8.dp))
 
-                SidewallWheelEmblem(
-                    bg = palette.brandSoft,
-                    stroke = palette.brand
-                )
+                WhimsicalCruiserIllustration()
 
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -123,14 +113,14 @@ fun WelcomeScreen(
                         textAlign = TextAlign.Center
                     )
                     Text(
-                        text = "Find the right tire and inner tube.",
+                        text = "Snap your tire sidewall to find the right tube & tire in seconds.",
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center
                     )
                 }
 
-                // Compact visual 3-step strip — scannable in 2 seconds with zero walls of text
+                // Compact visual 3-step strip — colorful bike-shop step cards
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -139,6 +129,8 @@ fun WelcomeScreen(
                         icon = Icons.Rounded.CameraAlt,
                         title = "1. Scan",
                         subtitle = "Tire or rim",
+                        badgeBg = palette.tireBadgeBg,
+                        badgeInk = palette.tireBadgeInk,
                         border = cardBorder,
                         modifier = Modifier.weight(1f)
                     )
@@ -146,6 +138,8 @@ fun WelcomeScreen(
                         icon = Icons.Rounded.CheckCircle,
                         title = "2. Match",
                         subtitle = "Tube & valve",
+                        badgeBg = palette.tubeBadgeBg,
+                        badgeInk = palette.tubeBadgeInk,
                         border = cardBorder,
                         modifier = Modifier.weight(1f)
                     )
@@ -153,6 +147,8 @@ fun WelcomeScreen(
                         icon = Icons.Rounded.BookmarkAdd,
                         title = "3. Save",
                         subtitle = "Bikes & photos",
+                        badgeBg = palette.rimBadgeBg,
+                        badgeInk = palette.rimBadgeInk,
                         border = cardBorder,
                         modifier = Modifier.weight(1f)
                     )
@@ -207,11 +203,13 @@ private fun WelcomeVisualTile(
     icon: ImageVector,
     title: String,
     subtitle: String,
+    badgeBg: Color,
+    badgeInk: Color,
     border: BorderStroke,
     modifier: Modifier = Modifier
 ) {
     Card(
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = border,
         modifier = modifier
@@ -221,19 +219,19 @@ private fun WelcomeVisualTile(
                 .fillMaxWidth()
                 .padding(horizontal = 8.dp, vertical = 14.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+            verticalArrangement = Arrangement.spacedBy(5.dp)
         ) {
             Surface(
                 shape = CircleShape,
-                color = MaterialTheme.colorScheme.surfaceVariant,
-                modifier = Modifier.size(36.dp)
+                color = badgeBg,
+                modifier = Modifier.size(40.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
                         imageVector = icon,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(18.dp)
+                        tint = badgeInk,
+                        modifier = Modifier.size(20.dp)
                     )
                 }
             }
@@ -250,31 +248,6 @@ private fun WelcomeVisualTile(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center
             )
-        }
-    }
-}
-
-@Composable
-private fun SidewallWheelEmblem(bg: Color, stroke: Color) {
-    Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = bg,
-        modifier = Modifier.size(56.dp)
-    ) {
-        Canvas(modifier = Modifier.fillMaxSize().padding(10.dp)) {
-            val r = size.minDimension / 2f
-            val center = Offset(size.width / 2f, size.height / 2f)
-            drawCircle(color = stroke, radius = r * 0.92f, center = center, style = Stroke(width = r * 0.24f))
-            drawCircle(color = stroke.copy(alpha = 0.55f), radius = r * 0.60f, center = center, style = Stroke(width = r * 0.08f))
-            for (i in 0 until 8) {
-                val ang = i * (PI / 4.0)
-                val end = Offset(
-                    center.x + (cos(ang) * r * 0.60f).toFloat(),
-                    center.y + (sin(ang) * r * 0.60f).toFloat()
-                )
-                drawLine(color = stroke.copy(alpha = 0.45f), start = center, end = end, strokeWidth = r * 0.06f)
-            }
-            drawCircle(color = stroke, radius = r * 0.16f, center = center)
         }
     }
 }

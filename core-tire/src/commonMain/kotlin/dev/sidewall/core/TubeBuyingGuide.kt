@@ -130,6 +130,12 @@ object TubeBuyingGuideBuilder {
         else -> "80 mm stem + valve extender"
     }
 
+    fun recommendedPrestaSearchStem(rimDepthMm: Int?): String = when {
+        rimDepthMm == null || rimDepthMm <= 30 -> "48mm"
+        rimDepthMm <= 48 -> "60mm"
+        else -> "80mm"
+    }
+
     fun valveStemGuidance(valveType: ValveType, rimDepthMm: Int? = null): String = when (valveType) {
         ValveType.PRESTA -> when {
             rimDepthMm == null -> "40–48 mm fits most everyday rims · tall rims need 60–80 mm"

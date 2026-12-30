@@ -507,6 +507,7 @@ fun ShowMechanicScreen(
                 shape = RoundedCornerShape(18.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
+                CardAccentRibbon(color = palette.brand)
                 Column(
                     modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -597,17 +598,22 @@ fun ShowMechanicScreen(
                     }
 
                     if (guide != null) {
-                        // Crisp "Ask for / Search for" data block
+                        // Crisp "Ask for / Search for" bike-shop ticket box
                         Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                            shape = RoundedCornerShape(14.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
                             border = cardBorder,
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Column(
-                                modifier = Modifier.padding(12.dp),
-                                verticalArrangement = Arrangement.spacedBy(3.dp)
-                            ) {
+                            Box(modifier = Modifier.fillMaxWidth()) {
+                                SubtleWheelWatermark(
+                                    tint = palette.brand.copy(alpha = 0.09f),
+                                    modifier = Modifier.align(Alignment.BottomEnd)
+                                )
+                                Column(
+                                    modifier = Modifier.padding(12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                                ) {
                                 Text(
                                     text = "ASK FOR OR SEARCH ONLINE",
                                     style = MaterialTheme.typography.labelSmall,
@@ -659,6 +665,7 @@ fun ShowMechanicScreen(
                                             tint = MaterialTheme.colorScheme.primary,
                                             modifier = Modifier.size(16.dp)
                                         )
+                                        }
                                     }
                                 }
                             }

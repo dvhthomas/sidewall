@@ -222,12 +222,7 @@ fun GarageScreen(
                         verticalArrangement = Arrangement.Center,
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Icon(
-                            Icons.AutoMirrored.Rounded.DirectionsBike,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(64.dp)
-                        )
+                        WhimsicalCruiserIllustration()
                         Spacer(Modifier.height(16.dp))
                         Text(
                             text = "No bikes saved yet",
@@ -522,12 +517,8 @@ private fun BikeSearchResultCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                    Icon(
-                        Icons.AutoMirrored.Rounded.DirectionsBike,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurface
-                    )
-                    Spacer(Modifier.width(8.dp))
+                    BikeAvatarMedallion(bikeName = hit.bike.name, bikeId = hit.bike.id, size = 34.dp)
+                    Spacer(Modifier.width(10.dp))
                     Text(
                         text = hit.bike.name,
                         style = MaterialTheme.typography.titleMedium,
@@ -706,13 +697,15 @@ private fun BikeProfileCard(
     onEditWheelValve: (WheelSpecRecord) -> Unit,
     onExportSample: (BikePhotoRecord) -> Unit
 ) {
+    val accent = rememberBikeAccent(bike.name, bike.id)
     Card(
         onClick = onOpenBike,
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = Modifier.fillMaxWidth()
     ) {
+        CardAccentRibbon(color = accent.stripe)
         Column(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -723,12 +716,8 @@ private fun BikeProfileCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                    Icon(
-                        Icons.AutoMirrored.Rounded.DirectionsBike,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurface
-                    )
-                    Spacer(Modifier.width(8.dp))
+                    BikeAvatarMedallion(bikeName = bike.name, bikeId = bike.id, size = 38.dp)
+                    Spacer(Modifier.width(10.dp))
                     Text(
                         text = bike.name,
                         style = MaterialTheme.typography.titleLarge,

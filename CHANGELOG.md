@@ -2,6 +2,10 @@
 
 Human-friendly summary of what changed in each release. This file is the single source of truth for GitHub Releases, Google Play "What's New", and the in-app **Settings → About → What's New** screen.
 
+## v0.9.16 — 2026-12-30
+- **Sunlit bike-shop look & illustrations**: Refreshed the app with a warm cream-and-emerald palette, a rolling illustrated cruiser bike on the welcome screen, color-coded bike medallions in **My Bikes**, and bike-shop ticket accents on the **Inner Tube** card.
+- **Presta stem length in online search & ETRTO help**: **Search Online** now includes Presta stem length (`48mm`, `60mm`, or `80mm`), and **Sizing Basics** clarifies tire ETRTO vs. rim width vs. rim depth.
+
 ## v0.9.15 — 2026-12-30
 - **Honest Wheel Rim & Frame Clearance cards**: Removed guessed replacement tire widths on single-tire scans—scanning one tire now fills only your tire and inferred inner tube, leaving **Wheel Rim** and **Frame Clearance** cleanly empty until you measure or add them.
 - **Automatic Presta stem length & richer bike model**: Add your wheel's optional inside rim width or rim height (depth) to see compatible tire widths and automatically pick `40–48 mm`, `60 mm`, or `80 mm` Presta stems; each wheelset now supports multiple tires while sharing your bike's single frame clearance.
