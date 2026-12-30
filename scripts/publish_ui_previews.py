@@ -14,14 +14,15 @@ PREVIEW_DIR = ROOT / "app" / "build" / "reports" / "ui-previews"
 COMMITTED_DIR = ROOT / "docs" / "previews"
 
 SCREENS = [
-    ("01-camera-portrait.png", "Camera (Portrait)", "Live viewfinder with green size-lock pill"),
-    ("02-camera-landscape.png", "Camera (Landscape)", "96dp right rail with blue text-spotted pill"),
-    ("03-result-confirmed.png", "Result (Tire 37-622)", "Separated Tire, Inner Tube & Wheel Rim sections"),
-    ("04-result-best-guess.png", "Result (Best Guess 52-SS9)", "Friendly double-check with valve picker"),
-    ("07-result-rim-fallback.png", "Result (Wheel Rim 622-19)", "Lavender Wheel Rim card & tube suggestions"),
-    ("05-garage-my-bikes.png", "My Bikes (Garage)", "Color-coded Tire, Valve & Rim chips per wheel"),
-    ("06-show-mechanic.png", "Show Mechanic", "Shop-counter card split into Tire, Tube & Rim"),
-    ("08-help-sizing-basics.png", "Help (Tire, Rim & Fit Basics)", "Cross-section diagram, rim bead width, fork clearance & Sheldon Brown link"),
+    ("00-welcome-first-run.png", "Welcome", "Clean first-run screen with 3-step overview"),
+    ("06-show-mechanic.png", "Bike → Tire → Inner Tube", "Calm unified setup card with tappable Size explainer & Shop Online"),
+    ("09-scan-flow-step2-valve-light.png", "Valve & Stem Picker", "Visual Presta / Schrader / Dunlop & rim height selector"),
+    ("11-shop-online-sheet.png", "Shop Online", "Regional store picker for Inner Tubes & Replacement Tires"),
+    ("05-garage-my-bikes.png", "My Bikes", "Saved bikes and wheelsets with quick scan button"),
+    ("10-unified-bike-to-tube-dark.png", "Setup Card (Dark Mode)", "High-contrast obsidian & Cobalt Blue dark theme"),
+    ("01-camera-portrait.png", "Camera (Portrait)", "Live viewfinder with size-lock pill"),
+    ("08-help-sizing-basics.png", "Sizing Basics", "Cross-section diagram, rim bead width & fork clearance guide"),
+    ("02-camera-landscape.png", "Camera (Landscape)", "96dp right rail with text-spotted pill"),
 ]
 
 

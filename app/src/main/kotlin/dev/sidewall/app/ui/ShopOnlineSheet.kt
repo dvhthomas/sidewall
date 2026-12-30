@@ -61,6 +61,25 @@ fun ShopOnlineSheet(
     onOpenUrl: ((String) -> Unit)? = null,
     onDismiss: () -> Unit
 ) {
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        ShopOnlineSheetContent(
+            card = card,
+            initialPartType = initialPartType,
+            countryCode = countryCode,
+            onOpenUrl = onOpenUrl,
+            onDismiss = onDismiss
+        )
+    }
+}
+
+@Composable
+internal fun ShopOnlineSheetContent(
+    card: MechanicCardModel,
+    initialPartType: ShopPartType = ShopPartType.INNER_TUBE,
+    countryCode: String = Locale.getDefault().country,
+    onOpenUrl: ((String) -> Unit)? = null,
+    onDismiss: () -> Unit = {}
+) {
     @Suppress("DEPRECATION")
     val clipboard = LocalClipboardManager.current
     val uriHandler = LocalUriHandler.current
@@ -81,113 +100,111 @@ fun ShopOnlineSheet(
     }
     val cardBorder = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
 
-    ModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp)
+            .padding(bottom = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text(
+            text = "Shop Online",
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold
+        )
+
+        // Part type toggle: Inner Tube vs Replacement Tire
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Text(
-                text = "Shop Online",
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold
-            )
-
-            // Part type toggle: Inner Tube vs Replacement Tire
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                ShopPartType.entries.forEach { option ->
-                    FilterChip(
-                        selected = partType == option,
-                        onClick = { partType = option },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
-                        ),
-                        label = {
-                            Text(
-                                text = option.displayName,
-                                textAlign = TextAlign.Center,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                        },
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-            }
-
-            // Copyable search query preview
-            Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
+            ShopPartType.entries.forEach { option ->
+                FilterChip(
+                    selected = partType == option,
+                    onClick = { partType = option },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                        selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                    ),
+                    label = {
                         Text(
-                            text = if (copied) "COPIED" else "SEARCH QUERY",
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = if (copied) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Text(
-                            text = activeQuery,
-                            style = MaterialTheme.typography.bodySmall,
-                            fontWeight = FontWeight.Medium,
+                            text = option.displayName,
+                            textAlign = TextAlign.Center,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            color = MaterialTheme.colorScheme.onSurface
+                            modifier = Modifier.fillMaxWidth()
                         )
-                    }
-                    IconButton(
-                        onClick = {
-                            clipboard.setText(AnnotatedString(activeQuery))
-                            copied = true
-                        }
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.ContentCopy,
-                            contentDescription = "Copy search query",
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                }
+                    },
+                    modifier = Modifier.weight(1f)
+                )
             }
+        }
 
-            // Regional curated store rows
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                destinations.forEach { dest ->
-                    ShopDestinationRow(
-                        destination = dest,
-                        border = cardBorder,
-                        onClick = {
-                            onDismiss()
-                            if (onOpenUrl != null) {
-                                onOpenUrl(dest.url)
-                            } else {
-                                runCatching { uriHandler.openUri(dest.url) }
-                            }
-                        }
+        // Copyable search query preview
+        Surface(
+            shape = RoundedCornerShape(12.dp),
+            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = if (copied) "COPIED" else "SEARCH QUERY",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = if (copied) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = activeQuery,
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+                IconButton(
+                    onClick = {
+                        clipboard.setText(AnnotatedString(activeQuery))
+                        copied = true
+                    }
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.ContentCopy,
+                        contentDescription = "Copy search query",
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(18.dp)
                     )
                 }
             }
-
-            Spacer(Modifier.height(4.dp))
         }
+
+        // Regional curated store rows
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            destinations.forEach { dest ->
+                ShopDestinationRow(
+                    destination = dest,
+                    border = cardBorder,
+                    onClick = {
+                        onDismiss()
+                        if (onOpenUrl != null) {
+                            onOpenUrl(dest.url)
+                        } else {
+                            runCatching { uriHandler.openUri(dest.url) }
+                        }
+                    }
+                )
+            }
+        }
+
+        Spacer(Modifier.height(4.dp))
     }
 }
 

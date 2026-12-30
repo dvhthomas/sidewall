@@ -8,9 +8,11 @@ import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.assertIsDisplayed
@@ -243,7 +245,7 @@ class ScreenPreviewRenderTest {
                 GarageScreen(
                     bikes = bikes,
                     photoFiles = emptyMap(),
-                    statusToast = "Sharing the photo (no location), its size label, the text we read and today's date.",
+                    statusToast = null,
                     onBack = {},
                     onShowMechanic = { _, _ -> },
                     onAddPhotoToBike = { _, _ -> },
@@ -260,8 +262,8 @@ class ScreenPreviewRenderTest {
     @Test
     fun renderShowMechanic() {
         val bike = sampleBikes().first()
-        val wheel = bike.wheels.first()
-        val card = MechanicCardFormatter.fromBikeWheel(bike, wheel)
+        val wheel = bike.wheels.first().copy(rimDepthMm = 40, preferredStemLengthMm = 60, innerRimWidthMm = 19)
+        val card = MechanicCardFormatter.fromBikeWheel(bike, wheel, dev.sidewall.core.MeasurementSystem.FRENCH)
         composeRule.setContent {
             SidewallTheme {
                 ShowMechanicScreen(
@@ -270,6 +272,12 @@ class ScreenPreviewRenderTest {
                     onBack = {},
                     savedBike = bike,
                     savedWheel = wheel,
+                    onSelectWheel = {},
+                    onUpdateValveAndStem = { _, _, _ -> },
+                    onUpdateWheelRim = { _, _ -> },
+                    onUpdateTireSize = {},
+                    onUpdateFrameClearance = {},
+                    onShareCard = {},
                     onRenameBike = {},
                     onRenameWheel = {},
                     onDeleteWheel = {},
@@ -413,6 +421,95 @@ class ScreenPreviewRenderTest {
         }
         composeRule.onNodeWithText("INNER TUBE TO BUY").assertIsDisplayed()
         captureScreen("10-unified-bike-to-tube-dark.png")
+    }
+
+    @Test
+    fun renderScanFlowStep2ValveLight() {
+        val analysis = SidewallParser.analyze("37-622 700x35C")
+        composeRule.setContent {
+            SidewallTheme(darkTheme = false) {
+                ScanFlowScreen(
+                    step = dev.sidewall.core.ScanFlowStep.VALVE,
+                    analysis = analysis,
+                    rimAnalysis = null,
+                    capturedBitmap = null,
+                    valveBitmap = null,
+                    selectedValveType = ValveType.PRESTA,
+                    selectedRimInnerWidthMm = null,
+                    selectedRimDepthMm = 40,
+                    selectedStemLengthMm = 60,
+                    hasCapableVlm = false,
+                    isScanning = false,
+                    isClassifyingValve = false,
+                    valveAiHint = null,
+                    preferredMeasurementSystem = dev.sidewall.core.MeasurementSystem.FRENCH,
+                    onBack = {},
+                    onRetakeTire = {},
+                    onEditSizeText = {},
+                    onUpdateValveAndStem = { _, _, _ -> },
+                    onSnapValvePhoto = {},
+                    onPickValvePhoto = {},
+                    onUpdateRimInfo = { _, _ -> },
+                    onScanRimPhoto = {},
+                    onAdvance = {},
+                    onSkipToSummary = {},
+                    onOpenFullSizingGuide = {}
+                )
+            }
+        }
+        composeRule.onNodeWithText("Step 2 of 3 · Valve").assertIsDisplayed()
+        captureScreen("09-scan-flow-step2-valve-light.png")
+    }
+
+    @Test
+    fun renderShopOnlineSheet() {
+        val bike = sampleBikes().first()
+        val wheel = bike.wheels.first().copy(rimDepthMm = 40, preferredStemLengthMm = 60, innerRimWidthMm = 19)
+        val card = MechanicCardFormatter.fromBikeWheel(bike, wheel, dev.sidewall.core.MeasurementSystem.FRENCH)
+        composeRule.setContent {
+            SidewallTheme(darkTheme = false) {
+                Box(modifier = Modifier.fillMaxSize()) {
+                    ShowMechanicScreen(
+                        card = card,
+                        photos = emptyList(),
+                        onBack = {},
+                        savedBike = bike,
+                        savedWheel = wheel,
+                        onSelectWheel = {},
+                        onUpdateValveAndStem = { _, _, _ -> },
+                        onUpdateWheelRim = { _, _ -> },
+                        onUpdateTireSize = {},
+                        onUpdateFrameClearance = {},
+                        onShareCard = {}
+                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(Color.Black.copy(alpha = 0.36f)),
+                        contentAlignment = androidx.compose.ui.Alignment.BottomCenter
+                    ) {
+                        Surface(
+                            shape = androidx.compose.foundation.shape.RoundedCornerShape(
+                                topStart = 28.dp,
+                                topEnd = 28.dp
+                            ),
+                            color = MaterialTheme.colorScheme.surface
+                        ) {
+                            Box(modifier = Modifier.padding(top = 16.dp)) {
+                                ShopOnlineSheetContent(
+                                    card = card,
+                                    countryCode = "US",
+                                    onOpenUrl = {},
+                                    onDismiss = {}
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        composeRule.onNodeWithText("BikeTiresDirect").assertIsDisplayed()
+        captureScreen("11-shop-online-sheet.png")
     }
 
     private fun sampleBikes(): List<BikeProfile> = listOf(

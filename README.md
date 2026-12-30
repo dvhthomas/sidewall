@@ -2,9 +2,25 @@
 
 **Point your phone at any bike tire sidewall and instantly know what tire you have and what inner tube to buy.**
 
+![Sidewall feature banner](docs/previews/feature-graphic.png)
+
 Bicycle tire sizing is famously messy: the same wheel can be labeled in ISO/ETRTO (`37-622`), French (`700×35C`), or Imperial (`28 × 1⅝ × 1⅜`), while nearly identical-looking numbers mean completely incompatible rims (`26 × 1.75` is ISO `559 mm`, `26 × 1⅜` is `590 mm` or vintage Schwinn `597 mm`, and `28 × 1½` is `635 mm` Roadster—*not* `700C`). On top of that, most sidewalls have tiny, low-contrast black-on-black raised rubber lettering that's painful to squint at in a dim garage or bike-shop aisle.
 
 > **New here?** See the **[Operations Manual](docs/OPERATIONS.md)** for setup, testing, release APK signing, Pixel/emulator installation, and agent workflows.
+
+---
+
+## Screenshots
+
+All screenshots below are rendered directly from the real Jetpack Compose app screens (`docs/previews/`):
+
+| Welcome | Bike → Tire → Inner Tube | Guided Valve & Stem Picker |
+| :---: | :---: | :---: |
+| ![Welcome screen](docs/previews/00-welcome-first-run.png) | ![Bike to inner tube setup card](docs/previews/06-show-mechanic.png) | ![Valve and Presta stem length picker](docs/previews/09-scan-flow-step2-valve-light.png) |
+
+| Shop Online (Tubes & Tires) | My Bikes | Dark Mode |
+| :---: | :---: | :---: |
+| ![Shop Online store picker](docs/previews/11-shop-online-sheet.png) | ![My Bikes garage](docs/previews/05-garage-my-bikes.png) | ![Dark mode setup card](docs/previews/10-unified-bike-to-tube-dark.png) |
 
 ---
 
