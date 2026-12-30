@@ -307,21 +307,39 @@ fun ResultScreen(
                 }
             }
 
-            // Clean photo preview (no technical CLAHE toggle clutter)
+            // Clean photo preview (tap to open pinch-to-zoom viewer)
             if (capturedBitmap != null) {
+                var showZoomedPhoto by remember { mutableStateOf(false) }
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(175.dp)
                         .clip(RoundedCornerShape(16.dp))
                         .background(palette.mediaBackdrop)
+                        .clickable(enabled = !isScanning) { showZoomedPhoto = true }
                 ) {
                     Image(
                         bitmap = capturedBitmap.asImageBitmap(),
-                        contentDescription = "Captured tire photo",
+                        contentDescription = "Captured tire photo — tap to zoom",
                         contentScale = ContentScale.Fit,
                         modifier = Modifier.fillMaxSize()
                     )
+                    if (!isScanning) {
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = Color.Black.copy(alpha = 0.65f),
+                            modifier = Modifier
+                                .align(Alignment.BottomEnd)
+                                .padding(8.dp)
+                        ) {
+                            Text(
+                                text = "Tap to zoom",
+                                color = Color.White,
+                                style = MaterialTheme.typography.labelSmall,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                            )
+                        }
+                    }
                     if (isScanning) {
                         Box(
                             modifier = Modifier
@@ -332,6 +350,14 @@ fun ResultScreen(
                             CircularProgressIndicator(color = Color.White)
                         }
                     }
+                }
+                if (showZoomedPhoto) {
+                    ZoomablePhotoDialog(
+                        label = "Captured photo",
+                        bitmap = capturedBitmap,
+                        file = null,
+                        onDismiss = { showZoomedPhoto = false }
+                    )
                 }
             }
 

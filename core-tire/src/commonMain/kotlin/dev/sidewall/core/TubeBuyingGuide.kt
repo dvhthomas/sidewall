@@ -144,11 +144,11 @@ object TubeBuyingGuideBuilder {
     }
 
     private fun buildAskSizeToken(tire: TireSize, topBoxLabel: String?): String = when {
-        tire.bsdMm == 622 && tire.widthMm < 48 -> "700×${tire.widthMm}c"
-        tire.bsdMm == 622 -> topBoxLabel ?: "29 × ${TireDisplayFormatter.formatInchesWidth(tire.widthMm / 25.4)}\""
-        tire.bsdMm == 584 && tire.widthMm < 45 -> "650B × ${tire.widthMm}"
-        tire.bsdMm == 584 -> topBoxLabel ?: "27.5 × ${TireDisplayFormatter.formatInchesWidth(tire.widthMm / 25.4)}\""
         !topBoxLabel.isNullOrBlank() -> topBoxLabel
+        tire.bsdMm == 622 && tire.widthMm < 48 -> "700×${tire.widthMm}c"
+        tire.bsdMm == 622 -> "29 × ${TireDisplayFormatter.formatInchesWidth(tire.widthMm / 25.4)}\""
+        tire.bsdMm == 584 && tire.widthMm < 45 -> "650B × ${tire.widthMm}"
+        tire.bsdMm == 584 -> "27.5 × ${TireDisplayFormatter.formatInchesWidth(tire.widthMm / 25.4)}\""
         else -> tire.etrtoCode
     }
 

@@ -21,7 +21,7 @@ class TubeBuyingGuideTest {
             preferredSystem = MeasurementSystem.IMPERIAL
         )
 
-        assertTrue(guide.askForLine.contains("700×35c"), "Expected 700x35c in askForLine: ${guide.askForLine}")
+        assertTrue(guide.askForLine.contains("700 × 28–38c"), "Expected best-fit box range 700 × 28–38c in askForLine: ${guide.askForLine}")
         assertTrue(guide.askForLine.contains("Presta"), "Expected Presta in askForLine: ${guide.askForLine}")
         assertTrue(guide.askForLine.contains("40–48 mm"), "Expected stem length in askForLine: ${guide.askForLine}")
 
@@ -53,6 +53,23 @@ class TubeBuyingGuideTest {
     }
 
     @Test
+    fun `700x37C with Schrader valve asks for best-fit tube box range rather than single tire width`() {
+        val analysis = SidewallParser.analyze("37-622 700x37C")
+        val tire = requireNotNull(analysis.primaryTire)
+
+        val guide = TubeBuyingGuideBuilder.forTire(
+            tire = tire,
+            recommendations = analysis.tubeRecommendations,
+            valveType = ValveType.SCHRADER,
+            preferredSystem = MeasurementSystem.FRENCH
+        )
+
+        assertEquals("700 × 35–45c", guide.options.first().primaryBoxLabel)
+        assertTrue(guide.options.first().isBestFit)
+        assertEquals("700 × 35–45c Schrader tube", guide.askForLine)
+    }
+
+    @Test
     fun `700x35C with Schrader valve switches Schwalbe code to AV17 and gives Schrader stem guidance`() {
         val analysis = SidewallParser.analyze("35-622")
         val tire = requireNotNull(analysis.primaryTire)
@@ -64,6 +81,7 @@ class TubeBuyingGuideTest {
             preferredSystem = MeasurementSystem.FRENCH
         )
 
+        assertTrue(guide.askForLine.contains("700 × 28–38c"), "Expected best-fit box range in askForLine: ${guide.askForLine}")
         assertTrue(guide.askForLine.contains("Schrader"), "Expected Schrader in askForLine: ${guide.askForLine}")
         assertTrue(guide.valveStemGuidance.contains("Schrader", ignoreCase = true))
         assertTrue(guide.commonCodes.any { it.contains("AV17") }, "Expected Schwalbe AV17: ${guide.commonCodes}")

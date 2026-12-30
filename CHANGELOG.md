@@ -2,6 +2,10 @@
 
 Human-friendly summary of what changed in each release. This file is the single source of truth for GitHub Releases, Google Play "What's New", and the in-app **Settings → About → What's New** screen.
 
+## v0.9.13 — 2026-12-30
+- **Best-fit tube box size front and center**: The **Ask for or search online** callout on the Shop Card now shows the best-fit inner tube box range (for example, `700 × 35–45c Schrader tube`) instead of a single tire width, making it clear what to buy in-store or online.
+- **Pinch-to-zoom on saved photos**: Pinch to zoom (up to 5×), drag to pan, and double-tap to zoom or reset on any enlarged tire, rim, or valve photo across Show Mechanic, Bike Detail, My Bikes, and scan results.
+
 ## v0.9.12 — 2026-12-30
 - **Shop-ready Inner Tube Buying Card**: Shows what to ask for at the bike shop (including valve stem length guidance), real shelf box labels instead of confusing converted inch sizes, **Best fit** vs. **Also fits** rankings, ETRTO box-check rules, and common Schwalbe & Continental tube codes.
 - **Cleaner Shop Card layout**: Removed the redundant unit toggle, tucked the tire photo right onto the verified Tire card (tap to zoom), and moved the Inner Tube card front and center above the fold.

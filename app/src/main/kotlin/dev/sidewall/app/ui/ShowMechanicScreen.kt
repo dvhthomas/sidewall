@@ -5,6 +5,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -72,9 +74,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.AnnotatedString
@@ -82,12 +88,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import dev.sidewall.app.BuildConfig
 import dev.sidewall.core.BikeProfile
 import dev.sidewall.core.MeasurementSystem
+import dev.sidewall.core.PhotoZoomState
+import dev.sidewall.core.PhotoZoomTransform
 import dev.sidewall.core.MechanicCardModel
 import dev.sidewall.core.ShoppingLinkBuilder
 import dev.sidewall.core.TireClearanceCalculator
@@ -594,7 +603,7 @@ fun ShowMechanicScreen(
                                 verticalArrangement = Arrangement.spacedBy(3.dp)
                             ) {
                                 Text(
-                                    text = "ASK FOR AT THE SHOP",
+                                    text = "ASK FOR OR SEARCH ONLINE",
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -1138,6 +1147,9 @@ internal fun ZoomablePhotoDialog(
     onDismiss: () -> Unit
 ) {
     val bmp = bitmap ?: rememberDecodedFileBitmap(file, maxEdgePx = 2048)
+    var zoomState by remember(label, bitmap, file) { mutableStateOf(PhotoZoomState()) }
+    var viewportSize by remember { mutableStateOf(IntSize.Zero) }
+
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(
@@ -1149,18 +1161,62 @@ internal fun ZoomablePhotoDialog(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.92f))
-                .clickable(onClick = onDismiss)
+                .background(Color.Black.copy(alpha = 0.94f))
         ) {
-            if (bmp != null) {
-                Image(
-                    bitmap = bmp.asImageBitmap(),
-                    contentDescription = "Enlarged $label photo (tap anywhere to close)",
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(vertical = 72.dp, horizontal = 12.dp)
-                )
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clipToBounds()
+                    .onSizeChanged { viewportSize = it }
+                    .pointerInput(Unit) {
+                        detectTapGestures(
+                            onDoubleTap = { tapOffset ->
+                                if (viewportSize.width > 0 && viewportSize.height > 0) {
+                                    zoomState = PhotoZoomTransform.toggleDoubleTap(
+                                        current = zoomState,
+                                        tapX = tapOffset.x,
+                                        tapY = tapOffset.y,
+                                        viewportWidth = viewportSize.width.toFloat(),
+                                        viewportHeight = viewportSize.height.toFloat()
+                                    )
+                                }
+                            }
+                        )
+                    }
+                    .pointerInput(Unit) {
+                        detectTransformGestures { centroid, pan, zoom, _ ->
+                            if (viewportSize.width > 0 && viewportSize.height > 0) {
+                                zoomState = PhotoZoomTransform.applyTransform(
+                                    current = zoomState,
+                                    zoomChange = zoom,
+                                    panX = pan.x,
+                                    panY = pan.y,
+                                    centroidX = centroid.x,
+                                    centroidY = centroid.y,
+                                    viewportWidth = viewportSize.width.toFloat(),
+                                    viewportHeight = viewportSize.height.toFloat()
+                                )
+                            }
+                        }
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                if (bmp != null) {
+                    Image(
+                        bitmap = bmp.asImageBitmap(),
+                        contentDescription = "Enlarged $label photo — pinch or double-tap to zoom",
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(vertical = 72.dp, horizontal = 12.dp)
+                            .graphicsLayer {
+                                scaleX = zoomState.scale
+                                scaleY = zoomState.scale
+                                translationX = zoomState.offsetX
+                                translationY = zoomState.offsetY
+                            }
+                    )
+                }
             }
             Surface(
                 onClick = onDismiss,
@@ -1182,21 +1238,28 @@ internal fun ZoomablePhotoDialog(
                     Text("Close", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
                 }
             }
-            if (label.isNotBlank()) {
-                Surface(
-                    shape = RoundedCornerShape(999.dp),
-                    color = Color(0xCC181A1F),
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(bottom = 28.dp)
-                ) {
-                    Text(
-                        text = "$label · Tap anywhere to close",
-                        color = Color.White,
-                        style = MaterialTheme.typography.labelLarge,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-                    )
-                }
+            val hintText = if (zoomState.isZoomed) {
+                "${String.format(java.util.Locale.US, "%.1f", zoomState.scale)}× · Tap to reset"
+            } else if (label.isNotBlank()) {
+                "$label · Pinch or double-tap to zoom"
+            } else {
+                "Pinch or double-tap to zoom"
+            }
+            Surface(
+                onClick = { if (zoomState.isZoomed) zoomState = PhotoZoomState() },
+                enabled = zoomState.isZoomed,
+                shape = RoundedCornerShape(999.dp),
+                color = Color(0xCC181A1F),
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 28.dp)
+            ) {
+                Text(
+                    text = hintText,
+                    color = Color.White,
+                    style = MaterialTheme.typography.labelLarge,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                )
             }
         }
     }

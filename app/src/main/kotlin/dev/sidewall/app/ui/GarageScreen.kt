@@ -800,6 +800,7 @@ private fun GaragePhotoTile(
     onExport: () -> Unit
 ) {
     val bmp = rememberDecodedFileBitmap(file, maxEdgePx = 320)
+    var showZoomed by remember { mutableStateOf(false) }
     Column(
         modifier = Modifier
             .width(136.dp)
@@ -811,13 +812,14 @@ private fun GaragePhotoTile(
         if (bmp != null) {
             Image(
                 bitmap = bmp.asImageBitmap(),
-                contentDescription = photo.kind.displayName,
+                contentDescription = "${photo.kind.displayName} — tap to zoom",
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(84.dp)
                     .clip(RoundedCornerShape(8.dp))
                     .background(SidewallTheme.palette.mediaBackdrop)
+                    .clickable { showZoomed = true }
             )
         }
         Spacer(Modifier.height(4.dp))
@@ -833,5 +835,13 @@ private fun GaragePhotoTile(
             Spacer(Modifier.width(4.dp))
             Text("Export", style = MaterialTheme.typography.labelSmall)
         }
+    }
+    if (showZoomed) {
+        ZoomablePhotoDialog(
+            label = photo.kind.displayName,
+            bitmap = null,
+            file = file,
+            onDismiss = { showZoomed = false }
+        )
     }
 }
