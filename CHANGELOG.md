@@ -2,6 +2,11 @@
 
 Human-friendly summary of what changed in each release. This file is the single source of truth for GitHub Releases, Google Play "What's New", and the in-app **Settings → About → What's New** screen.
 
+## v0.9.15 — 2026-12-30
+- **Honest Wheel Rim & Frame Clearance cards**: Removed guessed replacement tire widths on single-tire scans—scanning one tire now fills only your tire and inferred inner tube, leaving **Wheel Rim** and **Frame Clearance** cleanly empty until you measure or add them.
+- **Automatic Presta stem length & richer bike model**: Add your wheel's optional inside rim width or rim height (depth) to see compatible tire widths and automatically pick `40–48 mm`, `60 mm`, or `80 mm` Presta stems; each wheelset now supports multiple tires while sharing your bike's single frame clearance.
+- **Studio rim-depth pictures & linkable Sizing Help**: Added two zoomable rim-height diagrams and an online buying cheat sheet in **Sizing Basics**, with direct deep-links from the Shop Card, rim dialog, and search results.
+
 ## v0.9.14 — 2026-12-30
 - **Visual Rim Depth & Stem Length guide**: Tap **See rim depth pictures** on the Inner Tube card (or open **Sizing Help** / the Presta valve picker) to compare Standard (`40–48 mm`), Deep (`60 mm`), and Very tall (`80 mm`) rims side by side.
 - **Plain-English stem wording**: Replaced cycling jargon ("aero") with clear "tall/deep rims" phrasing across the app.

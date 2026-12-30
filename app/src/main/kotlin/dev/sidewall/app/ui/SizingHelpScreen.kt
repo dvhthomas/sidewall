@@ -8,6 +8,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -16,6 +17,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -29,6 +33,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -42,6 +47,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -81,9 +87,10 @@ fun SizingHelpScreen(
     onBack: () -> Unit,
     onGoHome: () -> Unit = onBack,
     initialTab: HelpTab = HelpTab.SIZING_BASICS,
+    initialTopicId: String? = null,
     onCheckWheelRim: (() -> Unit)? = null
 ) {
-    var selectedTab by rememberSaveable(initialTab) { mutableIntStateOf(initialTab.ordinal) }
+    var selectedTab by rememberSaveable(initialTab, initialTopicId) { mutableIntStateOf(initialTab.ordinal) }
 
     Scaffold(
         topBar = {
@@ -136,21 +143,21 @@ fun SizingHelpScreen(
             }
 
             ResponsiveContentBox(modifier = Modifier.fillMaxSize()) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    when (HelpTab.entries[selectedTab]) {
-                        HelpTab.HOW_TO_SCAN -> HowToScanContent(
+                when (HelpTab.entries[selectedTab]) {
+                    HelpTab.HOW_TO_SCAN -> Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(rememberScrollState())
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        HowToScanContent(
                             onCheckWheelRim = onCheckWheelRim,
                             onBack = onBack
                         )
-                        HelpTab.SIZING_BASICS -> SizingBasicsContent()
+                        Spacer(Modifier.height(24.dp))
                     }
-                    Spacer(Modifier.height(24.dp))
+                    HelpTab.SIZING_BASICS -> SizingBasicsContent(initialTopicId = initialTopicId)
                 }
             }
         }
@@ -273,68 +280,97 @@ private fun HowToScanContent(
 }
 
 @Composable
-private fun SizingBasicsContent() {
+private fun SizingBasicsContent(initialTopicId: String? = null) {
     val uriHandler = LocalUriHandler.current
     val cardBorder = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    val listState = rememberLazyListState()
 
-    TireRimFitDiagramCard()
-
-    for (topic in SizingBasicsGuide.topics) {
-        SizingTopicCard(topic = topic)
+    LaunchedEffect(initialTopicId) {
+        if (initialTopicId != null) {
+            val topicIndex = SizingBasicsGuide.topics.indexOfFirst { it.id == initialTopicId }
+            if (topicIndex >= 0) {
+                // Item 0 is TireRimFitDiagramCard; topics start at index 1.
+                listState.scrollToItem(index = topicIndex + 1)
+            }
+        }
     }
 
-    val article = SizingBasicsGuide.sourceArticle
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = cardBorder,
-        shape = RoundedCornerShape(16.dp),
-        modifier = Modifier.fillMaxWidth()
+    LazyColumn(
+        state = listState,
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.MenuBook,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(20.dp)
-                )
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    text = "Key Reference Article",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-            Text(
-                text = "${article.title} — ${article.author}",
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold
+        item(key = "cutaway") {
+            TireRimFitDiagramCard()
+        }
+
+        items(SizingBasicsGuide.topics, key = { it.id }) { topic ->
+            SizingTopicCard(
+                topic = topic,
+                highlighted = topic.id == initialTopicId
             )
-            Text(
-                text = article.description,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Button(
-                onClick = { runCatching { uriHandler.openUri(article.url) } },
+        }
+
+        item(key = "reference_article") {
+            val article = SizingBasicsGuide.sourceArticle
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = cardBorder,
+                shape = RoundedCornerShape(16.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp)
-                )
-                Spacer(Modifier.width(8.dp))
-                Text("Open Article in Browser")
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.MenuBook,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = "Key Reference Article",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    Text(
+                        text = "${article.title} — ${article.author}",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = article.description,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Button(
+                        onClick = { runCatching { uriHandler.openUri(article.url) } },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text("Open Article in Browser")
+                    }
+                    Text(
+                        text = "Opens in your phone's browser when online. Sidewall itself stays 100% offline.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
-            Text(
-                text = "Opens in your phone's browser when online. Sidewall itself stays 100% offline.",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+        }
+
+        item(key = "bottom_spacer") {
+            Spacer(Modifier.height(24.dp))
         }
     }
 }
@@ -377,10 +413,17 @@ private fun TireRimFitDiagramCard() {
 }
 
 @Composable
-private fun SizingTopicCard(topic: SizingGuideTopic) {
+private fun SizingTopicCard(
+    topic: SizingGuideTopic,
+    highlighted: Boolean = false
+) {
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        border = if (highlighted) {
+            BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
+        } else {
+            BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        },
         shape = RoundedCornerShape(16.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -681,6 +724,124 @@ private fun SizingTopicMiniDiagram(topicId: String) {
                             color = muted
                         )
                     }
+                }
+            }
+
+            SizingBasicsGuide.TOPIC_VALVE_STEM_LENGTH -> {
+                val comparisonBmp = rememberDecodedAssetBitmap("guides/rim_depth_valve_length.jpg", maxEdgePx = 1024)
+                val measureBmp = rememberDecodedAssetBitmap("guides/measure_rim_height.jpg", maxEdgePx = 1024)
+                var zoomedGuide by remember { mutableStateOf<Pair<String, Bitmap>?>(null) }
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text(
+                        text = "Standard vs. tall rims: why stem length matters",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = accent
+                    )
+
+                    ClearancePhotoCallout(
+                        title = "1. Standard rim vs. tall rim",
+                        caption = "The valve stem has to pass all the way through the hollow rim and still stick out ~20 mm so your bike pump can clamp on.",
+                        bitmap = comparisonBmp,
+                        contentDescription = "Side-by-side cutaway comparing a standard 18 to 30 mm rim using a 40 to 48 mm Presta stem against a taller 40 to 60 mm racing rim needing a 60 to 80 mm stem",
+                        onTap = { bmp -> zoomedGuide = "Standard vs. tall rim" to bmp }
+                    )
+
+                    ClearancePhotoCallout(
+                        title = "2. How to check your own wheel",
+                        caption = "Measure the height of the solid rim band from where the rubber tire meets the rim down to where the spokes attach.",
+                        bitmap = measureBmp,
+                        contentDescription = "Close-up of a bicycle wheel showing where to measure rim height from tire edge to spoke edge and showing the Presta valve sticking out about 20 mm for a pump",
+                        onTap = { bmp -> zoomedGuide = "How to measure rim height" to bmp }
+                    )
+
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = "Online buying cheat sheet (Presta)",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = ink
+                            )
+                            SizingBasicsGuide.valveStemLengthTiers.forEachIndexed { index, tier ->
+                                if (index > 0) {
+                                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                                }
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(
+                                        modifier = Modifier.weight(1f),
+                                        verticalArrangement = Arrangement.spacedBy(1.dp)
+                                    ) {
+                                        Text(
+                                            text = tier.rimHeightLabel,
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = ink
+                                        )
+                                        Text(
+                                            text = tier.rimHeightExample,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = muted
+                                        )
+                                    }
+                                    Spacer(Modifier.width(8.dp))
+                                    Surface(
+                                        shape = RoundedCornerShape(999.dp),
+                                        color = if (index == 0) {
+                                            SidewallTheme.palette.confirmedBg
+                                        } else {
+                                            MaterialTheme.colorScheme.surfaceVariant
+                                        }
+                                    ) {
+                                        Text(
+                                            text = tier.recommendedStemMm,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (index == 0) {
+                                                SidewallTheme.palette.confirmedInk
+                                            } else {
+                                                ink
+                                            },
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Text(
+                        text = "Tap either picture to zoom in. Unsure between two lengths? Going one size longer is safe.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = muted
+                    )
+                }
+
+                zoomedGuide?.let { (label, bmp) ->
+                    ZoomablePhotoDialog(
+                        label = label,
+                        bitmap = bmp,
+                        file = null,
+                        onDismiss = { zoomedGuide = null }
+                    )
                 }
             }
 

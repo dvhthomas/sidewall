@@ -131,6 +131,7 @@ fun ResultScreen(
     onOpenFieldGuide: () -> Unit,
     onCheckRim: () -> Unit,
     onOpenSizingHelp: () -> Unit = {},
+    onOpenValveStemHelp: (() -> Unit)? = null,
     preferredMeasurementSystem: MeasurementSystem = MeasurementSystem.FRENCH,
     onSelectMeasurementSystem: (MeasurementSystem) -> Unit = {},
     onShareCard: (() -> Unit)? = null
@@ -851,14 +852,26 @@ fun ResultScreen(
                             Row(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(8.dp))
-                                    .clickable { showRimDepthGuide = true }
-                                    .padding(vertical = 2.dp),
+                                    .clickable {
+                                        if (onOpenValveStemHelp != null) {
+                                            onOpenValveStemHelp()
+                                        } else {
+                                            showRimDepthGuide = true
+                                        }
+                                    }
+                                    .padding(horizontal = 4.dp, vertical = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(2.dp)
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.HelpOutline,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(15.dp)
+                                )
                                 Text(
-                                    text = "See rim depth pictures",
-                                    style = MaterialTheme.typography.labelLarge,
+                                    text = "Which stem length do I need? (See pictures)",
+                                    style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.SemiBold,
                                     color = MaterialTheme.colorScheme.primary
                                 )

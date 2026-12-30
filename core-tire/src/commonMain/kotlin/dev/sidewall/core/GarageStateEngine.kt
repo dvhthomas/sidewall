@@ -221,7 +221,110 @@ object GarageStateEngine {
     ): GarageMutationResult? {
         if (widthMm !in MIN_CONFIRMED_WIDTH_MM..MAX_CONFIRMED_WIDTH_MM) return null
         return updateWheel(snapshot, bikeId, wheelId, nowEpochMs, idGenerator) { wheel ->
-            wheel.copy(etrtoWidthMm = widthMm, widthConfirmed = true)
+            val updatedTires = if (wheel.tires.isNotEmpty()) {
+                val activeId = wheel.activeTire?.id
+                wheel.tires.map { t ->
+                    if (t.id == activeId) t.copy(widthMm = widthMm, widthConfirmed = true) else t
+                }
+            } else {
+                wheel.tires
+            }
+            wheel.copy(etrtoWidthMm = widthMm, widthConfirmed = true, tires = updatedTires)
+        }
+    }
+
+    fun updateWheelRim(
+        snapshot: BikeGarageSnapshot,
+        bikeId: String,
+        wheelId: String,
+        innerRimWidthMm: Int?,
+        rimDepthMm: Int?,
+        nowEpochMs: Long,
+        idGenerator: () -> String = { "" }
+    ): GarageMutationResult? {
+        val validInner = innerRimWidthMm?.takeIf { it in 8..100 }
+        val validDepth = rimDepthMm?.takeIf { it in 10..120 }
+        return updateWheel(snapshot, bikeId, wheelId, nowEpochMs, idGenerator) { wheel ->
+            wheel.copy(
+                innerRimWidthMm = validInner,
+                rimDepthMm = validDepth
+            )
+        }
+    }
+
+    fun addTireToWheel(
+        snapshot: BikeGarageSnapshot,
+        bikeId: String,
+        wheelId: String,
+        tire: TireMountRecord,
+        makeActive: Boolean = true,
+        nowEpochMs: Long,
+        idGenerator: () -> String
+    ): GarageMutationResult? = updateWheel(snapshot, bikeId, wheelId, nowEpochMs, idGenerator) { wheel ->
+        val incoming = tire.copy(
+            id = tire.id.ifBlank { idGenerator() },
+            label = tire.label.trim(),
+            isMounted = makeActive
+        )
+        val baseTires = wheel.effectiveTires.map { existing ->
+            if (makeActive) existing.copy(isMounted = false) else existing
+        }
+        val nextTires = baseTires.filterNot { it.id == incoming.id } + incoming
+        syncWheelSummaryFromTires(wheel, nextTires)
+    }
+
+    fun selectActiveTire(
+        snapshot: BikeGarageSnapshot,
+        bikeId: String,
+        wheelId: String,
+        tireId: String,
+        nowEpochMs: Long,
+        idGenerator: () -> String = { "" }
+    ): GarageMutationResult? = updateWheel(snapshot, bikeId, wheelId, nowEpochMs, idGenerator) { wheel ->
+        val existing = wheel.effectiveTires
+        if (existing.none { it.id == tireId }) return@updateWheel wheel
+        val nextTires = existing.map { it.copy(isMounted = it.id == tireId) }
+        syncWheelSummaryFromTires(wheel, nextTires)
+    }
+
+    fun removeTireFromWheel(
+        snapshot: BikeGarageSnapshot,
+        bikeId: String,
+        wheelId: String,
+        tireId: String,
+        nowEpochMs: Long,
+        idGenerator: () -> String = { "" }
+    ): GarageMutationResult? = updateWheel(snapshot, bikeId, wheelId, nowEpochMs, idGenerator) { wheel ->
+        val remaining = wheel.effectiveTires.filterNot { it.id == tireId }
+        val normalized = if (remaining.isNotEmpty() && remaining.none { it.isMounted }) {
+            remaining.mapIndexed { idx, t -> t.copy(isMounted = idx == 0) }
+        } else {
+            remaining
+        }
+        syncWheelSummaryFromTires(wheel, normalized)
+    }
+
+    private fun syncWheelSummaryFromTires(
+        wheel: WheelSpecRecord,
+        nextTires: List<TireMountRecord>
+    ): WheelSpecRecord {
+        val active = nextTires.firstOrNull { it.isMounted } ?: nextTires.firstOrNull()
+        return if (active != null) {
+            wheel.copy(
+                etrtoWidthMm = active.widthMm,
+                bsdMm = active.bsdMm,
+                widthConfirmed = active.widthConfirmed,
+                sourceMarking = active.sourceMarking,
+                pressureSummary = active.pressureSummary,
+                tires = nextTires
+            )
+        } else {
+            wheel.copy(
+                etrtoWidthMm = null,
+                widthConfirmed = false,
+                pressureSummary = null,
+                tires = emptyList()
+            )
         }
     }
 

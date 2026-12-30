@@ -59,6 +59,9 @@ object GarageYamlCodec {
                     w.innerRimWidthMm?.let { inner ->
                         sb.appendLine("        inner_rim_width_mm: $inner")
                     }
+                    w.rimDepthMm?.let { depth ->
+                        sb.appendLine("        rim_depth_mm: $depth")
+                    }
                     if (!w.widthConfirmed && w.etrtoWidthMm != null) {
                         sb.appendLine("        width_confirmed: false")
                     }
@@ -68,6 +71,25 @@ object GarageYamlCodec {
                     }
                     if (w.sourceMarking.isNotBlank() && w.sourceMarking != w.etrtoCode) {
                         sb.appendLine("        marking: ${formatScalar(w.sourceMarking)}")
+                    }
+                    if (w.tires.size > 1) {
+                        sb.appendLine("        tires:")
+                        for (t in w.tires) {
+                            val code = t.etrtoCode ?: t.sourceMarking.ifBlank { "${t.bsdMm}" }
+                            sb.appendLine("          - tire: ${formatScalar(code)}")
+                            if (t.label.isNotBlank()) {
+                                sb.appendLine("            label: ${formatScalar(t.label)}")
+                            }
+                            if (!t.isMounted) {
+                                sb.appendLine("            mounted: false")
+                            }
+                            if (t.position != w.position) {
+                                sb.appendLine("            position: ${t.position.name.lowercase()}")
+                            }
+                            t.pressureSummary?.takeIf { it.isNotBlank() }?.let { p ->
+                                sb.appendLine("            pressure: ${formatScalar(p)}")
+                            }
+                        }
                     }
                 }
             }
@@ -101,12 +123,26 @@ object GarageYamlCodec {
         var schemaVersion: Int? = null
         var inBikesSection = false
         var inWheelsets = false
+        var inTires = false
         var bikeItemIndent: Int? = null
         var wheelItemIndent: Int? = null
+        var tireItemIndent: Int? = null
         var currentBike: BikeBuilder? = null
         var currentWheel: WheelBuilder? = null
+        var currentTire: TireBuilder? = null
+
+        fun flushTire() {
+            val tb = currentTire ?: return
+            currentTire = null
+            val fallbackBsd = currentWheel?.bsdMm
+            val fallbackPos = currentWheel?.position ?: WheelPosition.BOTH
+            tb.buildOrNull(fallbackBsd, fallbackPos)?.let { currentWheel?.tires?.add(it) }
+        }
 
         fun flushWheel() {
+            flushTire()
+            inTires = false
+            tireItemIndent = null
             val wb = currentWheel ?: return
             currentWheel = null
             val built = wb.buildOrNull()
@@ -153,14 +189,17 @@ object GarageYamlCodec {
                             flushBike()
                             inBikesSection = kv.second != "[]"
                             inWheelsets = false
+                            inTires = false
                             bikeItemIndent = null
                             wheelItemIndent = null
+                            tireItemIndent = null
                         }
                         else -> {
                             // Top-level unknown section closes bikes section
                             flushBike()
                             inBikesSection = false
                             inWheelsets = false
+                            inTires = false
                         }
                     }
                 }
@@ -169,39 +208,70 @@ object GarageYamlCodec {
 
             if (!inBikesSection) continue
 
-            // List item (`- ...`) inside `bikes:` or `wheelsets:`
+            // List item (`- ...`) inside `bikes:`, `wheelsets:`, or `tires:`
             if (content.startsWith("- ")) {
                 val itemBody = content.removePrefix("- ").trim()
-                val isWheelItem = inWheelsets &&
+                val curWheelIndent = wheelItemIndent
+                val curTireIndent = tireItemIndent
+                val isTireItem = inTires &&
+                    currentWheel != null &&
+                    curWheelIndent != null &&
+                    indent > curWheelIndent &&
+                    (curTireIndent == null || indent >= curTireIndent)
+                val isWheelItem = !isTireItem &&
+                    inWheelsets &&
                     currentBike != null &&
                     (bikeItemIndent == null || indent > bikeItemIndent) &&
-                    (wheelItemIndent == null || indent >= wheelItemIndent)
+                    (curWheelIndent == null || indent >= curWheelIndent)
 
-                if (isWheelItem) {
-                    if (wheelItemIndent == null) wheelItemIndent = indent
-                    flushWheel()
-                    val wheel = WheelBuilder()
-                    currentWheel = wheel
-                    parseKeyValue(itemBody)?.let { (k, v) -> applyWheelField(wheel, k, v, warnings) }
-                } else {
-                    if (bikeItemIndent == null) bikeItemIndent = indent
-                    flushBike()
-                    inWheelsets = false
-                    wheelItemIndent = null
-                    val bike = BikeBuilder()
-                    currentBike = bike
-                    parseKeyValue(itemBody)?.let { (k, v) -> applyBikeField(bike, k, v, warnings) }
+                when {
+                    isTireItem -> {
+                        if (tireItemIndent == null) tireItemIndent = indent
+                        flushTire()
+                        val tire = TireBuilder()
+                        currentTire = tire
+                        parseKeyValue(itemBody)?.let { (k, v) -> applyTireField(tire, k, v) }
+                    }
+                    isWheelItem -> {
+                        if (wheelItemIndent == null) wheelItemIndent = indent
+                        flushWheel()
+                        val wheel = WheelBuilder()
+                        currentWheel = wheel
+                        parseKeyValue(itemBody)?.let { (k, v) -> applyWheelField(wheel, k, v, warnings) }
+                    }
+                    else -> {
+                        if (bikeItemIndent == null) bikeItemIndent = indent
+                        flushBike()
+                        inWheelsets = false
+                        wheelItemIndent = null
+                        val bike = BikeBuilder()
+                        currentBike = bike
+                        parseKeyValue(itemBody)?.let { (k, v) -> applyBikeField(bike, k, v, warnings) }
+                    }
                 }
                 continue
             }
 
-            // Key-value property under current wheelset or current bike
+            // Key-value property under current tire, current wheelset, or current bike
             val kv = parseKeyValue(content) ?: continue
+            val activeTire = currentTire
             val activeWheel = currentWheel
             val activeBike = currentBike
+            val tIndent = tireItemIndent
             val wIndent = wheelItemIndent
-            if (inWheelsets && activeWheel != null && wIndent != null && indent > wIndent) {
-                applyWheelField(activeWheel, kv.first, kv.second, warnings)
+            if (inTires && activeTire != null && tIndent != null && indent > tIndent) {
+                applyTireField(activeTire, kv.first, kv.second)
+            } else if (inWheelsets && activeWheel != null && wIndent != null && indent > wIndent) {
+                if (kv.first == "tires") {
+                    flushTire()
+                    inTires = kv.second != "[]"
+                    tireItemIndent = null
+                } else {
+                    flushTire()
+                    inTires = false
+                    tireItemIndent = null
+                    applyWheelField(activeWheel, kv.first, kv.second, warnings)
+                }
             } else if (activeBike != null) {
                 if (kv.first == "wheelsets") {
                     flushWheel()
@@ -314,6 +384,7 @@ object GarageYamlCodec {
                 }
             }
             "inner_rim_width_mm" -> value.toIntOrNull()?.takeIf { it in 8..100 }?.let { wheel.innerRimWidthMm = it }
+            "rim_depth_mm" -> value.toIntOrNull()?.takeIf { it in 10..120 }?.let { wheel.rimDepthMm = it }
             "width_confirmed" -> wheel.widthConfirmed = !value.equals("false", ignoreCase = true)
             "valve" -> {
                 wheel.valveType = ValveType.entries.firstOrNull {
@@ -322,6 +393,31 @@ object GarageYamlCodec {
             }
             "pressure" -> wheel.pressureSummary = value.trim().takeIf { it.isNotEmpty() }
             "marking" -> wheel.sourceMarking = value.trim()
+        }
+    }
+
+    private fun applyTireField(tire: TireBuilder, key: String, rawValue: String) {
+        val value = unquote(rawValue)
+        when (key) {
+            "label" -> tire.label = value.trim()
+            "position" -> {
+                tire.position = WheelPosition.entries.firstOrNull {
+                    it.name.equals(value.trim(), ignoreCase = true)
+                }
+            }
+            "tire" -> {
+                val parts = value.split('-', '–')
+                if (parts.size == 2) {
+                    val w = parts[0].trim().toIntOrNull()
+                    val bsd = parts[1].trim().toIntOrNull()
+                    if (w != null && w in 15..150) tire.widthMm = w
+                    if (bsd != null && bsd in 100..900) tire.bsdMm = bsd
+                }
+                if (tire.sourceMarking.isBlank()) tire.sourceMarking = value.trim()
+            }
+            "mounted" -> tire.isMounted = !value.equals("false", ignoreCase = true)
+            "pressure" -> tire.pressureSummary = value.trim().takeIf { it.isNotEmpty() }
+            "marking" -> tire.sourceMarking = value.trim()
         }
     }
 
@@ -384,19 +480,46 @@ object GarageYamlCodec {
         )
     }
 
+    private class TireBuilder {
+        var label: String = ""
+        var position: WheelPosition? = null
+        var widthMm: Int? = null
+        var bsdMm: Int? = null
+        var isMounted: Boolean = true
+        var pressureSummary: String? = null
+        var sourceMarking: String = ""
+
+        fun buildOrNull(fallbackBsd: Int?, fallbackPosition: WheelPosition): TireMountRecord? {
+            val bsd = bsdMm ?: fallbackBsd ?: return null
+            val defaultMarking = widthMm?.let { "$it-$bsd" } ?: "$bsd"
+            return TireMountRecord(
+                label = label,
+                position = position ?: fallbackPosition,
+                widthMm = widthMm,
+                bsdMm = bsd,
+                widthConfirmed = widthMm != null,
+                sourceMarking = sourceMarking.ifBlank { defaultMarking },
+                pressureSummary = pressureSummary,
+                isMounted = isMounted
+            )
+        }
+    }
+
     private class WheelBuilder {
         var label: String = ""
         var position: WheelPosition = WheelPosition.BOTH
         var etrtoWidthMm: Int? = null
         var bsdMm: Int? = null
         var innerRimWidthMm: Int? = null
+        var rimDepthMm: Int? = null
         var widthConfirmed: Boolean = true
         var valveType: ValveType = ValveType.UNKNOWN
         var pressureSummary: String? = null
         var sourceMarking: String = ""
+        val tires: MutableList<TireMountRecord> = mutableListOf()
 
         fun buildOrNull(): WheelSpecRecord? {
-            val bsd = bsdMm ?: return null
+            val bsd = bsdMm ?: tires.firstOrNull()?.bsdMm ?: return null
             val defaultMarking = etrtoWidthMm?.let { "$it-$bsd" }
                 ?: innerRimWidthMm?.let { "${bsd}x$it" }
                 ?: "$bsd"
@@ -406,10 +529,12 @@ object GarageYamlCodec {
                 etrtoWidthMm = etrtoWidthMm,
                 bsdMm = bsd,
                 innerRimWidthMm = innerRimWidthMm,
+                rimDepthMm = rimDepthMm,
                 widthConfirmed = widthConfirmed,
                 sourceMarking = sourceMarking.ifBlank { defaultMarking },
                 valveType = valveType,
-                pressureSummary = pressureSummary
+                pressureSummary = pressureSummary,
+                tires = tires.toList()
             )
         }
     }

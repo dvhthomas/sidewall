@@ -43,7 +43,8 @@ object TubeBuyingGuideBuilder {
         tire: TireSize,
         recommendations: List<TubeRecommendation>,
         valveType: ValveType,
-        preferredSystem: MeasurementSystem = MeasurementSystem.FRENCH
+        preferredSystem: MeasurementSystem = MeasurementSystem.FRENCH,
+        rimDepthMm: Int? = null
     ): TubeBuyingGuide {
         val topRecs = recommendations.take(3)
         val options = topRecs.mapIndexed { index, rec ->
@@ -66,7 +67,7 @@ object TubeBuyingGuideBuilder {
         }
 
         val askSizeToken = buildAskSizeToken(tire, options.firstOrNull()?.primaryBoxLabel)
-        val askForLine = buildAskForLine(askSizeToken, valveType, widthConfirmed = !tire.isEstimatedWidth)
+        val askForLine = buildAskForLine(askSizeToken, valveType, widthConfirmed = !tire.isEstimatedWidth, rimDepthMm = rimDepthMm)
         val anyBoxRule = buildAnyBoxRule(tire)
         val commonCodes = resolveBrandCodes(topRecs.flatMap { it.brandCodes }, valveType)
         val caution = buildBuyingCaution(tire, preferredSystem)
@@ -74,7 +75,7 @@ object TubeBuyingGuideBuilder {
         return TubeBuyingGuide(
             askForLine = askForLine,
             anyBoxRule = anyBoxRule,
-            valveStemGuidance = valveStemGuidance(valveType),
+            valveStemGuidance = valveStemGuidance(valveType, rimDepthMm),
             options = options,
             commonCodes = commonCodes,
             buyingCaution = caution
@@ -84,7 +85,8 @@ object TubeBuyingGuideBuilder {
     fun forRim(
         rim: RimSpec,
         recommendations: List<TubeRecommendation>,
-        valveType: ValveType
+        valveType: ValveType,
+        rimDepthMm: Int? = null
     ): TubeBuyingGuide {
         val topRecs = recommendations.take(3)
         val options = topRecs.map { rec ->
@@ -101,7 +103,7 @@ object TubeBuyingGuideBuilder {
 
         val family = rimFamilyLabel(rim.beadSeatDiameterMm, rim.recommendedTireWidthRangeMm.last)
         val askForLine = when (valveType) {
-            ValveType.PRESTA -> "$family Presta tube (confirm tire width first)"
+            ValveType.PRESTA -> "$family Presta tube (${recommendedPrestaStemLabel(rimDepthMm)}, confirm tire width)"
             ValveType.SCHRADER -> "$family Schrader tube (confirm tire width first)"
             ValveType.UNKNOWN -> "$family tube (check valve & confirm tire width)"
         }
@@ -113,15 +115,29 @@ object TubeBuyingGuideBuilder {
         return TubeBuyingGuide(
             askForLine = askForLine,
             anyBoxRule = anyBoxRule,
-            valveStemGuidance = valveStemGuidance(valveType),
+            valveStemGuidance = valveStemGuidance(valveType, rimDepthMm),
             options = options,
             commonCodes = commonCodes,
             buyingCaution = null
         )
     }
 
-    fun valveStemGuidance(valveType: ValveType): String = when (valveType) {
-        ValveType.PRESTA -> "40–48 mm stem fits standard rims · use 60–80 mm for tall/deep rims"
+    fun recommendedPrestaStemLabel(rimDepthMm: Int?): String = when {
+        rimDepthMm == null -> "40–48 mm stem"
+        rimDepthMm <= 30 -> "40–48 mm stem"
+        rimDepthMm <= 48 -> "60 mm stem"
+        rimDepthMm <= 68 -> "80 mm stem"
+        else -> "80 mm stem + valve extender"
+    }
+
+    fun valveStemGuidance(valveType: ValveType, rimDepthMm: Int? = null): String = when (valveType) {
+        ValveType.PRESTA -> when {
+            rimDepthMm == null -> "40–48 mm fits most everyday rims · tall rims need 60–80 mm"
+            rimDepthMm <= 30 -> "40–48 mm fits your $rimDepthMm mm rim with room for a pump"
+            rimDepthMm <= 48 -> "60 mm recommended for your $rimDepthMm mm rim (~${60 - rimDepthMm} mm pump grip)"
+            rimDepthMm <= 68 -> "80 mm recommended for your $rimDepthMm mm rim (~${80 - rimDepthMm} mm pump grip)"
+            else -> "Your $rimDepthMm mm rim is taller than an 80 mm stem — add a valve extender"
+        }
         ValveType.SCHRADER -> "Standard 35–40 mm Schrader stem fits most rims"
         ValveType.UNKNOWN -> "Pick Presta or Schrader above — wrong valve won't fit your rim hole"
     }
@@ -180,10 +196,15 @@ object TubeBuyingGuideBuilder {
         else -> tire.etrtoCode
     }
 
-    private fun buildAskForLine(sizeToken: String, valveType: ValveType, widthConfirmed: Boolean): String {
+    private fun buildAskForLine(
+        sizeToken: String,
+        valveType: ValveType,
+        widthConfirmed: Boolean,
+        rimDepthMm: Int? = null
+    ): String {
         val widthNote = if (!widthConfirmed) " (confirm tire width)" else ""
         return when (valveType) {
-            ValveType.PRESTA -> "$sizeToken Presta tube (40–48 mm stem)$widthNote"
+            ValveType.PRESTA -> "$sizeToken Presta tube (${recommendedPrestaStemLabel(rimDepthMm)})$widthNote"
             ValveType.SCHRADER -> "$sizeToken Schrader tube$widthNote"
             ValveType.UNKNOWN -> "$sizeToken tube (check valve type)$widthNote"
         }

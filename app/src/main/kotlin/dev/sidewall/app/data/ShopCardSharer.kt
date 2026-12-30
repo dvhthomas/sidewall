@@ -120,7 +120,11 @@ object ShopCardSharer {
             "Valve: ${card.valveLabel}"
         }
         val valveLayout = buildLayout(valveText, bodyPaint, contentWidth)
-        val replacementLayout = buildLayout(card.replacementTireGuidance, bodyPaint, contentWidth)
+        val rimAndFrameText = listOfNotNull(
+            card.rimSummary?.takeIf { it.isNotBlank() },
+            card.frameClearanceSummary?.takeIf { it.isNotBlank() }
+        ).joinToString("\n").ifBlank { null }
+        val rimAndFrameLayout = rimAndFrameText?.let { buildLayout(it, bodyPaint, contentWidth) }
         val warningLayouts = card.warnings.take(2).map { w ->
             val isCaution = w.severity == WarningSeverity.CAUTION
             val tPaint = if (isCaution) warnTitlePaint else infoTitlePaint
@@ -153,10 +157,13 @@ object ShopCardSharer {
         tubeLayouts.forEach { cursorY += it.height + 10f }
         if (anyBoxLayout != null) cursorY += anyBoxLayout.height + 10f
         cursorY += 6f + valveLayout.height
-        cursorY += 48f // divider 2 (24 + 24)
-
-        cursorY += 44f // REPLACEMENT TIRE header
-        cursorY += replacementLayout.height + 24f
+        if (rimAndFrameLayout != null) {
+            cursorY += 48f // divider 2 (24 + 24)
+            cursorY += 44f // WHEEL RIM & FRAME header
+            cursorY += rimAndFrameLayout.height + 24f
+        } else {
+            cursorY += 24f
+        }
 
         cursorY += 56f // footer clearance
         val totalHeight = (cursorY + INNER_PAD + OUTER_PAD).toInt().coerceIn(860, 4096)
@@ -274,13 +281,19 @@ object ShopCardSharer {
         drawLayout(canvas, valveLayout, left, y)
         y += valveLayout.height + 24f
 
-        canvas.drawLine(left, y, right, y, dividerPaint)
-        y += 24f
+        if (rimAndFrameLayout != null) {
+            canvas.drawLine(left, y, right, y, dividerPaint)
+            y += 24f
 
-        val replacementHeader = if (card.rimValidated) "RIM & REPLACEMENT TIRE" else "REPLACEMENT TIRE"
-        canvas.drawText(replacementHeader, left, y + 26f, sectionHeaderPaint)
-        y += 44f
-        drawLayout(canvas, replacementLayout, left, y)
+            val sectionTitle = when {
+                card.rimSummary != null && card.frameClearanceSummary != null -> "WHEEL RIM & FRAME"
+                card.rimSummary != null -> "WHEEL RIM"
+                else -> "FRAME CLEARANCE"
+            }
+            canvas.drawText(sectionTitle, left, y + 26f, sectionHeaderPaint)
+            y += 44f
+            drawLayout(canvas, rimAndFrameLayout, left, y)
+        }
 
         canvas.drawText("Generated offline by Sidewall", left, totalHeight - OUTER_PAD - 24f, footerPaint)
         return bitmap

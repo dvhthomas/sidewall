@@ -12,7 +12,7 @@ data class MechanicCardModel(
     val valveType: ValveType = ValveType.UNKNOWN,
     val pressureLabel: String?,
     val tubeBoxLabels: List<String>,
-    val replacementTireGuidance: String,
+    val replacementTireGuidance: String = "",
     val warnings: List<TireWarning>,
     val shoppingSearchQuery: String,
     val shopChecklistLines: List<String>,
@@ -20,7 +20,12 @@ data class MechanicCardModel(
     val availableSystems: List<MeasurementSystem> = emptyList(),
     val isRimOnly: Boolean = false,
     val rimValidated: Boolean = false,
-    val tubeBuyingGuide: TubeBuyingGuide? = null
+    val tubeBuyingGuide: TubeBuyingGuide? = null,
+    val rimSummary: String? = null,
+    val frameClearanceSummary: String? = null,
+    val innerRimWidthMm: Int? = null,
+    val rimDepthMm: Int? = null,
+    val maxFrameClearanceMm: Int? = null
 )
 
 /**
@@ -29,7 +34,7 @@ data class MechanicCardModel(
  */
 object WheelRimDisplayPolicy {
     fun isRimValidated(wheel: WheelSpecRecord, hasRimPhoto: Boolean): Boolean =
-        wheel.innerRimWidthMm != null || hasRimPhoto
+        wheel.innerRimWidthMm != null || wheel.rimDepthMm != null || hasRimPhoto
 
     /**
      * Returns the rim badge label to show on a wheelset card, or `null` when the rim
@@ -37,6 +42,7 @@ object WheelRimDisplayPolicy {
      */
     fun badgeText(wheel: WheelSpecRecord, hasRimPhoto: Boolean): String? = when {
         wheel.innerRimWidthMm != null -> "Rim ${wheel.bsdMm}×${wheel.innerRimWidthMm}"
+        wheel.rimDepthMm != null -> "Rim ${wheel.rimDepthMm} mm tall"
         hasRimPhoto -> "Rim ${wheel.bsdMm} mm"
         wheel.etrtoCode == null -> "Rim ${wheel.bsdMm} mm (inferred)"
         else -> null
@@ -50,7 +56,9 @@ object MechanicCardFormatter {
         valveType: ValveType = ValveType.UNKNOWN,
         bikeName: String? = null,
         preferredSystem: MeasurementSystem? = null,
-        rimValidated: Boolean = false
+        rimValidated: Boolean = false,
+        innerRimWidthMm: Int? = null,
+        rimDepthMm: Int? = null
     ): MechanicCardModel {
         val tire = analysis.primaryTire
         val title = bikeName?.takeIf { it.isNotBlank() } ?: "Tire & Tube Card"
@@ -64,7 +72,7 @@ object MechanicCardFormatter {
                 valveType = valveType,
                 pressureLabel = formatPressure(analysis.pressure),
                 tubeBoxLabels = emptyList(),
-                replacementTireGuidance = "Read the 3-digit ISO bead-seat diameter on the tire or rim first.",
+                replacementTireGuidance = "",
                 warnings = analysis.warnings,
                 shoppingSearchQuery = buildShoppingQuery(sizeToken = null, valveType = valveType),
                 shopChecklistLines = listOf("Bike: $title", "Valve: ${valveType.displayName}"),
@@ -93,7 +101,8 @@ object MechanicCardFormatter {
             tire = tire,
             recommendations = analysis.tubeRecommendations,
             valveType = valveType,
-            preferredSystem = preferredSystem ?: MeasurementSystem.FRENCH
+            preferredSystem = preferredSystem ?: MeasurementSystem.FRENCH,
+            rimDepthMm = rimDepthMm
         )
         val primaryTube = rawTopTubes.firstOrNull()?.let(::cleanShoppingTubeLabel) ?: tire.etrtoCode
         val pressureLabel = if (preferredSystem == null) {
@@ -101,13 +110,12 @@ object MechanicCardFormatter {
         } else {
             TireDisplayFormatter.formatPressure(analysis.pressure, preferredSystem)
         }
-        val replacementMin = (tire.widthMm - 3).coerceAtLeast(18)
-        val replacementMax = tire.widthMm + 3
-        val replacementGuidance = if (rimValidated) {
-            "Fits ${tire.bsdMm} mm wheels (${labels.wheelClass}); similar replacement widths: ${replacementMin}–${replacementMax} mm."
-        } else {
-            "Inferred ${tire.bsdMm} mm rim (${labels.wheelClass}) from tire size; similar replacement widths: ${replacementMin}–${replacementMax} mm."
-        }
+        val rimSummary = buildRimSummary(
+            bsdMm = tire.bsdMm,
+            innerRimWidthMm = innerRimWidthMm,
+            rimDepthMm = rimDepthMm,
+            valveType = valveType
+        )
 
         val query = buildShoppingQuery(sizeToken = primaryTube, valveType = valveType)
 
@@ -119,7 +127,7 @@ object MechanicCardFormatter {
             add("Valve: ${valveType.displayName}")
             if (formattedTopTubes.isNotEmpty()) add("Compatible Tubes: ${formattedTopTubes.joinToString(" / ")}")
             add("Box Check: ${buyingGuide.anyBoxRule}")
-            add("Replacement Tire: $replacementGuidance")
+            rimSummary?.let { add("Wheel Rim: $it") }
             pressureLabel?.let { add("Sidewall Pressure: $it") }
             if (analysis.warnings.isNotEmpty()) {
                 add("Watch Out: ${analysis.warnings.joinToString("; ") { it.title }}")
@@ -135,22 +143,26 @@ object MechanicCardFormatter {
             valveType = valveType,
             pressureLabel = pressureLabel,
             tubeBoxLabels = formattedTopTubes,
-            replacementTireGuidance = replacementGuidance,
+            replacementTireGuidance = rimSummary.orEmpty(),
             warnings = analysis.warnings,
             shoppingSearchQuery = query,
             shopChecklistLines = checklist,
             activeSystem = display.activeSystem,
             availableSystems = display.availableSystems,
             isRimOnly = false,
-            rimValidated = rimValidated,
-            tubeBuyingGuide = buyingGuide
+            rimValidated = rimValidated || innerRimWidthMm != null || rimDepthMm != null,
+            tubeBuyingGuide = buyingGuide,
+            rimSummary = rimSummary,
+            innerRimWidthMm = innerRimWidthMm,
+            rimDepthMm = rimDepthMm
         )
     }
 
     fun fromRimAnalysis(
         rimAnalysis: RimAnalysis,
         valveType: ValveType = ValveType.UNKNOWN,
-        bikeName: String? = null
+        bikeName: String? = null,
+        rimDepthMm: Int? = null
     ): MechanicCardModel {
         val rim = rimAnalysis.rimSpec
         val title = bikeName?.takeIf { it.isNotBlank() } ?: "Wheel Rim Card"
@@ -164,7 +176,7 @@ object MechanicCardFormatter {
                 valveType = valveType,
                 pressureLabel = null,
                 tubeBoxLabels = emptyList(),
-                replacementTireGuidance = "Read the 3-digit rim diameter first.",
+                replacementTireGuidance = "",
                 warnings = rimAnalysis.warnings,
                 shoppingSearchQuery = buildShoppingQuery(sizeToken = null, valveType = valveType),
                 shopChecklistLines = listOf("Bike: $title", "Valve: ${valveType.displayName}")
@@ -176,11 +188,16 @@ object MechanicCardFormatter {
         val buyingGuide = TubeBuyingGuideBuilder.forRim(
             rim = rim,
             recommendations = rimAnalysis.tubeRecommendations,
-            valveType = valveType
+            valveType = valveType,
+            rimDepthMm = rimDepthMm
         )
-        val widthRange = rim.recommendedTireWidthRangeMm
-        val replacementGuidance =
-            "Rim ${rim.etrtoRimCode} supports ~${widthRange.first}–${widthRange.last} mm wide tires (check frame clearance & current tire width)."
+        val rimSummary = buildRimSummary(
+            bsdMm = rim.beadSeatDiameterMm,
+            innerRimWidthMm = rim.innerRimWidthMm,
+            rimDepthMm = rimDepthMm,
+            valveType = valveType,
+            explicitWidthRange = rim.recommendedTireWidthRangeMm
+        ) ?: "Rim ${rim.etrtoRimCode} supports ~${rim.recommendedTireWidthRangeMm.first}–${rim.recommendedTireWidthRangeMm.last} mm wide tires."
         val rimSearchToken = stdName.substringBefore(" ").ifBlank { "${rim.beadSeatDiameterMm}mm" }
         val query = buildShoppingQuery(sizeToken = rimSearchToken, valveType = valveType)
 
@@ -191,7 +208,7 @@ object MechanicCardFormatter {
             add("Ask for: ${buyingGuide.askForLine}")
             add("Valve: ${valveType.displayName}")
             if (topTubes.isNotEmpty()) add("Likely Tubes: ${topTubes.joinToString(" / ")}")
-            add("Replacement Tire Range: $replacementGuidance")
+            add("Wheel Rim: $rimSummary")
         }
 
         return MechanicCardModel(
@@ -203,13 +220,16 @@ object MechanicCardFormatter {
             valveType = valveType,
             pressureLabel = null,
             tubeBoxLabels = topTubes,
-            replacementTireGuidance = replacementGuidance,
+            replacementTireGuidance = rimSummary,
             warnings = rimAnalysis.warnings,
             shoppingSearchQuery = query,
             shopChecklistLines = checklist,
             isRimOnly = true,
             rimValidated = true,
-            tubeBuyingGuide = buyingGuide
+            tubeBuyingGuide = buyingGuide,
+            rimSummary = rimSummary,
+            innerRimWidthMm = rim.innerRimWidthMm,
+            rimDepthMm = rimDepthMm
         )
     }
 
@@ -231,7 +251,12 @@ object MechanicCardFormatter {
             val rimAnalysis = RimMarkingParser.analyze(wheel.sourceMarking)
                 .takeIf { it.rimSpec?.beadSeatDiameterMm == wheel.bsdMm }
                 ?: RimMarkingParser.analyze("${wheel.bsdMm}x${wheel.innerRimWidthMm}")
-            val base = fromRimAnalysis(rimAnalysis, wheel.valveType, title)
+            val base = fromRimAnalysis(
+                rimAnalysis = rimAnalysis,
+                valveType = wheel.valveType,
+                bikeName = title,
+                rimDepthMm = wheel.rimDepthMm
+            )
             return applyFrameClearance(applySavedPressure(base, wheel.pressureSummary, preferredSystem), bike.maxFrameClearanceMm)
         }
 
@@ -251,7 +276,9 @@ object MechanicCardFormatter {
             valveType = wheel.valveType,
             bikeName = title,
             preferredSystem = preferredSystem,
-            rimValidated = rimValidated
+            rimValidated = rimValidated,
+            innerRimWidthMm = wheel.innerRimWidthMm,
+            rimDepthMm = wheel.rimDepthMm
         ).copy(widthConfirmed = wheel.widthConfirmed)
         return applyFrameClearance(applySavedPressure(base, wheel.pressureSummary, preferredSystem), bike.maxFrameClearanceMm)
     }
@@ -268,7 +295,8 @@ object MechanicCardFormatter {
         }
         add("Valve: ${card.valveLabel}")
         card.pressureLabel?.takeIf { it.isNotBlank() }?.let { add("Pressure: $it") }
-        add("Replacement tire: ${card.replacementTireGuidance}")
+        card.rimSummary?.takeIf { it.isNotBlank() }?.let { add("Wheel rim: $it") }
+        card.frameClearanceSummary?.takeIf { it.isNotBlank() }?.let { add("Frame clearance: $it") }
         if (card.warnings.isNotEmpty()) {
             add("Watch out: ${card.warnings.joinToString("; ") { it.title }}")
         }
@@ -280,10 +308,44 @@ object MechanicCardFormatter {
         }
     }.joinToString("\n")
 
+    private fun buildRimSummary(
+        bsdMm: Int,
+        innerRimWidthMm: Int?,
+        rimDepthMm: Int?,
+        valveType: ValveType,
+        explicitWidthRange: IntRange? = null
+    ): String? {
+        if (innerRimWidthMm == null && rimDepthMm == null) return null
+        val parts = buildList {
+            if (innerRimWidthMm != null) {
+                val widthRange = explicitWidthRange
+                    ?: RimMarkingParser.analyze("${bsdMm}x${innerRimWidthMm}").rimSpec?.recommendedTireWidthRangeMm
+                val rangeNote = widthRange?.let { " — supports ~${it.first}–${it.last} mm tires" }.orEmpty()
+                add("Rim ${bsdMm}×${innerRimWidthMm} (${innerRimWidthMm} mm inside width)$rangeNote")
+            }
+            if (rimDepthMm != null) {
+                val stemNote = if (valveType == ValveType.PRESTA || valveType == ValveType.UNKNOWN) {
+                    " → ${TubeBuyingGuideBuilder.recommendedPrestaStemLabel(rimDepthMm)}"
+                } else {
+                    ""
+                }
+                add("Rim height: $rimDepthMm mm$stemNote")
+            }
+        }
+        return parts.joinToString("\n").ifBlank { null }
+    }
+
     private fun applyFrameClearance(card: MechanicCardModel, maxFrameClearanceMm: Int?): MechanicCardModel {
-        val sentence = TireClearanceCalculator.summarySentence(maxFrameClearanceMm) ?: return card
+        val eval = TireClearanceCalculator.evaluate(maxFrameClearanceMm) ?: return card
+        val sentence = TireClearanceCalculator.summarySentence(eval.measuredGapMm) ?: return card
+        val combinedGuidance = listOfNotNull(
+            card.rimSummary?.takeIf { it.isNotBlank() },
+            sentence
+        ).joinToString("\n")
         return card.copy(
-            replacementTireGuidance = "${card.replacementTireGuidance}\n$sentence",
+            maxFrameClearanceMm = eval.measuredGapMm,
+            frameClearanceSummary = sentence,
+            replacementTireGuidance = combinedGuidance,
             shopChecklistLines = card.shopChecklistLines + sentence
         )
     }

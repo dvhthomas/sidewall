@@ -188,4 +188,12 @@ class TubeBuyingGuideTest {
         assertEquals("60 mm stem", tiers[1].recommendedStem)
         assertEquals("80 mm stem", tiers[2].recommendedStem)
     }
+
+    @Test
+    fun `Presta valve stem guidance uses plain language instead of deep aero jargon`() {
+        val guidance = TubeBuyingGuideBuilder.valveStemGuidance(ValveType.PRESTA)
+        assertFalse(guidance.contains("deep aero", ignoreCase = true), "Avoid 'deep aero' jargon: $guidance")
+        assertTrue(guidance.contains("40–48 mm"), "Expected standard stem range: $guidance")
+        assertTrue(guidance.contains("60–80 mm"), "Expected taller rim stem range: $guidance")
+    }
 }

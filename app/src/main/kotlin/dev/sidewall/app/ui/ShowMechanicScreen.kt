@@ -119,6 +119,9 @@ fun ShowMechanicScreen(
     onBack: () -> Unit,
     onGoHome: () -> Unit = onBack,
     onOpenHelp: () -> Unit = {},
+    onOpenValveStemHelp: (() -> Unit)? = null,
+    onOpenRimWidthHelp: (() -> Unit)? = null,
+    onOpenClearanceHelp: (() -> Unit)? = null,
     savedBike: BikeProfile? = null,
     savedWheel: WheelSpecRecord? = null,
     onRenameBike: ((String) -> Unit)? = null,
@@ -127,6 +130,7 @@ fun ShowMechanicScreen(
     onSnapValvePhoto: (() -> Unit)? = null,
     onPickValvePhoto: (() -> Unit)? = null,
     onUpdateTireWidth: ((Int) -> Unit)? = null,
+    onUpdateWheelRim: ((innerRimWidthMm: Int?, rimDepthMm: Int?) -> Unit)? = null,
     onUpdateFrameClearance: ((Int?) -> Unit)? = null,
     onFixSize: (() -> Unit)? = null,
     onDeleteWheel: (() -> Unit)? = null,
@@ -154,6 +158,7 @@ fun ShowMechanicScreen(
     var showValvePicker by rememberSaveable { mutableStateOf(false) }
     var showRimDepthGuide by rememberSaveable { mutableStateOf(false) }
     var showConfirmWidthDialog by rememberSaveable { mutableStateOf(false) }
+    var showRimDialog by rememberSaveable { mutableStateOf(false) }
     var showClearanceDialog by rememberSaveable { mutableStateOf(false) }
     var showRenameBikeDialog by rememberSaveable { mutableStateOf(false) }
     var showRenameWheelDialog by rememberSaveable { mutableStateOf(false) }
@@ -623,16 +628,28 @@ fun ShowMechanicScreen(
                                 if (card.valveType == ValveType.PRESTA) {
                                     Row(
                                         modifier = Modifier
-                                            .padding(top = 4.dp)
+                                            .padding(top = 2.dp)
                                             .clip(RoundedCornerShape(8.dp))
-                                            .clickable { showRimDepthGuide = true }
-                                            .padding(vertical = 2.dp),
+                                            .clickable {
+                                                if (onOpenValveStemHelp != null) {
+                                                    onOpenValveStemHelp()
+                                                } else {
+                                                    showRimDepthGuide = true
+                                                }
+                                            }
+                                            .padding(vertical = 4.dp),
                                         verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(2.dp)
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
                                     ) {
+                                        Icon(
+                                            imageVector = Icons.AutoMirrored.Rounded.HelpOutline,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(15.dp)
+                                        )
                                         Text(
-                                            text = "See rim depth pictures",
-                                            style = MaterialTheme.typography.labelLarge,
+                                            text = "Which stem length do I need? (See pictures)",
+                                            style = MaterialTheme.typography.labelMedium,
                                             fontWeight = FontWeight.SemiBold,
                                             color = MaterialTheme.colorScheme.primary
                                         )
@@ -774,46 +791,145 @@ fun ShowMechanicScreen(
                 }
             }
 
-            // WHEEL RIM & replacement tire guidance card
-            Card(
-                colors = CardDefaults.cardColors(containerColor = PartKind.WHEEL_RIM.cardContainerColor()),
-                border = cardBorder,
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(
-                    modifier = Modifier.padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+            // WHEEL RIM card — empty until the rider actually scans or enters rim measurements
+            val rimSummary = card.rimSummary
+            if (savedBike != null || rimSummary != null) {
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = PartKind.WHEEL_RIM.cardContainerColor()),
+                    border = cardBorder,
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        PartBadge(
-                            kind = if (card.rimValidated) PartKind.WHEEL_RIM else PartKind.TIRE,
-                            text = if (card.rimValidated) "RIM & REPLACEMENT TIRE" else "REPLACEMENT TIRE"
-                        )
-                        if (savedBike != null && onUpdateFrameClearance != null) {
-                            TextButton(
-                                onClick = { showClearanceDialog = true },
-                                colors = ButtonDefaults.textButtonColors(
-                                    contentColor = MaterialTheme.colorScheme.primary
-                                )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            PartBadge(kind = PartKind.WHEEL_RIM, text = "WHEEL RIM")
+                            if (savedBike != null && savedWheel != null && onUpdateWheelRim != null) {
+                                TextButton(
+                                    onClick = { showRimDialog = true },
+                                    colors = ButtonDefaults.textButtonColors(
+                                        contentColor = MaterialTheme.colorScheme.primary
+                                    )
+                                ) {
+                                    Text(
+                                        text = if (rimSummary == null) "Add rim" else "Edit rim",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
+                            }
+                        }
+                        if (rimSummary != null) {
+                            Text(
+                                text = rimSummary,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        } else {
+                            Text(
+                                text = "Not recorded yet — add rim inner width (e.g. 19 mm) or rim height if you want compatible tire widths or exact Presta stem length.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
+
+            // FRAME CLEARANCE card — constant for the bike, empty until measured
+            val frameClearanceSummary = card.frameClearanceSummary
+            if (savedBike != null || frameClearanceSummary != null) {
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = cardBorder,
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(999.dp),
+                                color = palette.frameBadgeBg,
+                                contentColor = palette.frameBadgeInk
                             ) {
                                 Text(
-                                    text = if (savedBike.maxFrameClearanceMm == null) "Add clearance" else "Edit clearance",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.SemiBold
+                                    text = "FRAME CLEARANCE",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                )
+                            }
+                            if (savedBike != null && onUpdateFrameClearance != null) {
+                                TextButton(
+                                    onClick = { showClearanceDialog = true },
+                                    colors = ButtonDefaults.textButtonColors(
+                                        contentColor = MaterialTheme.colorScheme.primary
+                                    )
+                                ) {
+                                    Text(
+                                        text = if (savedBike.maxFrameClearanceMm == null) "Add clearance" else "Edit clearance",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
+                            }
+                        }
+                        if (frameClearanceSummary != null) {
+                            Text(
+                                text = frameClearanceSummary,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        } else {
+                            Text(
+                                text = "Not measured yet — add your narrowest fork or rear-frame gap to know the widest tire this bike can fit.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        if (onOpenClearanceHelp != null && frameClearanceSummary == null) {
+                            Row(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable(onClick = onOpenClearanceHelp)
+                                    .padding(vertical = 2.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.HelpOutline,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                                Text(
+                                    text = "Where to measure clearance (See pictures)",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(16.dp)
                                 )
                             }
                         }
                     }
-                    Text(
-                        text = card.replacementTireGuidance,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
                 }
             }
 
@@ -1139,6 +1255,113 @@ fun ShowMechanicScreen(
                         ) { Text("Clear") }
                     }
                     TextButton(onClick = { showClearanceDialog = false }) { Text("Cancel") }
+                }
+            }
+        )
+    }
+
+    if (showRimDialog && savedWheel != null && onUpdateWheelRim != null) {
+        var innerDraft by rememberSaveable(savedWheel.id, savedWheel.innerRimWidthMm) {
+            mutableStateOf(savedWheel.innerRimWidthMm?.toString().orEmpty())
+        }
+        var depthDraft by rememberSaveable(savedWheel.id, savedWheel.rimDepthMm) {
+            mutableStateOf(savedWheel.rimDepthMm?.toString().orEmpty())
+        }
+        val parsedInner = innerDraft.trim().takeIf { it.isNotEmpty() }?.toIntOrNull()
+        val parsedDepth = depthDraft.trim().takeIf { it.isNotEmpty() }?.toIntOrNull()
+        val innerValid = innerDraft.isBlank() || (parsedInner != null && parsedInner in 8..100)
+        val depthValid = depthDraft.isBlank() || (parsedDepth != null && parsedDepth in 10..120)
+        val canSave = innerValid && depthValid
+
+        AlertDialog(
+            onDismissRequest = { showRimDialog = false },
+            title = { Text(if (savedWheel.hasRimDetails) "Edit wheel rim" else "Add wheel rim") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = "Both fields are optional. Leave either blank if you haven't measured it.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    OutlinedTextField(
+                        value = innerDraft,
+                        onValueChange = { innerDraft = it.filter { ch -> ch.isDigit() }.take(3) },
+                        label = { Text("Inside rim width (mm)") },
+                        placeholder = { Text("e.g. 19 (from 622×19)") },
+                        singleLine = true,
+                        isError = !innerValid,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    if (onOpenRimWidthHelp != null) {
+                        Text(
+                            text = "How to find inside rim width ›",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(6.dp))
+                                .clickable {
+                                    showRimDialog = false
+                                    onOpenRimWidthHelp()
+                                }
+                                .padding(vertical = 2.dp)
+                        )
+                    }
+                    OutlinedTextField(
+                        value = depthDraft,
+                        onValueChange = { depthDraft = it.filter { ch -> ch.isDigit() }.take(3) },
+                        label = { Text("Rim height / depth (mm)") },
+                        placeholder = { Text("e.g. 22 standard · 45–60 tall") },
+                        singleLine = true,
+                        isError = !depthValid,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    if (parsedDepth != null && parsedDepth in 10..120) {
+                        Text(
+                            text = "Presta stem: ${dev.sidewall.core.TubeBuyingGuideBuilder.recommendedPrestaStemLabel(parsedDepth)}",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                    if (onOpenValveStemHelp != null) {
+                        Text(
+                            text = "How to measure rim height (See pictures) ›",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(6.dp))
+                                .clickable {
+                                    showRimDialog = false
+                                    onOpenValveStemHelp()
+                                }
+                                .padding(vertical = 2.dp)
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    enabled = canSave,
+                    onClick = {
+                        onUpdateWheelRim(parsedInner, parsedDepth)
+                        showRimDialog = false
+                    }
+                ) { Text("Save") }
+            },
+            dismissButton = {
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (savedWheel.hasRimDetails) {
+                        TextButton(
+                            onClick = {
+                                onUpdateWheelRim(null, null)
+                                showRimDialog = false
+                            }
+                        ) { Text("Clear") }
+                    }
+                    TextButton(onClick = { showRimDialog = false }) { Text("Cancel") }
                 }
             }
         )

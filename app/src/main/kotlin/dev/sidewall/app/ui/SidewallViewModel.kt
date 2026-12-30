@@ -1054,6 +1054,36 @@ class SidewallViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    fun updateWheelRim(bikeId: String, wheelId: String, innerRimWidthMm: Int?, rimDepthMm: Int?) {
+        launchGuarded("Could not update wheel rim") {
+            val updated = withContext(Dispatchers.IO) {
+                garageRepo.updateWheelRim(bikeId, wheelId, innerRimWidthMm, rimDepthMm)
+            }
+            refreshBikes()
+            if (updated != null) {
+                _uiState.update { state ->
+                    val nextCard = if (state.activeMechanicBikeId == bikeId) {
+                        val wheel = dev.sidewall.core.GarageStateEngine.findWheel(updated, wheelId)
+                        wheel?.let {
+                            MechanicCardFormatter.fromBikeWheel(updated, it, state.preferredMeasurementSystem)
+                        } ?: state.activeMechanicCard
+                    } else {
+                        state.activeMechanicCard
+                    }
+                    val toast = if (innerRimWidthMm == null && rimDepthMm == null) {
+                        "Cleared rim details for ${updated.name}"
+                    } else {
+                        "Saved wheel rim details for ${updated.name}"
+                    }
+                    state.copy(
+                        activeMechanicCard = nextCard,
+                        statusToast = toast
+                    )
+                }
+            }
+        }
+    }
+
     fun deleteWheel(bikeId: String, wheelId: String) {
         launchGuarded("Could not remove wheelset") {
             withContext(Dispatchers.IO) { garageRepo.deleteWheel(bikeId, wheelId) }

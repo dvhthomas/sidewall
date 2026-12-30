@@ -275,7 +275,7 @@ object TireStandards {
             aliases = "French valve, Sclaverand",
             rimHoleMm = "6 mm (narrow)",
             howToSpot = "Skinny metal stem (~6 mm) with a tiny unscrewable locknut at the very tip.",
-            tip = "Check your rim depth: standard rims use 40–48 mm stems; tall/deep rims need 60 mm or 80 mm."
+            tip = "Match stem length to how tall your rim is: 40–48 mm fits most everyday rims; tall rims need 60–80 mm so your pump can clamp on."
         ),
         ValveGuideItem(
             name = "Schrader (AV)",

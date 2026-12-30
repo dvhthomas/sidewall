@@ -43,6 +43,7 @@ interface BikeGarageStore {
     fun renameWheel(bikeId: String, wheelId: String, newLabel: String): BikeProfile?
     fun updateWheelValve(bikeId: String, wheelId: String, valveType: ValveType): BikeProfile?
     fun updateWheelWidth(bikeId: String, wheelId: String, widthMm: Int): BikeProfile?
+    fun updateWheelRim(bikeId: String, wheelId: String, innerRimWidthMm: Int?, rimDepthMm: Int?): BikeProfile?
     fun updateWheelFromRescan(
         bikeId: String,
         targetWheelId: String?,
@@ -176,6 +177,26 @@ class LocalBikeGarageRepository(
     @Synchronized
     override fun updateWheelWidth(bikeId: String, wheelId: String, widthMm: Int): BikeProfile? {
         val result = GarageStateEngine.updateWheelWidth(loadSnapshot(), bikeId, wheelId, widthMm, clock(), idGen) ?: return null
+        persistSnapshot(result.snapshot)
+        return result.bike
+    }
+
+    @Synchronized
+    override fun updateWheelRim(
+        bikeId: String,
+        wheelId: String,
+        innerRimWidthMm: Int?,
+        rimDepthMm: Int?
+    ): BikeProfile? {
+        val result = GarageStateEngine.updateWheelRim(
+            snapshot = loadSnapshot(),
+            bikeId = bikeId,
+            wheelId = wheelId,
+            innerRimWidthMm = innerRimWidthMm,
+            rimDepthMm = rimDepthMm,
+            nowEpochMs = clock(),
+            idGenerator = idGen
+        ) ?: return null
         persistSnapshot(result.snapshot)
         return result.bike
     }

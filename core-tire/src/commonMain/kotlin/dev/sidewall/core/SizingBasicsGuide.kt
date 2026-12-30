@@ -26,13 +26,39 @@ data class ReferenceArticle(
     val description: String
 )
 
+data class ValveStemLengthTier(
+    val rimHeightLabel: String,
+    val rimHeightExample: String,
+    val recommendedStemMm: String
+)
+
 object SizingBasicsGuide {
+
+    const val TOPIC_VALVE_STEM_LENGTH = "valve-stem-length"
 
     val sourceArticle = ReferenceArticle(
         title = "Tire Sizing Systems",
         author = "Sheldon Brown",
         url = "https://www.sheldonbrown.com/tire-sizing.html",
         description = "The classic, plain-English reference on ISO/ETRTO numbers, traditional wheel sizes, and rim-to-tire width compatibility."
+    )
+
+    val valveStemLengthTiers: List<ValveStemLengthTier> = listOf(
+        ValveStemLengthTier(
+            rimHeightLabel = "Standard rim (under 30 mm / ~1 in)",
+            rimHeightExample = "Most commuter, hybrid, mountain & everyday road bikes",
+            recommendedStemMm = "40–48 mm"
+        ),
+        ValveStemLengthTier(
+            rimHeightLabel = "Medium-tall rim (35–50 mm / ~1.5–2 in)",
+            rimHeightExample = "Mid-height road and gravel wheels",
+            recommendedStemMm = "60 mm"
+        ),
+        ValveStemLengthTier(
+            rimHeightLabel = "Very tall rim (55–70 mm / over 2 in)",
+            rimHeightExample = "Tall, blade-like racing or time-trial wheels",
+            recommendedStemMm = "80 mm"
+        )
     )
 
     val topics: List<SizingGuideTopic> = listOf(
@@ -54,6 +80,18 @@ object SizingBasicsGuide {
             points = listOf(
                 "Example: a 700 × 28–38c tube fits 32, 35, and 37 mm tires on a 622 wheel.",
                 "Just match the wheel size and valve type (skinny Presta vs. car-style Schrader)."
+            )
+        ),
+        SizingGuideTopic(
+            id = TOPIC_VALVE_STEM_LENGTH,
+            category = GuideCategory.INNER_TUBE,
+            title = "Choosing Valve Stem Length",
+            summary = "Your valve stem must pass through the hollow rim and still stick out ~20 mm so your bike pump can clamp on.",
+            points = listOf(
+                "Most everyday bikes have a standard rim (under 30 mm / ~1 inch tall) and use a 40–48 mm Presta stem.",
+                "Taller, racing-style rims need a longer 60 mm or 80 mm stem so the valve isn't buried inside the rim.",
+                "To check your wheel, measure the metal or carbon rim band from the tire edge down to where the spokes attach.",
+                "Buying online and unsure between two sizes? Pick one size longer (e.g., 48 mm instead of 40 mm)—too short won't reach your pump, while slightly longer still works fine."
             )
         ),
         SizingGuideTopic(
@@ -87,4 +125,6 @@ object SizingBasicsGuide {
             )
         )
     )
+
+    fun findTopic(id: String): SizingGuideTopic? = topics.firstOrNull { it.id == id }
 }

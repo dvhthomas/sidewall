@@ -34,6 +34,33 @@ data class BikePhotoRecord(
     val parsedRawText: String = ""
 )
 
+/**
+ * A single tire mounted on (or kept for) a wheelset.
+ * Most riders have 1 tire per wheelset; power users can track seasonal or front/rear tires on the same rim.
+ */
+@Serializable
+data class TireMountRecord(
+    val id: String = "",
+    val label: String = "",
+    val position: WheelPosition = WheelPosition.BOTH,
+    val widthMm: Int? = null,
+    val bsdMm: Int,
+    val widthConfirmed: Boolean = true,
+    val sourceMarking: String,
+    val pressureSummary: String? = null,
+    val isMounted: Boolean = true
+) {
+    val etrtoCode: String?
+        get() = widthMm?.let { "$it-$bsdMm" }
+}
+
+/**
+ * Wheelset (rim + mounted/spare tires) belonging to a bike.
+ *
+ * Rim measurements ([innerRimWidthMm], [rimDepthMm]) stay null until the rider actually scans or enters them.
+ * [tires] holds the wheelset's tire list; for legacy single-tire records where [tires] is empty,
+ * [effectiveTires] and [activeTire] synthesize the single tire cleanly without breaking persisted JSON.
+ */
 @Serializable
 data class WheelSpecRecord(
     val id: String = "",
@@ -42,16 +69,44 @@ data class WheelSpecRecord(
     val etrtoWidthMm: Int? = null,
     val bsdMm: Int,
     val innerRimWidthMm: Int? = null,
+    val rimDepthMm: Int? = null,
     val widthConfirmed: Boolean = true,
     val sourceMarking: String,
     val valveType: ValveType = ValveType.UNKNOWN,
-    val pressureSummary: String? = null
+    val pressureSummary: String? = null,
+    val tires: List<TireMountRecord> = emptyList()
 ) {
     val etrtoCode: String?
         get() = etrtoWidthMm?.let { "$it-$bsdMm" }
 
     val displayHeading: String
         get() = if (label.isNotBlank()) "${label.trim()} · ${position.displayName}" else position.displayName
+
+    val hasRimDetails: Boolean
+        get() = innerRimWidthMm != null || rimDepthMm != null
+
+    val effectiveTires: List<TireMountRecord>
+        get() = if (tires.isNotEmpty()) {
+            tires
+        } else if (etrtoWidthMm != null || sourceMarking.isNotBlank()) {
+            listOf(
+                TireMountRecord(
+                    id = id.ifBlank { "tire_${position.name.lowercase()}" },
+                    position = position,
+                    widthMm = etrtoWidthMm,
+                    bsdMm = bsdMm,
+                    widthConfirmed = widthConfirmed,
+                    sourceMarking = sourceMarking,
+                    pressureSummary = pressureSummary,
+                    isMounted = true
+                )
+            )
+        } else {
+            emptyList()
+        }
+
+    val activeTire: TireMountRecord?
+        get() = effectiveTires.firstOrNull { it.isMounted } ?: effectiveTires.firstOrNull()
 }
 
 /**

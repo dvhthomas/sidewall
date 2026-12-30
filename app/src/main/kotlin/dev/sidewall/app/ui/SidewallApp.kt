@@ -37,6 +37,7 @@ fun SidewallApp(viewModel: SidewallViewModel = viewModel()) {
     var showEngineSheet by rememberSaveable { mutableStateOf(false) }
     var showManualDialog by rememberSaveable { mutableStateOf(false) }
     var activeHelpTab by rememberSaveable { mutableStateOf<HelpTab?>(null) }
+    var activeHelpTopicId by rememberSaveable { mutableStateOf<String?>(null) }
     var showSettings by rememberSaveable { mutableStateOf(false) }
     var showBackupRestore by rememberSaveable { mutableStateOf(false) }
     var showSaveBikeDialog by rememberSaveable { mutableStateOf(false) }
@@ -100,7 +101,10 @@ fun SidewallApp(viewModel: SidewallViewModel = viewModel()) {
             when {
                 showBackupRestore -> showBackupRestore = false
                 showSettings -> showSettings = false
-                activeHelpTab != null -> activeHelpTab = null
+                activeHelpTab != null -> {
+                    activeHelpTab = null
+                    activeHelpTopicId = null
+                }
                 mechanicCard != null -> viewModel.closeMechanicCard()
                 state.selectedBikeId != null -> viewModel.closeBikeDetail()
                 analysis != null -> viewModel.clearResult()
@@ -114,7 +118,13 @@ fun SidewallApp(viewModel: SidewallViewModel = viewModel()) {
             showBackupRestore = false
             showSettings = false
             activeHelpTab = null
+            activeHelpTopicId = null
             viewModel.returnHome()
+        }
+
+        val openHelp: (HelpTab, String?) -> Unit = { tab, topicId ->
+            activeHelpTab = tab
+            activeHelpTopicId = topicId
         }
 
         when {
@@ -159,9 +169,13 @@ fun SidewallApp(viewModel: SidewallViewModel = viewModel()) {
 
             activeHelpTab != null -> {
                 SizingHelpScreen(
-                    onBack = { activeHelpTab = null },
+                    onBack = {
+                        activeHelpTab = null
+                        activeHelpTopicId = null
+                    },
                     onGoHome = goHome,
                     initialTab = activeHelpTab!!,
+                    initialTopicId = activeHelpTopicId,
                     onCheckWheelRim = { showManualDialog = true }
                 )
             }
@@ -177,7 +191,16 @@ fun SidewallApp(viewModel: SidewallViewModel = viewModel()) {
                     photos = state.mechanicPhotos,
                     onBack = { viewModel.closeMechanicCard() },
                     onGoHome = { viewModel.returnHome() },
-                    onOpenHelp = { activeHelpTab = HelpTab.SIZING_BASICS },
+                    onOpenHelp = { openHelp(HelpTab.SIZING_BASICS, null) },
+                    onOpenValveStemHelp = {
+                        openHelp(HelpTab.SIZING_BASICS, dev.sidewall.core.SizingBasicsGuide.TOPIC_VALVE_STEM_LENGTH)
+                    },
+                    onOpenRimWidthHelp = {
+                        openHelp(HelpTab.SIZING_BASICS, "rim-bead-width")
+                    },
+                    onOpenClearanceHelp = {
+                        openHelp(HelpTab.SIZING_BASICS, "frame-fork-clearance")
+                    },
                     savedBike = savedBike,
                     savedWheel = savedWheel,
                     onRenameBike = savedBike?.let { bike -> { newName -> viewModel.renameBike(bike.id, newName) } },
@@ -210,6 +233,9 @@ fun SidewallApp(viewModel: SidewallViewModel = viewModel()) {
                     },
                     onUpdateTireWidth = if (savedBike != null && savedWheelId != null) {
                         { widthMm -> viewModel.updateWheelWidth(savedBike.id, savedWheelId, widthMm) }
+                    } else null,
+                    onUpdateWheelRim = if (savedBike != null && savedWheelId != null) {
+                        { innerMm, depthMm -> viewModel.updateWheelRim(savedBike.id, savedWheelId, innerMm, depthMm) }
                     } else null,
                     onUpdateFrameClearance = savedBike?.let { bike ->
                         { gapMm -> viewModel.updateFrameClearance(bike.id, gapMm) }
@@ -244,7 +270,7 @@ fun SidewallApp(viewModel: SidewallViewModel = viewModel()) {
                     photoFiles = state.bikePhotoFiles,
                     statusToast = state.statusToast,
                     onBack = { viewModel.closeBikeDetail() },
-                    onOpenHelp = { activeHelpTab = HelpTab.SIZING_BASICS },
+                    onOpenHelp = { openHelp(HelpTab.SIZING_BASICS, null) },
                     onRenameBike = { newName -> viewModel.renameBike(selectedBike.id, newName) },
                     onUpdateFrameClearance = { gapMm -> viewModel.updateFrameClearance(selectedBike.id, gapMm) },
                     onUpdateWheelValve = { wheel, valve ->
@@ -290,7 +316,7 @@ fun SidewallApp(viewModel: SidewallViewModel = viewModel()) {
                         bikeCount = 0,
                         onStartScan = { viewModel.closeGarage() },
                         onOpenGarage = {},
-                        onOpenSizingGuide = { activeHelpTab = HelpTab.SIZING_BASICS },
+                        onOpenSizingGuide = { openHelp(HelpTab.SIZING_BASICS, null) },
                         onOpenSettings = { showSettings = true }
                     )
                 } else {
@@ -300,7 +326,8 @@ fun SidewallApp(viewModel: SidewallViewModel = viewModel()) {
                         statusToast = state.statusToast,
                         onBack = { viewModel.closeGarage() },
                         onOpenBike = { bike -> viewModel.openBikeDetail(bike.id) },
-                        onOpenHelp = { activeHelpTab = HelpTab.SIZING_BASICS },
+                        onOpenHelp = { openHelp(HelpTab.SIZING_BASICS, null) },
+                        onOpenHelpTopic = { topicId -> openHelp(HelpTab.SIZING_BASICS, topicId) },
                         onOpenSettings = { showSettings = true },
                         onShowMechanic = { bike, wheel -> viewModel.openMechanicFromBike(bike, wheel) },
                         onAddPhotoToBike = { bike, kind ->
@@ -357,9 +384,12 @@ fun SidewallApp(viewModel: SidewallViewModel = viewModel()) {
                     },
                     onSaveToBike = { showSaveBikeDialog = true },
                     onShowMechanic = { viewModel.openMechanicFromCurrentResult() },
-                    onOpenFieldGuide = { activeHelpTab = HelpTab.HOW_TO_SCAN },
+                    onOpenFieldGuide = { openHelp(HelpTab.HOW_TO_SCAN, null) },
                     onCheckRim = { showManualDialog = true },
-                    onOpenSizingHelp = { activeHelpTab = HelpTab.SIZING_BASICS },
+                    onOpenSizingHelp = { openHelp(HelpTab.SIZING_BASICS, null) },
+                    onOpenValveStemHelp = {
+                        openHelp(HelpTab.SIZING_BASICS, dev.sidewall.core.SizingBasicsGuide.TOPIC_VALVE_STEM_LENGTH)
+                    },
                     preferredMeasurementSystem = state.preferredMeasurementSystem,
                     onSelectMeasurementSystem = { viewModel.selectMeasurementSystem(it) },
                     onShareCard = { viewModel.shareCurrentScanCard() }
@@ -389,7 +419,7 @@ fun SidewallApp(viewModel: SidewallViewModel = viewModel()) {
                     },
                     onOpenManualEntry = { showManualDialog = true },
                     onOpenGarage = { viewModel.openGarage() },
-                    onOpenFieldGuide = { activeHelpTab = HelpTab.HOW_TO_SCAN },
+                    onOpenFieldGuide = { openHelp(HelpTab.HOW_TO_SCAN, null) },
                     onDismissError = { viewModel.clearError() }
                 )
             }

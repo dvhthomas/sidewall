@@ -88,6 +88,7 @@ fun GarageScreen(
     onBack: () -> Unit,
     onOpenBike: (BikeProfile) -> Unit = {},
     onOpenHelp: () -> Unit = {},
+    onOpenHelpTopic: (String) -> Unit = { onOpenHelp() },
     onOpenSettings: () -> Unit = {},
     onShowMechanic: (BikeProfile, WheelSpecRecord) -> Unit,
     onAddPhotoToBike: (BikeProfile, BikePhotoKind) -> Unit,
@@ -203,7 +204,7 @@ fun GarageScreen(
                         valvePickerBikeId = bike.id
                         valvePickerWheelKey = wheel.id.ifBlank { "${wheel.position.name}_${wheel.sourceMarking}" }
                     },
-                    onOpenHelp = onOpenHelp,
+                    onOpenHelpTopic = onOpenHelpTopic,
                     onLookupSize = onLookupSize,
                     onClearSearch = { searchQuery = "" },
                     modifier = Modifier.weight(1f)
@@ -366,7 +367,7 @@ private fun GarageSearchResultsView(
     onOpenBike: (BikeProfile) -> Unit,
     onShowMechanic: (BikeProfile, WheelSpecRecord) -> Unit,
     onEditWheelValve: (BikeProfile, WheelSpecRecord) -> Unit,
-    onOpenHelp: () -> Unit,
+    onOpenHelpTopic: (String) -> Unit,
     onLookupSize: ((String) -> Unit)?,
     onClearSearch: () -> Unit,
     modifier: Modifier = Modifier
@@ -482,7 +483,7 @@ private fun GarageSearchResultsView(
                         GuideSearchResultCard(
                             topic = topic,
                             cardBorder = cardBorder,
-                            onOpenHelp = onOpenHelp
+                            onOpenHelp = { onOpenHelpTopic(topic.id) }
                         )
                     }
                 }

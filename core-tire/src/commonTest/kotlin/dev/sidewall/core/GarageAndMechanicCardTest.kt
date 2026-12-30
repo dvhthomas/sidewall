@@ -25,7 +25,8 @@ class GarageAndMechanicCardTest {
         assertTrue(card.tubeBoxLabels.isNotEmpty())
         assertEquals("700x35-45c Presta valve bike inner tube", card.shoppingSearchQuery)
         assertTrue(card.shopChecklistLines.any { it.contains("37-622") })
-        assertTrue(card.replacementTireGuidance.contains("622"))
+        assertNull(card.rimSummary)
+        assertNull(card.frameClearanceSummary)
     }
 
     @Test
@@ -262,7 +263,7 @@ class GarageAndMechanicCardTest {
         )
         val inferredCard = MechanicCardFormatter.fromBikeWheel(tireOnlyBike, tireOnlyWheel)
         assertFalse(inferredCard.rimValidated)
-        assertTrue(inferredCard.replacementTireGuidance.contains("Inferred", ignoreCase = true))
+        assertNull(inferredCard.rimSummary)
 
         val bikeWithRimPhoto = tireOnlyBike.copy(
             photos = tireOnlyBike.photos + BikePhotoRecord(
@@ -274,6 +275,5 @@ class GarageAndMechanicCardTest {
         )
         val validatedCard = MechanicCardFormatter.fromBikeWheel(bikeWithRimPhoto, tireOnlyWheel)
         assertTrue(validatedCard.rimValidated)
-        assertFalse(validatedCard.replacementTireGuidance.contains("Inferred", ignoreCase = true))
     }
 }
