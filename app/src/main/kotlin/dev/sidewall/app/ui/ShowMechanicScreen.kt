@@ -152,6 +152,7 @@ fun ShowMechanicScreen(
     var zoomedPhotoIndex by rememberSaveable { mutableStateOf<Int?>(null) }
     var menuExpanded by remember { mutableStateOf(false) }
     var showValvePicker by rememberSaveable { mutableStateOf(false) }
+    var showRimDepthGuide by rememberSaveable { mutableStateOf(false) }
     var showConfirmWidthDialog by rememberSaveable { mutableStateOf(false) }
     var showClearanceDialog by rememberSaveable { mutableStateOf(false) }
     var showRenameBikeDialog by rememberSaveable { mutableStateOf(false) }
@@ -619,6 +620,30 @@ fun ShowMechanicScreen(
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
+                                if (card.valveType == ValveType.PRESTA) {
+                                    Row(
+                                        modifier = Modifier
+                                            .padding(top = 4.dp)
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .clickable { showRimDepthGuide = true }
+                                            .padding(vertical = 2.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(2.dp)
+                                    ) {
+                                        Text(
+                                            text = "See rim depth pictures",
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
+                                        Icon(
+                                            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    }
+                                }
                             }
                         }
 
@@ -1009,6 +1034,10 @@ fun ShowMechanicScreen(
             onPickValvePhoto = onPickValvePhoto,
             onDismiss = { showValvePicker = false }
         )
+    }
+
+    if (showRimDepthGuide) {
+        RimDepthGuideSheet(onDismiss = { showRimDepthGuide = false })
     }
 
     if (showConfirmWidthDialog && savedWheel != null && onUpdateTireWidth != null) {

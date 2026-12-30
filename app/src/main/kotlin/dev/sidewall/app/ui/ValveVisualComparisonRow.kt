@@ -168,6 +168,16 @@ fun ValvePickerSheet(
                 }
             )
 
+            if (selectedValve == ValveType.PRESTA) {
+                Text(
+                    text = "Presta stem length by rim depth",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                RimDepthComparisonRow()
+            }
+
             if (onSnapValvePhoto != null || onPickValvePhoto != null) {
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 

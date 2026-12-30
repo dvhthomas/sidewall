@@ -2,6 +2,10 @@
 
 Human-friendly summary of what changed in each release. This file is the single source of truth for GitHub Releases, Google Play "What's New", and the in-app **Settings → About → What's New** screen.
 
+## v0.9.14 — 2026-12-30
+- **Visual Rim Depth & Stem Length guide**: Tap **See rim depth pictures** on the Inner Tube card (or open **Sizing Help** / the Presta valve picker) to compare Standard (`40–48 mm`), Deep (`60 mm`), and Very tall (`80 mm`) rims side by side.
+- **Plain-English stem wording**: Replaced cycling jargon ("aero") with clear "tall/deep rims" phrasing across the app.
+
 ## v0.9.13 — 2026-12-30
 - **Best-fit tube box size front and center**: The **Ask for or search online** callout on the Shop Card now shows the best-fit inner tube box range (for example, `700 × 35–45c Schrader tube`) instead of a single tire width, making it clear what to buy in-store or online.
 - **Pinch-to-zoom on saved photos**: Pinch to zoom (up to 5×), drag to pan, and double-tap to zoom or reset on any enlarged tire, rim, or valve photo across Show Mechanic, Bike Detail, My Bikes, and scan results.

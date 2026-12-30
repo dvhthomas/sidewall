@@ -173,4 +173,19 @@ class TubeBuyingGuideTest {
         assertEquals("700 × 28–38c", guide.options.first().primaryBoxLabel)
         assertTrue(card.shopChecklistLines.any { it.contains("Ask for:") })
     }
+
+    @Test
+    fun `valve stem guidance uses plain English without aero jargon and exposes 3 rim depth tiers`() {
+        val prestaGuidance = TubeBuyingGuideBuilder.valveStemGuidance(ValveType.PRESTA)
+        assertFalse(prestaGuidance.contains("aero", ignoreCase = true), "Avoid aero jargon: $prestaGuidance")
+        assertTrue(prestaGuidance.contains("tall", ignoreCase = true) || prestaGuidance.contains("deep", ignoreCase = true))
+
+        assertTrue(TireStandards.valveGuide.none { it.tip.contains("aero", ignoreCase = true) })
+
+        val tiers = TubeBuyingGuideBuilder.rimDepthGuide
+        assertEquals(3, tiers.size)
+        assertEquals("40–48 mm stem", tiers[0].recommendedStem)
+        assertEquals("60 mm stem", tiers[1].recommendedStem)
+        assertEquals("80 mm stem", tiers[2].recommendedStem)
+    }
 }

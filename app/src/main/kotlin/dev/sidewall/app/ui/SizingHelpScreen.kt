@@ -214,6 +214,18 @@ private fun HowToScanContent(
     ValveVisualComparisonRow()
 
     Text(
+        text = "Rim Depth & Stem Length",
+        style = MaterialTheme.typography.titleMedium,
+        fontWeight = FontWeight.Bold
+    )
+    Text(
+        text = "Taller rims hide more of a Presta valve stem inside the rim. Match your rim height so your pump head can clamp on easily.",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
+    RimDepthComparisonRow()
+
+    Text(
         text = "Scanning Tips",
         style = MaterialTheme.typography.titleMedium,
         fontWeight = FontWeight.Bold

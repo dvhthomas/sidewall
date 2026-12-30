@@ -1,5 +1,12 @@
 package dev.sidewall.core
 
+data class RimDepthGuideItem(
+    val name: String,
+    val rimHeightLabel: String,
+    val recommendedStem: String,
+    val typicalBikes: String
+)
+
 /**
  * Single ranked inner-tube box option shown on the Tube Buying Card.
  */
@@ -114,10 +121,31 @@ object TubeBuyingGuideBuilder {
     }
 
     fun valveStemGuidance(valveType: ValveType): String = when (valveType) {
-        ValveType.PRESTA -> "40–48 mm stem fits standard rims · use 60 mm+ for deep aero rims"
+        ValveType.PRESTA -> "40–48 mm stem fits standard rims · use 60–80 mm for tall/deep rims"
         ValveType.SCHRADER -> "Standard 35–40 mm Schrader stem fits most rims"
         ValveType.UNKNOWN -> "Pick Presta or Schrader above — wrong valve won't fit your rim hole"
     }
+
+    val rimDepthGuide: List<RimDepthGuideItem> = listOf(
+        RimDepthGuideItem(
+            name = "Standard rim",
+            rimHeightLabel = "20–25 mm tall",
+            recommendedStem = "40–48 mm stem",
+            typicalBikes = "City, hybrid, commuter, MTB"
+        ),
+        RimDepthGuideItem(
+            name = "Deep rim",
+            rimHeightLabel = "35–45 mm tall",
+            recommendedStem = "60 mm stem",
+            typicalBikes = "Deep road, gravel, e-bikes"
+        ),
+        RimDepthGuideItem(
+            name = "Very tall rim",
+            rimHeightLabel = "55–65 mm tall",
+            recommendedStem = "80 mm stem",
+            typicalBikes = "Racing & triathlon wheels"
+        )
+    )
 
     fun resolveBrandCodes(rawCodes: List<String>, valveType: ValveType): List<String> {
         val valveToken = when (valveType) {

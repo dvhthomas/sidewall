@@ -141,6 +141,7 @@ fun ResultScreen(
     var editing by rememberSaveable(analysis.rawInput) { mutableStateOf(false) }
     var draftText by rememberSaveable(analysis.rawInput) { mutableStateOf(analysis.rawInput) }
     var showValvePicker by rememberSaveable { mutableStateOf(false) }
+    var showRimDepthGuide by rememberSaveable { mutableStateOf(false) }
 
     val tire = analysis.primaryTire
     val rim = rimAnalysis?.rimSpec
@@ -846,6 +847,30 @@ fun ResultScreen(
                             }
                         }
 
+                        if (selectedValveType == ValveType.PRESTA) {
+                            Row(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable { showRimDepthGuide = true }
+                                    .padding(vertical = 2.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Text(
+                                    text = "See rim depth pictures",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                        }
+
                         if (valveBitmap != null) {
                             Image(
                                 bitmap = valveBitmap.asImageBitmap(),
@@ -1054,6 +1079,10 @@ fun ResultScreen(
             onPickValvePhoto = onPickValvePhoto,
             onDismiss = { showValvePicker = false }
         )
+    }
+
+    if (showRimDepthGuide) {
+        RimDepthGuideSheet(onDismiss = { showRimDepthGuide = false })
     }
 }
 
