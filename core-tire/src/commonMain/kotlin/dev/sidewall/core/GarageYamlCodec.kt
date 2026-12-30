@@ -62,6 +62,9 @@ object GarageYamlCodec {
                     w.rimDepthMm?.let { depth ->
                         sb.appendLine("        rim_depth_mm: $depth")
                     }
+                    w.preferredStemLengthMm?.let { stem ->
+                        sb.appendLine("        stem_length_mm: $stem")
+                    }
                     if (!w.widthConfirmed && w.etrtoWidthMm != null) {
                         sb.appendLine("        width_confirmed: false")
                     }
@@ -385,6 +388,7 @@ object GarageYamlCodec {
             }
             "inner_rim_width_mm" -> value.toIntOrNull()?.takeIf { it in 8..100 }?.let { wheel.innerRimWidthMm = it }
             "rim_depth_mm" -> value.toIntOrNull()?.takeIf { it in 10..120 }?.let { wheel.rimDepthMm = it }
+            "stem_length_mm" -> value.toIntOrNull()?.takeIf { it in 25..120 }?.let { wheel.preferredStemLengthMm = it }
             "width_confirmed" -> wheel.widthConfirmed = !value.equals("false", ignoreCase = true)
             "valve" -> {
                 wheel.valveType = ValveType.entries.firstOrNull {
@@ -512,6 +516,7 @@ object GarageYamlCodec {
         var bsdMm: Int? = null
         var innerRimWidthMm: Int? = null
         var rimDepthMm: Int? = null
+        var preferredStemLengthMm: Int? = null
         var widthConfirmed: Boolean = true
         var valveType: ValveType = ValveType.UNKNOWN
         var pressureSummary: String? = null
@@ -530,6 +535,7 @@ object GarageYamlCodec {
                 bsdMm = bsd,
                 innerRimWidthMm = innerRimWidthMm,
                 rimDepthMm = rimDepthMm,
+                preferredStemLengthMm = preferredStemLengthMm,
                 widthConfirmed = widthConfirmed,
                 sourceMarking = sourceMarking.ifBlank { defaultMarking },
                 valveType = valveType,

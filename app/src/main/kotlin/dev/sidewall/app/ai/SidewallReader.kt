@@ -46,6 +46,11 @@ interface QuickTextReader {
     suspend fun quickReadStrip(stripBitmap: Bitmap): String
 }
 
+/** Optional capability: on-device multimodal VLM that can suggest valve type from a close-up photo. */
+interface ValveClassifier {
+    suspend fun classifyValve(bitmap: Bitmap): dev.sidewall.core.ValveClassificationResult
+}
+
 object SidewallPrompts {
     const val TRANSCRIBE_SIDEWALL: String = dev.sidewall.core.SidewallPrompts.TRANSCRIBE_SIDEWALL
 }

@@ -211,6 +211,66 @@ object GarageStateEngine {
         wheel.copy(valveType = valveType)
     }
 
+    fun updateWheelValveAndStem(
+        snapshot: BikeGarageSnapshot,
+        bikeId: String,
+        wheelId: String,
+        valveType: ValveType,
+        rimDepthMm: Int?,
+        preferredStemLengthMm: Int?,
+        nowEpochMs: Long,
+        idGenerator: () -> String = { "" }
+    ): GarageMutationResult? {
+        val validDepth = rimDepthMm?.takeIf { it in 10..120 }
+        val validStem = preferredStemLengthMm?.takeIf { it in 25..120 }
+        return updateWheel(snapshot, bikeId, wheelId, nowEpochMs, idGenerator) { wheel ->
+            wheel.copy(
+                valveType = valveType,
+                rimDepthMm = validDepth ?: wheel.rimDepthMm,
+                preferredStemLengthMm = if (valveType == ValveType.PRESTA) validStem else null
+            )
+        }
+    }
+
+    fun updateWheelTireSize(
+        snapshot: BikeGarageSnapshot,
+        bikeId: String,
+        wheelId: String,
+        widthMm: Int,
+        bsdMm: Int,
+        sourceMarking: String,
+        nowEpochMs: Long,
+        idGenerator: () -> String = { "" }
+    ): GarageMutationResult? {
+        if (widthMm !in MIN_CONFIRMED_WIDTH_MM..MAX_CONFIRMED_WIDTH_MM) return null
+        if (bsdMm !in 100..900) return null
+        val cleanMarking = sourceMarking.trim().ifBlank { "$widthMm-$bsdMm" }
+        return updateWheel(snapshot, bikeId, wheelId, nowEpochMs, idGenerator) { wheel ->
+            val updatedTires = if (wheel.tires.isNotEmpty()) {
+                val activeId = wheel.activeTire?.id
+                wheel.tires.map { t ->
+                    if (t.id == activeId) {
+                        t.copy(
+                            widthMm = widthMm,
+                            bsdMm = bsdMm,
+                            widthConfirmed = true,
+                            sourceMarking = cleanMarking
+                        )
+                    } else t
+                }
+            } else {
+                wheel.tires
+            }
+            wheel.copy(
+                etrtoWidthMm = widthMm,
+                bsdMm = bsdMm,
+                widthConfirmed = true,
+                sourceMarking = cleanMarking,
+                tires = updatedTires
+            )
+        }
+    }
+
     fun updateWheelWidth(
         snapshot: BikeGarageSnapshot,
         bikeId: String,

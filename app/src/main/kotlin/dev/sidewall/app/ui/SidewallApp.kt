@@ -96,7 +96,7 @@ fun SidewallApp(viewModel: SidewallViewModel = viewModel()) {
 
         // Proper Android Back button / gesture navigation: Home (showGarage) is the root screen.
         BackHandler(
-            enabled = showBackupRestore || showSettings || activeHelpTab != null || mechanicCard != null || state.selectedBikeId != null || analysis != null || !state.showGarage
+            enabled = showBackupRestore || showSettings || activeHelpTab != null || state.capturingRimSticker || mechanicCard != null || state.selectedBikeId != null || analysis != null || !state.showGarage
         ) {
             when {
                 showBackupRestore -> showBackupRestore = false
@@ -105,9 +105,16 @@ fun SidewallApp(viewModel: SidewallViewModel = viewModel()) {
                     activeHelpTab = null
                     activeHelpTopicId = null
                 }
-                mechanicCard != null -> viewModel.closeMechanicCard()
+                state.capturingRimSticker -> viewModel.cancelRimStickerCapture()
+                mechanicCard != null -> {
+                    if (state.activeMechanicBikeId == null && analysis != null) {
+                        viewModel.stepBackInScanFlow()
+                    } else {
+                        viewModel.closeMechanicCard()
+                    }
+                }
                 state.selectedBikeId != null -> viewModel.closeBikeDetail()
-                analysis != null -> viewModel.clearResult()
+                analysis != null -> viewModel.stepBackInScanFlow()
                 !state.showGarage -> viewModel.openGarage()
             }
         }
@@ -180,6 +187,37 @@ fun SidewallApp(viewModel: SidewallViewModel = viewModel()) {
                 )
             }
 
+            state.capturingRimSticker -> {
+                CameraScreen(
+                    selectedEngine = state.selectedEngine,
+                    isScanning = state.isScanning,
+                    liveScanHint = state.liveScanHint,
+                    errorMessage = state.errorMessage,
+                    sampleCount = state.sampleFixtures.size,
+                    bikeCount = state.bikes.size,
+                    onCaptureBitmap = { viewModel.analyzeCameraBitmap(it) },
+                    onInspectLiveFrame = { viewModel.inspectLivePreviewFrame(it) },
+                    onAcceptLiveLock = { raw -> viewModel.openLiveLockedSize(raw) },
+                    onPickGallery = {
+                        galleryPicker.launch(
+                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                        )
+                    },
+                    onOpenSamples = { showSamplesSheet = true },
+                    onOpenEngineSettings = {
+                        viewModel.refreshStatuses()
+                        showEngineSheet = true
+                    },
+                    onOpenManualEntry = {
+                        viewModel.cancelRimStickerCapture()
+                        showManualDialog = true
+                    },
+                    onOpenGarage = { viewModel.cancelRimStickerCapture() },
+                    onOpenFieldGuide = { openHelp(HelpTab.HOW_TO_SCAN, null) },
+                    onDismissError = { viewModel.clearError() }
+                )
+            }
+
             mechanicCard != null -> {
                 val savedBike = state.activeMechanicBikeId?.let { id -> state.bikes.firstOrNull { it.id == id } }
                 val savedWheelId = state.activeMechanicWheelId
@@ -189,7 +227,13 @@ fun SidewallApp(viewModel: SidewallViewModel = viewModel()) {
                 ShowMechanicScreen(
                     card = mechanicCard,
                     photos = state.mechanicPhotos,
-                    onBack = { viewModel.closeMechanicCard() },
+                    onBack = {
+                        if (savedBike == null && analysis != null) {
+                            viewModel.stepBackInScanFlow()
+                        } else {
+                            viewModel.closeMechanicCard()
+                        }
+                    },
                     onGoHome = { viewModel.returnHome() },
                     onOpenHelp = { openHelp(HelpTab.SIZING_BASICS, null) },
                     onOpenValveStemHelp = {
@@ -203,6 +247,16 @@ fun SidewallApp(viewModel: SidewallViewModel = viewModel()) {
                     },
                     savedBike = savedBike,
                     savedWheel = savedWheel,
+                    onSelectWheel = savedBike?.let { bike ->
+                        { wheel -> viewModel.openMechanicFromBike(bike, wheel) }
+                    },
+                    onSaveUnsavedToBike = if (savedBike == null && (analysis?.hasTireSize == true || state.rimAnalysis?.hasRimSize == true)) {
+                        { showSaveBikeDialog = true }
+                    } else null,
+                    onScanAnotherWheel = {
+                        viewModel.clearResult()
+                        viewModel.closeGarage()
+                    },
                     onRenameBike = savedBike?.let { bike -> { newName -> viewModel.renameBike(bike.id, newName) } },
                     onRenameWheel = if (savedBike != null && savedWheelId != null) {
                         { newLabel -> viewModel.renameWheel(savedBike.id, savedWheelId, newLabel) }
@@ -211,6 +265,15 @@ fun SidewallApp(viewModel: SidewallViewModel = viewModel()) {
                         { valve -> viewModel.updateWheelValve(savedBike.id, savedWheelId, valve) }
                     } else {
                         { valve -> viewModel.selectValveType(valve) }
+                    },
+                    onUpdateValveAndStem = if (savedBike != null && savedWheelId != null) {
+                        { valve, depthMm, stemMm ->
+                            viewModel.updateWheelValveAndStem(savedBike.id, savedWheelId, valve, depthMm, stemMm)
+                        }
+                    } else {
+                        { valve, depthMm, stemMm ->
+                            viewModel.updateDraftValveAndStem(valve, depthMm, stemMm)
+                        }
                     },
                     onSnapValvePhoto = if (savedBike != null) {
                         { valveCameraLauncher.launch(viewModel.prepareValveCaptureUri(savedBike.id)) }
@@ -231,12 +294,23 @@ fun SidewallApp(viewModel: SidewallViewModel = viewModel()) {
                             )
                         }
                     },
+                    hasCapableVlm = state.hasCapableVlm,
+                    isClassifyingValve = state.isClassifyingValve,
+                    valveAiHint = state.valveAiHint,
                     onUpdateTireWidth = if (savedBike != null && savedWheelId != null) {
                         { widthMm -> viewModel.updateWheelWidth(savedBike.id, savedWheelId, widthMm) }
                     } else null,
+                    onUpdateTireSize = if (savedBike != null && savedWheelId != null) {
+                        { rawText -> viewModel.updateWheelTireSize(savedBike.id, savedWheelId, rawText) }
+                    } else {
+                        { rawText -> viewModel.analyzeManualInput(rawText) }
+                    },
                     onUpdateWheelRim = if (savedBike != null && savedWheelId != null) {
                         { innerMm, depthMm -> viewModel.updateWheelRim(savedBike.id, savedWheelId, innerMm, depthMm) }
-                    } else null,
+                    } else {
+                        { innerMm, depthMm -> viewModel.updateDraftRimInfo(innerMm, depthMm) }
+                    },
+                    onScanRimPhoto = { viewModel.startRimStickerCapture() },
                     onUpdateFrameClearance = savedBike?.let { bike ->
                         { gapMm -> viewModel.updateFrameClearance(bike.id, gapMm) }
                     },
@@ -276,6 +350,10 @@ fun SidewallApp(viewModel: SidewallViewModel = viewModel()) {
                     onUpdateWheelValve = { wheel, valve ->
                         val wheelKey = dev.sidewall.core.GarageStateEngine.wheelKey(wheel)
                         viewModel.updateWheelValve(selectedBike.id, wheelKey, valve)
+                    },
+                    onUpdateWheelValveAndStem = { wheel, valve, depthMm, stemMm ->
+                        val wheelKey = dev.sidewall.core.GarageStateEngine.wheelKey(wheel)
+                        viewModel.updateWheelValveAndStem(selectedBike.id, wheelKey, valve, depthMm, stemMm)
                     },
                     onSnapValvePhoto = {
                         valveCameraLauncher.launch(viewModel.prepareValveCaptureUri(selectedBike.id))
@@ -325,7 +403,14 @@ fun SidewallApp(viewModel: SidewallViewModel = viewModel()) {
                         photoFiles = state.bikePhotoFiles,
                         statusToast = state.statusToast,
                         onBack = { viewModel.closeGarage() },
-                        onOpenBike = { bike -> viewModel.openBikeDetail(bike.id) },
+                        onOpenBike = { bike ->
+                            val primaryWheel = bike.wheels.firstOrNull()
+                            if (primaryWheel != null) {
+                                viewModel.openMechanicFromBike(bike, primaryWheel)
+                            } else {
+                                viewModel.openBikeDetail(bike.id)
+                            }
+                        },
                         onOpenHelp = { openHelp(HelpTab.SIZING_BASICS, null) },
                         onOpenHelpTopic = { topicId -> openHelp(HelpTab.SIZING_BASICS, topicId) },
                         onOpenSettings = { showSettings = true },
@@ -345,54 +430,50 @@ fun SidewallApp(viewModel: SidewallViewModel = viewModel()) {
                             val wheelKey = dev.sidewall.core.GarageStateEngine.wheelKey(wheel)
                             viewModel.updateWheelValve(bike.id, wheelKey, valve)
                         },
+                        onUpdateWheelValveAndStem = { bike, wheel, valve, depthMm, stemMm ->
+                            val wheelKey = dev.sidewall.core.GarageStateEngine.wheelKey(wheel)
+                            viewModel.updateWheelValveAndStem(bike.id, wheelKey, valve, depthMm, stemMm)
+                        },
                         onLookupSize = { typed -> viewModel.analyzeManualInput(typed) }
                     )
                 }
             }
 
             analysis != null -> {
-                ResultScreen(
+                ScanFlowScreen(
+                    step = state.scanFlowStep,
                     analysis = analysis,
                     rimAnalysis = state.rimAnalysis,
-                    readResult = state.lastReadResult,
                     capturedBitmap = state.capturedBitmap,
-                    enhancedBitmap = state.enhancedBitmap,
                     valveBitmap = state.valveBitmap,
                     selectedValveType = state.selectedValveType,
-                    showEnhancedPreview = state.showEnhancedPreview,
+                    selectedRimInnerWidthMm = state.selectedRimInnerWidthMm,
+                    selectedRimDepthMm = state.selectedRimDepthMm,
+                    selectedStemLengthMm = state.selectedStemLengthMm,
+                    hasCapableVlm = state.hasCapableVlm,
                     isScanning = state.isScanning,
-                    selectedEngine = state.selectedEngine,
-                    activeFixture = state.activeFixture,
-                    statusToast = state.statusToast,
-                    errorMessage = state.errorMessage,
-                    onBack = { viewModel.clearResult() },
-                    onGoHome = { viewModel.returnHome() },
-                    onToggleEnhanced = { viewModel.toggleEnhancedPreview() },
-                    onRescan = { viewModel.rescanCurrentBitmap() },
-                    onOpenEngineSettings = {
-                        viewModel.refreshStatuses()
-                        showEngineSheet = true
+                    isClassifyingValve = state.isClassifyingValve,
+                    valveAiHint = state.valveAiHint,
+                    preferredMeasurementSystem = state.preferredMeasurementSystem,
+                    onBack = { viewModel.stepBackInScanFlow() },
+                    onRetakeTire = { viewModel.clearResult() },
+                    onEditSizeText = { viewModel.analyzeManualInput(it) },
+                    onUpdateValveAndStem = { valve, depthMm, stemMm ->
+                        viewModel.updateDraftValveAndStem(valve, depthMm, stemMm)
                     },
-                    onEditText = { viewModel.analyzeManualInput(it) },
-                    onOpenManualEntry = { showManualDialog = true },
-                    onSelectValveType = { viewModel.selectValveType(it) },
                     onSnapValvePhoto = { valveCameraLauncher.launch(viewModel.prepareValveCaptureUri()) },
                     onPickValvePhoto = {
                         valveGalleryPicker.launch(
                             PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
                         )
                     },
-                    onSaveToBike = { showSaveBikeDialog = true },
-                    onShowMechanic = { viewModel.openMechanicFromCurrentResult() },
-                    onOpenFieldGuide = { openHelp(HelpTab.HOW_TO_SCAN, null) },
-                    onCheckRim = { showManualDialog = true },
-                    onOpenSizingHelp = { openHelp(HelpTab.SIZING_BASICS, null) },
-                    onOpenValveStemHelp = {
-                        openHelp(HelpTab.SIZING_BASICS, dev.sidewall.core.SizingBasicsGuide.TOPIC_VALVE_STEM_LENGTH)
+                    onUpdateRimInfo = { innerMm, depthMm ->
+                        viewModel.updateDraftRimInfo(innerMm, depthMm)
                     },
-                    preferredMeasurementSystem = state.preferredMeasurementSystem,
-                    onSelectMeasurementSystem = { viewModel.selectMeasurementSystem(it) },
-                    onShareCard = { viewModel.shareCurrentScanCard() }
+                    onScanRimPhoto = { viewModel.startRimStickerCapture() },
+                    onAdvance = { viewModel.advanceScanFlowStep() },
+                    onSkipToSummary = { viewModel.skipScanFlowToSummary() },
+                    onOpenFullSizingGuide = { openHelp(HelpTab.SIZING_BASICS, null) }
                 )
             }
 
@@ -493,7 +574,13 @@ fun SidewallApp(viewModel: SidewallViewModel = viewModel()) {
                         OutlinedTextField(
                             value = typed,
                             onValueChange = { typed = it },
-                            placeholder = { Text("37-622, 700x35C, or 622-19") },
+                            placeholder = {
+                                Text(
+                                    text = "e.g. 37-622 or 700x35C",
+                                    maxLines = 1,
+                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                                )
+                            },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
                         )

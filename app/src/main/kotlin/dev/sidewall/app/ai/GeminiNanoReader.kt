@@ -20,7 +20,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  * and supported flagships). Passes BOTH the raw tire photo and the CLAHE contrast-enhanced
  * image in a single local multimodal prompt with zero bundled model size.
  */
-class GeminiNanoReader : SidewallReader {
+class GeminiNanoReader : SidewallReader, ValveClassifier {
 
     override val engine: ReaderEngine = ReaderEngine.GEMINI_NANO
 
@@ -95,6 +95,23 @@ class GeminiNanoReader : SidewallReader {
                 latencyMs = elapsed,
                 diagnostics = "Gemini Nano multimodal (raw + CLAHE) in ${elapsed}ms"
             )
+        }
+
+    override suspend fun classifyValve(bitmap: Bitmap): dev.sidewall.core.ValveClassificationResult =
+        withContext(Dispatchers.IO) {
+            val content = Content.Builder()
+                .addPart(ImagePart(bitmap))
+                .addPart(TextPart(dev.sidewall.core.ValveClassificationParser.CLASSIFY_VALVE_PROMPT.trimIndent()))
+                .build()
+            val response = client.generateContent(
+                generateContentRequest(content) {
+                    temperature = 0.0f
+                    topK = 1
+                    maxOutputTokens = 48
+                }
+            )
+            val raw = response.candidates.firstOrNull()?.text.orEmpty()
+            dev.sidewall.core.ValveClassificationParser.parse(raw)
         }
 
     override fun close() {

@@ -81,6 +81,14 @@ data class SidewallUiState(
     val enhancedBitmap: Bitmap? = null,
     val valveBitmap: Bitmap? = null,
     val selectedValveType: ValveType = ValveType.UNKNOWN,
+    val selectedRimInnerWidthMm: Int? = null,
+    val selectedRimDepthMm: Int? = null,
+    val selectedStemLengthMm: Int? = null,
+    val scanFlowStep: dev.sidewall.core.ScanFlowStep = dev.sidewall.core.ScanFlowStep.TIRE,
+    val capturingRimSticker: Boolean = false,
+    val hasCapableVlm: Boolean = false,
+    val isClassifyingValve: Boolean = false,
+    val valveAiHint: String? = null,
     val showEnhancedPreview: Boolean = false,
     val analysis: SidewallAnalysis? = null,
     val rimAnalysis: RimAnalysis? = null,
@@ -145,7 +153,8 @@ class SidewallViewModel(application: Application) : AndroidViewModel(application
     fun refreshStatuses() {
         viewModelScope.launch {
             val statuses = coordinator.allEngineStatuses()
-            _uiState.update { it.copy(engineStatuses = statuses) }
+            val vlmReady = coordinator.hasCapableVlm()
+            _uiState.update { it.copy(engineStatuses = statuses, hasCapableVlm = vlmReady) }
         }
     }
 
@@ -190,6 +199,13 @@ class SidewallViewModel(application: Application) : AndroidViewModel(application
                 enhancedBitmap = null,
                 valveBitmap = null,
                 selectedValveType = ValveType.UNKNOWN,
+                selectedRimInnerWidthMm = null,
+                selectedRimDepthMm = null,
+                selectedStemLengthMm = null,
+                scanFlowStep = dev.sidewall.core.ScanFlowStep.TIRE,
+                capturingRimSticker = false,
+                isClassifyingValve = false,
+                valveAiHint = null,
                 analysis = null,
                 rimAnalysis = null,
                 lastReadResult = null,
@@ -204,23 +220,132 @@ class SidewallViewModel(application: Application) : AndroidViewModel(application
         _uiState.update { it.copy(selectedEngine = engine) }
     }
 
-    fun selectValveType(valveType: ValveType) {
+    fun advanceScanFlowStep() {
         _uiState.update { state ->
-            val updatedCard = if (state.activeMechanicCard != null && state.activeMechanicBikeId == null) {
-                when {
-                    state.analysis?.hasTireSize == true ->
-                        MechanicCardFormatter.fromSidewallAnalysis(state.analysis, valveType = valveType)
-                    state.rimAnalysis?.hasRimSize == true ->
-                        MechanicCardFormatter.fromRimAnalysis(state.rimAnalysis, valveType = valveType)
-                    state.analysis != null ->
-                        MechanicCardFormatter.fromSidewallAnalysis(state.analysis, valveType = valveType)
-                    else -> state.activeMechanicCard
-                }
+            val next = when (state.scanFlowStep) {
+                dev.sidewall.core.ScanFlowStep.TIRE -> dev.sidewall.core.ScanFlowStep.VALVE
+                dev.sidewall.core.ScanFlowStep.VALVE -> dev.sidewall.core.ScanFlowStep.RIM
+                dev.sidewall.core.ScanFlowStep.RIM -> dev.sidewall.core.ScanFlowStep.SUMMARY
+                dev.sidewall.core.ScanFlowStep.SUMMARY -> dev.sidewall.core.ScanFlowStep.SUMMARY
+            }
+            val nextCard = if (next == dev.sidewall.core.ScanFlowStep.SUMMARY) {
+                buildCurrentScanMechanicCard(state)
             } else {
                 state.activeMechanicCard
             }
-            state.copy(selectedValveType = valveType, activeMechanicCard = updatedCard)
+            state.copy(
+                scanFlowStep = next,
+                capturingRimSticker = false,
+                activeMechanicCard = nextCard,
+                mechanicPhotos = if (next == dev.sidewall.core.ScanFlowStep.SUMMARY) buildCurrentScanPhotos(state) else state.mechanicPhotos
+            )
         }
+    }
+
+    fun skipScanFlowToSummary() {
+        _uiState.update { state ->
+            state.copy(
+                scanFlowStep = dev.sidewall.core.ScanFlowStep.SUMMARY,
+                capturingRimSticker = false,
+                activeMechanicCard = buildCurrentScanMechanicCard(state),
+                activeMechanicBikeId = null,
+                activeMechanicWheelId = null,
+                mechanicPhotos = buildCurrentScanPhotos(state)
+            )
+        }
+    }
+
+    fun stepBackInScanFlow() {
+        val current = _uiState.value
+        if (current.capturingRimSticker) {
+            _uiState.update { it.copy(capturingRimSticker = false) }
+            return
+        }
+        when (current.scanFlowStep) {
+            dev.sidewall.core.ScanFlowStep.TIRE -> clearResult()
+            dev.sidewall.core.ScanFlowStep.VALVE -> _uiState.update { it.copy(scanFlowStep = dev.sidewall.core.ScanFlowStep.TIRE) }
+            dev.sidewall.core.ScanFlowStep.RIM -> _uiState.update { it.copy(scanFlowStep = dev.sidewall.core.ScanFlowStep.VALVE) }
+            dev.sidewall.core.ScanFlowStep.SUMMARY -> _uiState.update {
+                it.copy(
+                    scanFlowStep = dev.sidewall.core.ScanFlowStep.RIM,
+                    activeMechanicCard = null
+                )
+            }
+        }
+    }
+
+    fun startRimStickerCapture() {
+        _uiState.update { it.copy(capturingRimSticker = true, showGarage = false, errorMessage = null) }
+    }
+
+    fun cancelRimStickerCapture() {
+        _uiState.update { it.copy(capturingRimSticker = false) }
+    }
+
+    fun updateDraftValveAndStem(
+        valveType: ValveType,
+        rimDepthMm: Int?,
+        preferredStemLengthMm: Int?
+    ) {
+        _uiState.update { state ->
+            val nextDepth = rimDepthMm ?: state.selectedRimDepthMm
+            val nextStem = if (valveType == ValveType.PRESTA) preferredStemLengthMm else null
+            val nextState = state.copy(
+                selectedValveType = valveType,
+                selectedRimDepthMm = nextDepth,
+                selectedStemLengthMm = nextStem,
+                valveAiHint = null
+            )
+            val updatedCard = if (nextState.activeMechanicCard != null && nextState.activeMechanicBikeId == null) {
+                buildCurrentScanMechanicCard(nextState) ?: nextState.activeMechanicCard
+            } else {
+                nextState.activeMechanicCard
+            }
+            nextState.copy(activeMechanicCard = updatedCard)
+        }
+    }
+
+    fun updateDraftRimInfo(innerRimWidthMm: Int?, rimDepthMm: Int?) {
+        _uiState.update { state ->
+            val nextState = state.copy(
+                selectedRimInnerWidthMm = innerRimWidthMm,
+                selectedRimDepthMm = rimDepthMm
+            )
+            val updatedCard = if (nextState.activeMechanicCard != null && nextState.activeMechanicBikeId == null) {
+                buildCurrentScanMechanicCard(nextState) ?: nextState.activeMechanicCard
+            } else {
+                nextState.activeMechanicCard
+            }
+            nextState.copy(activeMechanicCard = updatedCard)
+        }
+    }
+
+    private fun buildCurrentScanMechanicCard(state: SidewallUiState): MechanicCardModel? =
+        dev.sidewall.core.ScanResultMapper.toMechanicCard(
+            analysis = state.analysis,
+            rimAnalysis = state.rimAnalysis,
+            valveType = state.selectedValveType,
+            preferredSystem = state.preferredMeasurementSystem,
+            innerRimWidthMm = state.selectedRimInnerWidthMm,
+            rimDepthMm = state.selectedRimDepthMm,
+            preferredStemLengthMm = state.selectedStemLengthMm
+        )
+
+    private fun buildCurrentScanPhotos(state: SidewallUiState): List<MechanicPhotoItem> = buildList {
+        state.capturedBitmap?.let { bmp ->
+            add(MechanicPhotoItem(label = if (state.rimAnalysis?.hasRimSize == true) "Wheel Rim" else "Tire Sidewall", bitmap = bmp))
+        }
+        state.valveBitmap?.let { bmp ->
+            add(MechanicPhotoItem(label = "Valve Stem", bitmap = bmp))
+        }
+    }
+
+    fun selectValveType(valveType: ValveType) {
+        updateDraftValveAndStem(
+            valveType = valveType,
+            rimDepthMm = _uiState.value.selectedRimDepthMm,
+            preferredStemLengthMm = _uiState.value.selectedStemLengthMm
+        )
     }
 
     fun setPendingPhotoTarget(bikeId: String, kind: BikePhotoKind) {
@@ -290,9 +415,11 @@ class SidewallViewModel(application: Application) : AndroidViewModel(application
                             )
                         }
                     }
+                    classifyValvePhotoIfCapable(previewBmp, applyToDraft = false)
                 } else {
                     originalValveJpegBytes = originalBytes
-                    _uiState.update { it.copy(valveBitmap = previewBmp, statusToast = "Original valve stem photo attached") }
+                    _uiState.update { it.copy(valveBitmap = previewBmp, statusToast = "Valve stem photo attached") }
+                    classifyValvePhotoIfCapable(previewBmp, applyToDraft = true)
                 }
             } catch (t: Throwable) {
                 file.delete()
@@ -307,7 +434,8 @@ class SidewallViewModel(application: Application) : AndroidViewModel(application
                 encodeJpeg(bitmap, quality = 95) to ImageEnhancer.scaleDownForAnalysis(bitmap)
             }
             originalValveJpegBytes = originalBytes
-            _uiState.update { it.copy(valveBitmap = scaled, statusToast = "Original valve stem photo attached") }
+            _uiState.update { it.copy(valveBitmap = scaled, statusToast = "Valve stem photo attached") }
+            classifyValvePhotoIfCapable(scaled, applyToDraft = true)
         }
     }
 
@@ -319,9 +447,41 @@ class SidewallViewModel(application: Application) : AndroidViewModel(application
                     encodeJpeg(bmp, quality = 95) to ImageEnhancer.scaleDownForAnalysis(bmp)
                 }
                 originalValveJpegBytes = originalBytes
-                _uiState.update { it.copy(valveBitmap = scaled, statusToast = "Original valve stem photo attached") }
+                _uiState.update { it.copy(valveBitmap = scaled, statusToast = "Valve stem photo attached") }
+                classifyValvePhotoIfCapable(scaled, applyToDraft = true)
             } catch (t: Throwable) {
                 _uiState.update { it.copy(statusToast = "Could not open valve photo: ${t.message}") }
+            }
+        }
+    }
+
+    private fun classifyValvePhotoIfCapable(previewBmp: Bitmap, applyToDraft: Boolean) {
+        if (!_uiState.value.hasCapableVlm) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isClassifyingValve = true, valveAiHint = null) }
+            val result = runCatching { coordinator.classifyValve(previewBmp) }.getOrNull()
+            _uiState.update { state ->
+                if (result != null && result.valveType != ValveType.UNKNOWN) {
+                    val friendly = result.valveType.displayName.substringBefore(" (")
+                    val hint = "Suggested from photo: $friendly — confirm or tap another below"
+                    if (applyToDraft) {
+                        val tier = if (result.valveType == ValveType.PRESTA) result.suggestedRimDepthTier else null
+                        state.copy(
+                            isClassifyingValve = false,
+                            selectedValveType = result.valveType,
+                            selectedRimDepthMm = state.selectedRimDepthMm ?: tier?.representativeDepthMm,
+                            selectedStemLengthMm = state.selectedStemLengthMm ?: tier?.recommendedStemMm,
+                            valveAiHint = hint
+                        )
+                    } else {
+                        state.copy(isClassifyingValve = false, valveAiHint = hint)
+                    }
+                } else {
+                    state.copy(
+                        isClassifyingValve = false,
+                        valveAiHint = "Couldn't tell from photo — tap the matching picture below"
+                    )
+                }
             }
         }
     }
@@ -401,6 +561,13 @@ class SidewallViewModel(application: Application) : AndroidViewModel(application
                 enhancedBitmap = null,
                 valveBitmap = null,
                 selectedValveType = ValveType.UNKNOWN,
+                selectedRimInnerWidthMm = null,
+                selectedRimDepthMm = null,
+                selectedStemLengthMm = null,
+                scanFlowStep = dev.sidewall.core.ScanFlowStep.TIRE,
+                capturingRimSticker = false,
+                isClassifyingValve = false,
+                valveAiHint = null,
                 analysis = null,
                 rimAnalysis = null,
                 lastReadResult = null,
@@ -421,7 +588,7 @@ class SidewallViewModel(application: Application) : AndroidViewModel(application
      * center strip in memory and updates the viewfinder indicator without saving anything to disk.
      */
     fun inspectLivePreviewFrame(frameBitmap: Bitmap) {
-        if (_uiState.value.isScanning || _uiState.value.analysis != null || _uiState.value.showGarage) {
+        if (_uiState.value.isScanning || (_uiState.value.analysis != null && !_uiState.value.capturingRimSticker) || _uiState.value.showGarage) {
             frameBitmap.recycle()
             return
         }
@@ -451,14 +618,62 @@ class SidewallViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun openLiveLockedSize(rawText: String) {
+        if (_uiState.value.capturingRimSticker) {
+            val rim = RimMarkingParser.analyze(rawText)
+            applyScannedRimSticker(rim, rim.rimSpec?.innerRimWidthMm)
+            return
+        }
         analyzeManualInput(rawText)
     }
 
+    private fun applyScannedRimSticker(rim: RimAnalysis, innerWidthMm: Int?) {
+        val current = _uiState.value
+        val bikeId = current.activeMechanicBikeId
+        val wheelId = current.activeMechanicWheelId
+        if (bikeId != null && wheelId != null && innerWidthMm != null) {
+            _uiState.update { it.copy(capturingRimSticker = false, isScanning = false) }
+            updateWheelRim(bikeId, wheelId, innerWidthMm, current.activeMechanicCard?.rimDepthMm)
+            return
+        }
+        _uiState.update { state ->
+            val nextInner = innerWidthMm ?: state.selectedRimInnerWidthMm
+            val nextState = state.copy(
+                capturingRimSticker = false,
+                isScanning = false,
+                rimAnalysis = if (rim.hasRimSize) rim else state.rimAnalysis,
+                selectedRimInnerWidthMm = nextInner,
+                statusToast = if (innerWidthMm != null) {
+                    "Read rim width: $innerWidthMm mm"
+                } else {
+                    "Couldn't read a rim width — you can type it instead"
+                }
+            )
+            val nextCard = if (nextState.activeMechanicCard != null && nextState.activeMechanicBikeId == null) {
+                buildCurrentScanMechanicCard(nextState) ?: nextState.activeMechanicCard
+            } else {
+                nextState.activeMechanicCard
+            }
+            nextState.copy(activeMechanicCard = nextCard)
+        }
+    }
+
     fun analyzeCameraBitmap(bitmap: Bitmap, cropStrip: Boolean = true) {
+        val isRimStickerMode = _uiState.value.capturingRimSticker
         scanJob?.cancel()
         scanJob = viewModelScope.launch {
             _uiState.update {
-                it.copy(isScanning = true, errorMessage = null, statusToast = null, activeFixture = null, rimAnalysis = null)
+                if (isRimStickerMode) {
+                    it.copy(isScanning = true, errorMessage = null, statusToast = null)
+                } else {
+                    it.copy(
+                        isScanning = true,
+                        errorMessage = null,
+                        statusToast = null,
+                        activeFixture = null,
+                        rimAnalysis = null,
+                        scanFlowStep = dev.sidewall.core.ScanFlowStep.TIRE
+                    )
+                }
             }
             try {
                 val (originalBytes, displayUncropped, ocrBitmap) = withContext(Dispatchers.Default) {
@@ -467,29 +682,55 @@ class SidewallViewModel(application: Application) : AndroidViewModel(application
                     val ocr = if (cropStrip) ImageEnhancer.cropSidewallStrip(scaled, heightFraction = 0.48f) else scaled
                     Triple(rawBytes, scaled, ocr)
                 }
+                if (isRimStickerMode) {
+                    val enhanced = withContext(Dispatchers.Default) { ImageEnhancer.enhanceEmbossedSidewall(ocrBitmap) }
+                    val outcome = coordinator.scan(ocrBitmap, enhanced, _uiState.value.selectedEngine)
+                    val rim = RimMarkingParser.analyze(outcome.readResult.rawText)
+                    applyScannedRimSticker(rim, rim.rimSpec?.innerRimWidthMm)
+                    return@launch
+                }
                 originalCaptureJpegBytes = originalBytes
                 runScanOnBitmap(ocrBitmap, displayBitmap = displayUncropped, fixture = null)
             } catch (t: Throwable) {
-                _uiState.update { it.copy(isScanning = false, errorMessage = t.message ?: "Scan failed") }
+                _uiState.update { it.copy(isScanning = false, capturingRimSticker = false, errorMessage = t.message ?: "Scan failed") }
             }
         }
     }
 
     fun analyzeGalleryUri(uri: Uri) {
+        val isRimStickerMode = _uiState.value.capturingRimSticker
         scanJob?.cancel()
         scanJob = viewModelScope.launch {
             _uiState.update {
-                it.copy(isScanning = true, errorMessage = null, statusToast = null, activeFixture = null, rimAnalysis = null)
+                if (isRimStickerMode) {
+                    it.copy(isScanning = true, errorMessage = null, statusToast = null)
+                } else {
+                    it.copy(
+                        isScanning = true,
+                        errorMessage = null,
+                        statusToast = null,
+                        activeFixture = null,
+                        rimAnalysis = null,
+                        scanFlowStep = dev.sidewall.core.ScanFlowStep.TIRE
+                    )
+                }
             }
             try {
                 val (originalBytes, scaled) = withContext(Dispatchers.IO) {
                     val bitmap = decodeOrientedBitmap(uri) ?: error("Could not decode selected photo")
                     encodeJpeg(bitmap, quality = 95) to ImageEnhancer.scaleDownForAnalysis(bitmap)
                 }
+                if (isRimStickerMode) {
+                    val enhanced = withContext(Dispatchers.Default) { ImageEnhancer.enhanceEmbossedSidewall(scaled) }
+                    val outcome = coordinator.scan(scaled, enhanced, _uiState.value.selectedEngine)
+                    val rim = RimMarkingParser.analyze(outcome.readResult.rawText)
+                    applyScannedRimSticker(rim, rim.rimSpec?.innerRimWidthMm)
+                    return@launch
+                }
                 originalCaptureJpegBytes = originalBytes
                 runScanOnBitmap(scaled, displayBitmap = scaled, fixture = null)
             } catch (t: Throwable) {
-                _uiState.update { it.copy(isScanning = false, errorMessage = t.message ?: "Could not open image") }
+                _uiState.update { it.copy(isScanning = false, capturingRimSticker = false, errorMessage = t.message ?: "Could not open image") }
             }
         }
     }
@@ -498,7 +739,14 @@ class SidewallViewModel(application: Application) : AndroidViewModel(application
         scanJob?.cancel()
         scanJob = viewModelScope.launch {
             _uiState.update {
-                it.copy(isScanning = true, errorMessage = null, statusToast = null, activeFixture = fixture, rimAnalysis = null)
+                it.copy(
+                    isScanning = true,
+                    errorMessage = null,
+                    statusToast = null,
+                    activeFixture = fixture,
+                    rimAnalysis = null,
+                    scanFlowStep = dev.sidewall.core.ScanFlowStep.TIRE
+                )
             }
             try {
                 val (originalBytes, scaled) = withContext(Dispatchers.Default) {
@@ -531,19 +779,24 @@ class SidewallViewModel(application: Application) : AndroidViewModel(application
 
     fun analyzeManualInput(text: String) {
         val (analysis, rimFallback) = resolveTireOrRim(interpreter.interpret(text), text)
-        _uiState.update {
-            it.copy(
+        _uiState.update { state ->
+            val stayOnSummary = state.scanFlowStep == dev.sidewall.core.ScanFlowStep.SUMMARY && state.activeMechanicBikeId == null
+            val nextState = state.copy(
                 manualText = text,
                 analysis = analysis,
-                rimAnalysis = rimFallback,
+                rimAnalysis = rimFallback ?: state.rimAnalysis,
+                selectedRimInnerWidthMm = rimFallback?.rimSpec?.innerRimWidthMm ?: state.selectedRimInnerWidthMm,
                 showGarage = false,
                 selectedBikeId = null,
-                activeMechanicCard = null,
                 activeMechanicBikeId = null,
                 activeMechanicWheelId = null,
-                mechanicPhotos = emptyList(),
+                scanFlowStep = if (stayOnSummary) dev.sidewall.core.ScanFlowStep.SUMMARY else dev.sidewall.core.ScanFlowStep.TIRE,
                 statusToast = null,
                 errorMessage = null
+            )
+            nextState.copy(
+                activeMechanicCard = if (stayOnSummary) buildCurrentScanMechanicCard(nextState) else null,
+                mechanicPhotos = if (stayOnSummary) buildCurrentScanPhotos(nextState) else emptyList()
             )
         }
     }
@@ -774,22 +1027,11 @@ class SidewallViewModel(application: Application) : AndroidViewModel(application
 
     fun openMechanicFromCurrentResult() {
         val state = _uiState.value
-        val card = dev.sidewall.core.ScanResultMapper.toMechanicCard(
-            analysis = state.analysis,
-            rimAnalysis = state.rimAnalysis,
-            valveType = state.selectedValveType,
-            preferredSystem = state.preferredMeasurementSystem
-        ) ?: return
-        val photos = buildList {
-            state.capturedBitmap?.let { bmp ->
-                add(MechanicPhotoItem(label = if (state.rimAnalysis?.hasRimSize == true) "Wheel Rim" else "Tire Sidewall", bitmap = bmp))
-            }
-            state.valveBitmap?.let { bmp ->
-                add(MechanicPhotoItem(label = "Valve Stem", bitmap = bmp))
-            }
-        }
+        val card = buildCurrentScanMechanicCard(state) ?: return
+        val photos = buildCurrentScanPhotos(state)
         _uiState.update {
             it.copy(
+                scanFlowStep = dev.sidewall.core.ScanFlowStep.SUMMARY,
                 activeMechanicCard = card,
                 activeMechanicBikeId = null,
                 activeMechanicWheelId = null,
@@ -838,7 +1080,10 @@ class SidewallViewModel(application: Application) : AndroidViewModel(application
             rimAnalysis = state.rimAnalysis,
             position = position,
             valveType = valve,
-            wheelLabel = wheelLabel
+            wheelLabel = wheelLabel,
+            innerRimWidthMm = state.selectedRimInnerWidthMm,
+            rimDepthMm = state.selectedRimDepthMm,
+            preferredStemLengthMm = state.selectedStemLengthMm
         ) ?: return
 
         val bitmap = state.capturedBitmap
@@ -870,7 +1115,11 @@ class SidewallViewModel(application: Application) : AndroidViewModel(application
                 profile
             }
             refreshBikes()
-            _uiState.update { it.copy(statusToast = "Saved original photo(s) locally to ${saved.name}") }
+            val savedWheel = saved.wheels.lastOrNull()
+            if (savedWheel != null) {
+                openMechanicFromBike(saved, savedWheel)
+            }
+            _uiState.update { it.copy(statusToast = "Saved to ${saved.name}") }
         }
     }
 
@@ -1013,17 +1262,78 @@ class SidewallViewModel(application: Application) : AndroidViewModel(application
                 val friendly = valveType.displayName.substringBefore(" (")
                 _uiState.update { state ->
                     val nextCard = if (state.activeMechanicBikeId == bikeId) {
-                        val wheel = updated.wheels.firstOrNull { w ->
-                            val key = w.id.ifBlank { "${w.position.name}_${w.sourceMarking}" }
-                            key == wheelId || w.id == wheelId
-                        }
-                        wheel?.let { MechanicCardFormatter.fromBikeWheel(updated, it) } ?: state.activeMechanicCard
+                        val wheel = dev.sidewall.core.GarageStateEngine.findWheel(updated, wheelId)
+                        wheel?.let { MechanicCardFormatter.fromBikeWheel(updated, it, state.preferredMeasurementSystem) } ?: state.activeMechanicCard
                     } else {
                         state.activeMechanicCard
                     }
                     state.copy(
                         activeMechanicCard = nextCard,
                         statusToast = "Saved $friendly valve for ${updated.name}"
+                    )
+                }
+            }
+        }
+    }
+
+    fun updateWheelValveAndStem(
+        bikeId: String,
+        wheelId: String,
+        valveType: ValveType,
+        rimDepthMm: Int?,
+        preferredStemLengthMm: Int?
+    ) {
+        launchGuarded("Could not update valve & stem") {
+            val updated = withContext(Dispatchers.IO) {
+                garageRepo.updateWheelValveAndStem(bikeId, wheelId, valveType, rimDepthMm, preferredStemLengthMm)
+            }
+            refreshBikes()
+            if (updated != null) {
+                val friendly = valveType.displayName.substringBefore(" (")
+                val stemPart = if (valveType == ValveType.PRESTA && preferredStemLengthMm != null) {
+                    " ($preferredStemLengthMm mm stem)"
+                } else ""
+                _uiState.update { state ->
+                    val nextCard = if (state.activeMechanicBikeId == bikeId) {
+                        val wheel = dev.sidewall.core.GarageStateEngine.findWheel(updated, wheelId)
+                        wheel?.let { MechanicCardFormatter.fromBikeWheel(updated, it, state.preferredMeasurementSystem) } ?: state.activeMechanicCard
+                    } else {
+                        state.activeMechanicCard
+                    }
+                    state.copy(
+                        activeMechanicCard = nextCard,
+                        valveAiHint = null,
+                        statusToast = "Saved $friendly$stemPart for ${updated.name}"
+                    )
+                }
+            }
+        }
+    }
+
+    fun updateWheelTireSize(bikeId: String, wheelId: String, rawText: String) {
+        val parsed = interpreter.interpret(rawText).primaryTire ?: return
+        launchGuarded("Could not update tire size") {
+            val updated = withContext(Dispatchers.IO) {
+                garageRepo.updateWheelTireSize(
+                    bikeId = bikeId,
+                    wheelId = wheelId,
+                    widthMm = parsed.widthMm,
+                    bsdMm = parsed.bsdMm,
+                    sourceMarking = rawText.trim()
+                )
+            }
+            refreshBikes()
+            if (updated != null) {
+                _uiState.update { state ->
+                    val nextCard = if (state.activeMechanicBikeId == bikeId) {
+                        val wheel = dev.sidewall.core.GarageStateEngine.findWheel(updated, wheelId)
+                        wheel?.let { MechanicCardFormatter.fromBikeWheel(updated, it, state.preferredMeasurementSystem) } ?: state.activeMechanicCard
+                    } else {
+                        state.activeMechanicCard
+                    }
+                    state.copy(
+                        activeMechanicCard = nextCard,
+                        statusToast = "Updated tire size to ${parsed.etrtoCode}"
                     )
                 }
             }

@@ -117,6 +117,25 @@ class SidewallReaderCoordinator(
         }
     }
 
+    /** True when a local multimodal VLM (Gemini Nano or imported LiteRT-LM) is ready on this phone. */
+    suspend fun hasCapableVlm(): Boolean =
+        geminiNano.status().availability == EngineAvailability.AVAILABLE ||
+            liteRtLm.status().availability == EngineAvailability.AVAILABLE
+
+    /**
+     * Optional on-device valve stem classification using Gemini Nano or LiteRT-LM.
+     * Returns null when no multimodal VLM is available or inference fails.
+     */
+    suspend fun classifyValve(bitmap: Bitmap): dev.sidewall.core.ValveClassificationResult? {
+        if (geminiNano.status().availability == EngineAvailability.AVAILABLE) {
+            runCatching { geminiNano.classifyValve(bitmap) }.getOrNull()?.let { return it }
+        }
+        if (liteRtLm.status().availability == EngineAvailability.AVAILABLE) {
+            runCatching { liteRtLm.classifyValve(bitmap) }.getOrNull()?.let { return it }
+        }
+        return null
+    }
+
     fun close() {
         geminiNano.close()
         liteRtLm.close()

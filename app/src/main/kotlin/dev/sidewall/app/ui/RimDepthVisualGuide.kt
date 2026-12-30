@@ -5,6 +5,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -12,7 +13,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -39,10 +42,17 @@ import dev.sidewall.core.TubeBuyingGuideBuilder
 /**
  * Side-by-side visual diagram comparing Standard, Deep, and Very Tall bicycle rims
  * and how far a Presta valve stem must poke past the rim for a pump to clamp on.
+ *
+ * When [onSelectTier] is provided, each card is selectable so riders can tap the picture
+ * that matches their rim to pick their Presta stem length.
  */
 @Composable
-fun RimDepthComparisonRow(modifier: Modifier = Modifier) {
-    val tiers = TubeBuyingGuideBuilder.rimDepthGuide
+fun RimDepthComparisonRow(
+    modifier: Modifier = Modifier,
+    selectedTier: dev.sidewall.core.RimDepthTier? = null,
+    onSelectTier: ((dev.sidewall.core.RimDepthTier) -> Unit)? = null
+) {
+    val tiers = dev.sidewall.core.RimDepthTier.entries
     val rimFractions = listOf(0.24f, 0.44f, 0.64f)
 
     Row(
@@ -51,31 +61,62 @@ fun RimDepthComparisonRow(modifier: Modifier = Modifier) {
     ) {
         tiers.forEachIndexed { index, tier ->
             val rimFraction = rimFractions.getOrElse(index) { 0.35f }
-            val isStandard = index == 0
-            Column(
+            val isSelected = selectedTier == tier
+            val isHighlighted = if (selectedTier != null) isSelected else index == 0
+            val borderColor = when {
+                isSelected -> MaterialTheme.colorScheme.primary
+                onSelectTier == null && index == 0 -> MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
+                else -> MaterialTheme.colorScheme.outlineVariant
+            }
+            val bgColor = if (isSelected) {
+                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.38f)
+            } else {
+                MaterialTheme.colorScheme.surface
+            }
+            Box(
                 modifier = Modifier
                     .weight(1f)
                     .clip(RoundedCornerShape(14.dp))
-                    .background(MaterialTheme.colorScheme.surface)
+                    .background(bgColor)
                     .border(
-                        width = 1.dp,
-                        color = if (isStandard) {
-                            MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
-                        } else {
-                            MaterialTheme.colorScheme.outlineVariant
-                        },
+                        width = if (isSelected) 2.dp else 1.dp,
+                        color = borderColor,
                         shape = RoundedCornerShape(14.dp)
                     )
-                    .padding(horizontal = 6.dp, vertical = 10.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+                    .then(
+                        if (onSelectTier != null) {
+                            Modifier.selectable(
+                                selected = isSelected,
+                                role = androidx.compose.ui.semantics.Role.RadioButton,
+                                onClick = { onSelectTier(tier) }
+                            )
+                        } else {
+                            Modifier
+                        }
+                    )
+                    .padding(horizontal = 6.dp, vertical = 10.dp)
             ) {
+                if (isSelected) {
+                    androidx.compose.material3.Icon(
+                        imageVector = androidx.compose.material.icons.Icons.Rounded.CheckCircle,
+                        contentDescription = "Selected",
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .size(16.dp)
+                    )
+                }
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
                 RimDepthDiagram(
                     rimDepthFraction = rimFraction,
-                    description = "${tier.name}: ${tier.rimHeightLabel}, needs ${tier.recommendedStem}"
+                    description = "${tier.displayName}: ${tier.rimHeightLabel}, needs ${tier.recommendedStemLabel}"
                 )
                 Text(
-                    text = tier.name,
+                    text = tier.displayName,
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold,
                     textAlign = TextAlign.Center,
@@ -89,18 +130,18 @@ fun RimDepthComparisonRow(modifier: Modifier = Modifier) {
                 )
                 Surface(
                     shape = RoundedCornerShape(999.dp),
-                    color = if (isStandard) {
+                    color = if (isHighlighted) {
                         MaterialTheme.colorScheme.primaryContainer
                     } else {
                         MaterialTheme.colorScheme.surfaceVariant
                     }
                 ) {
                     Text(
-                        text = tier.recommendedStem,
+                        text = tier.recommendedStemLabel,
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.SemiBold,
                         textAlign = TextAlign.Center,
-                        color = if (isStandard) {
+                        color = if (isHighlighted) {
                             MaterialTheme.colorScheme.onPrimaryContainer
                         } else {
                             MaterialTheme.colorScheme.onSurface
@@ -114,6 +155,7 @@ fun RimDepthComparisonRow(modifier: Modifier = Modifier) {
                     textAlign = TextAlign.Center,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                }
             }
         }
     }

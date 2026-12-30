@@ -212,10 +212,10 @@ class SearchAndAlignmentUiTest {
         // Tire-only bike should not claim "RIM & REPLACEMENT TIRE"
         composeRule.onNodeWithText("RIM & REPLACEMENT TIRE").assertDoesNotExist()
 
-        // Open overflow menu and choose "Move to another bike"
-        composeRule.onNodeWithContentDescription("Manage saved bike").performClick()
+        // Open overflow menu and choose "Move wheelset to another bike"
+        composeRule.onNodeWithContentDescription("More options").performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("Move to another bike").performClick()
+        composeRule.onNodeWithText("Move wheelset to another bike").performClick()
         composeRule.waitForIdle()
 
         composeRule.onNodeWithText("Move to Another Bike").assertIsDisplayed()
@@ -257,7 +257,7 @@ class SearchAndAlignmentUiTest {
         composeRule.waitForIdle()
 
         // Search across bikes, wheelsets, and standards
-        composeRule.onNodeWithText("Search bikes, tires, rims, valves, photos, sizes…")
+        composeRule.onNodeWithText("Search bikes, sizes, valves…")
             .performTextInput("35-622")
         composeRule.waitForIdle()
 
@@ -272,7 +272,7 @@ class SearchAndAlignmentUiTest {
         // Clear search and query a sizing guide topic
         composeRule.onNodeWithContentDescription("Clear search").performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("Search bikes, tires, rims, valves, photos, sizes…")
+        composeRule.onNodeWithText("Search bikes, sizes, valves…")
             .performTextInput("dash code")
         composeRule.waitForIdle()
 
@@ -283,7 +283,7 @@ class SearchAndAlignmentUiTest {
         // Clear search and query a non-existent string
         composeRule.onNodeWithContentDescription("Clear search").performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("Search bikes, tires, rims, valves, photos, sizes…")
+        composeRule.onNodeWithText("Search bikes, sizes, valves…")
             .performTextInput("99-999")
         composeRule.waitForIdle()
 

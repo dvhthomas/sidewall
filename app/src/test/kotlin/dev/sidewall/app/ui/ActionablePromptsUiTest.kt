@@ -64,7 +64,7 @@ class ActionablePromptsUiTest {
     }
 
     @Test
-    fun showMechanicScreenAllowsSettingUnknownValveAndShowsActionableWidthAndClearance() {
+    fun showMechanicScreenAllowsSettingValveAndPrestaStemLengthAndShowsActionableWidthAndClearance() {
         val wheel = WheelSpecRecord(
             id = "w-1",
             position = WheelPosition.BOTH,
@@ -84,6 +84,8 @@ class ActionablePromptsUiTest {
         )
         val card = MechanicCardFormatter.fromBikeWheel(bike, wheel)
         var pickedValve: ValveType? = null
+        var pickedRimDepth: Int? = null
+        var pickedStemMm: Int? = null
 
         composeRule.setContent {
             SidewallTheme {
@@ -93,24 +95,34 @@ class ActionablePromptsUiTest {
                     onBack = {},
                     savedBike = bike,
                     savedWheel = wheel,
-                    onUpdateValve = { pickedValve = it },
+                    onUpdateValveAndStem = { v, d, s ->
+                        pickedValve = v
+                        pickedRimDepth = d
+                        pickedStemMm = s
+                    },
                     onUpdateTireWidth = {},
                     onUpdateFrameClearance = {}
                 )
             }
         }
 
-        // Unconfirmed width pill & frame clearance CTA are both actionable
-        composeRule.onNodeWithText("CHECK WIDTH · Set").assertIsDisplayed().assertHasClickAction()
-        composeRule.onNodeWithText("Add clearance").performScrollTo().assertIsDisplayed().assertHasClickAction()
+        // Unconfirmed width CTA & frame clearance row are both actionable
+        composeRule.onNodeWithText("Set width").assertIsDisplayed().assertHasClickAction()
+        composeRule.onNodeWithText("BIKE · FRAME CLEARANCE").assertIsDisplayed()
 
-        // Valve prompt opens ValvePickerSheet and saves selection
-        composeRule.onNodeWithText("Tap to pick Presta or Schrader").performScrollTo().assertIsDisplayed().performClick()
+        // Valve & stem row opens interactive ValvePickerSheet and saves BOTH Presta + 60 mm stem!
+        composeRule.onNodeWithText("Not set · tap to pick").performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("Pick your valve stem").assertIsDisplayed()
-        composeRule.onNodeWithText("Schrader").performClick()
+        composeRule.onNodeWithText("Valve & stem length").assertIsDisplayed()
+        composeRule.onNodeWithText("Presta").performClick()
         composeRule.waitForIdle()
-        assertEquals(ValveType.SCHRADER, pickedValve)
+        composeRule.onNodeWithText("Deep rim").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Save Presta (60 mm stem)").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        assertEquals(ValveType.PRESTA, pickedValve)
+        assertEquals(40, pickedRimDepth)
+        assertEquals(60, pickedStemMm)
     }
 
     @Test
@@ -183,6 +195,8 @@ class ActionablePromptsUiTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Presta").performClick()
         composeRule.waitForIdle()
+        composeRule.onNodeWithText("Save Presta").performScrollTo().performClick()
+        composeRule.waitForIdle()
         assertEquals(ValveType.PRESTA, pickedValve)
     }
 
@@ -223,8 +237,10 @@ class ActionablePromptsUiTest {
 
         composeRule.onNodeWithText("Set valve").assertIsDisplayed().performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("Pick your valve stem").assertIsDisplayed()
+        composeRule.onNodeWithText("Valve & stem length").assertIsDisplayed()
         composeRule.onNodeWithText("Presta").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Save Presta").performScrollTo().performClick()
         composeRule.waitForIdle()
         assertEquals(ValveType.PRESTA, pickedValve)
     }

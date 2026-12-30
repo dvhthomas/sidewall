@@ -25,6 +25,7 @@ data class MechanicCardModel(
     val frameClearanceSummary: String? = null,
     val innerRimWidthMm: Int? = null,
     val rimDepthMm: Int? = null,
+    val preferredStemLengthMm: Int? = null,
     val maxFrameClearanceMm: Int? = null
 )
 
@@ -58,7 +59,8 @@ object MechanicCardFormatter {
         preferredSystem: MeasurementSystem? = null,
         rimValidated: Boolean = false,
         innerRimWidthMm: Int? = null,
-        rimDepthMm: Int? = null
+        rimDepthMm: Int? = null,
+        preferredStemLengthMm: Int? = null
     ): MechanicCardModel {
         val tire = analysis.primaryTire
         val title = bikeName?.takeIf { it.isNotBlank() } ?: "Tire & Tube Card"
@@ -74,9 +76,10 @@ object MechanicCardFormatter {
                 tubeBoxLabels = emptyList(),
                 replacementTireGuidance = "",
                 warnings = analysis.warnings,
-                shoppingSearchQuery = buildShoppingQuery(sizeToken = null, valveType = valveType),
+                shoppingSearchQuery = buildShoppingQuery(sizeToken = null, valveType = valveType, preferredStemLengthMm = preferredStemLengthMm),
                 shopChecklistLines = listOf("Bike: $title", "Valve: ${valveType.displayName}"),
-                rimValidated = rimValidated
+                rimValidated = rimValidated,
+                preferredStemLengthMm = preferredStemLengthMm
             )
         }
 
@@ -102,7 +105,8 @@ object MechanicCardFormatter {
             recommendations = analysis.tubeRecommendations,
             valveType = valveType,
             preferredSystem = preferredSystem ?: MeasurementSystem.FRENCH,
-            rimDepthMm = rimDepthMm
+            rimDepthMm = rimDepthMm,
+            preferredStemLengthMm = preferredStemLengthMm
         )
         val primaryTube = rawTopTubes.firstOrNull()?.let(::cleanShoppingTubeLabel) ?: tire.etrtoCode
         val pressureLabel = if (preferredSystem == null) {
@@ -114,10 +118,16 @@ object MechanicCardFormatter {
             bsdMm = tire.bsdMm,
             innerRimWidthMm = innerRimWidthMm,
             rimDepthMm = rimDepthMm,
-            valveType = valveType
+            valveType = valveType,
+            preferredStemLengthMm = preferredStemLengthMm
         )
 
-        val query = buildShoppingQuery(sizeToken = primaryTube, valveType = valveType, rimDepthMm = rimDepthMm)
+        val query = buildShoppingQuery(
+            sizeToken = primaryTube,
+            valveType = valveType,
+            rimDepthMm = rimDepthMm,
+            preferredStemLengthMm = preferredStemLengthMm
+        )
 
         val checklist = buildList {
             add("Bike: $title")
@@ -154,7 +164,8 @@ object MechanicCardFormatter {
             tubeBuyingGuide = buyingGuide,
             rimSummary = rimSummary,
             innerRimWidthMm = innerRimWidthMm,
-            rimDepthMm = rimDepthMm
+            rimDepthMm = rimDepthMm,
+            preferredStemLengthMm = preferredStemLengthMm
         )
     }
 
@@ -162,7 +173,8 @@ object MechanicCardFormatter {
         rimAnalysis: RimAnalysis,
         valveType: ValveType = ValveType.UNKNOWN,
         bikeName: String? = null,
-        rimDepthMm: Int? = null
+        rimDepthMm: Int? = null,
+        preferredStemLengthMm: Int? = null
     ): MechanicCardModel {
         val rim = rimAnalysis.rimSpec
         val title = bikeName?.takeIf { it.isNotBlank() } ?: "Wheel Rim Card"
@@ -178,8 +190,9 @@ object MechanicCardFormatter {
                 tubeBoxLabels = emptyList(),
                 replacementTireGuidance = "",
                 warnings = rimAnalysis.warnings,
-                shoppingSearchQuery = buildShoppingQuery(sizeToken = null, valveType = valveType),
-                shopChecklistLines = listOf("Bike: $title", "Valve: ${valveType.displayName}")
+                shoppingSearchQuery = buildShoppingQuery(sizeToken = null, valveType = valveType, preferredStemLengthMm = preferredStemLengthMm),
+                shopChecklistLines = listOf("Bike: $title", "Valve: ${valveType.displayName}"),
+                preferredStemLengthMm = preferredStemLengthMm
             )
         }
 
@@ -189,17 +202,24 @@ object MechanicCardFormatter {
             rim = rim,
             recommendations = rimAnalysis.tubeRecommendations,
             valveType = valveType,
-            rimDepthMm = rimDepthMm
+            rimDepthMm = rimDepthMm,
+            preferredStemLengthMm = preferredStemLengthMm
         )
         val rimSummary = buildRimSummary(
             bsdMm = rim.beadSeatDiameterMm,
             innerRimWidthMm = rim.innerRimWidthMm,
             rimDepthMm = rimDepthMm,
             valveType = valveType,
+            preferredStemLengthMm = preferredStemLengthMm,
             explicitWidthRange = rim.recommendedTireWidthRangeMm
         ) ?: "Rim ${rim.etrtoRimCode} supports ~${rim.recommendedTireWidthRangeMm.first}–${rim.recommendedTireWidthRangeMm.last} mm wide tires."
         val rimSearchToken = stdName.substringBefore(" ").ifBlank { "${rim.beadSeatDiameterMm}mm" }
-        val query = buildShoppingQuery(sizeToken = rimSearchToken, valveType = valveType, rimDepthMm = rimDepthMm)
+        val query = buildShoppingQuery(
+            sizeToken = rimSearchToken,
+            valveType = valveType,
+            rimDepthMm = rimDepthMm,
+            preferredStemLengthMm = preferredStemLengthMm
+        )
 
         val checklist = buildList {
             add("Bike: $title")
@@ -229,7 +249,8 @@ object MechanicCardFormatter {
             tubeBuyingGuide = buyingGuide,
             rimSummary = rimSummary,
             innerRimWidthMm = rim.innerRimWidthMm,
-            rimDepthMm = rimDepthMm
+            rimDepthMm = rimDepthMm,
+            preferredStemLengthMm = preferredStemLengthMm
         )
     }
 
@@ -255,7 +276,8 @@ object MechanicCardFormatter {
                 rimAnalysis = rimAnalysis,
                 valveType = wheel.valveType,
                 bikeName = title,
-                rimDepthMm = wheel.rimDepthMm
+                rimDepthMm = wheel.rimDepthMm,
+                preferredStemLengthMm = wheel.preferredStemLengthMm
             )
             return applyFrameClearance(applySavedPressure(base, wheel.pressureSummary, preferredSystem), bike.maxFrameClearanceMm)
         }
@@ -278,7 +300,8 @@ object MechanicCardFormatter {
             preferredSystem = preferredSystem,
             rimValidated = rimValidated,
             innerRimWidthMm = wheel.innerRimWidthMm,
-            rimDepthMm = wheel.rimDepthMm
+            rimDepthMm = wheel.rimDepthMm,
+            preferredStemLengthMm = wheel.preferredStemLengthMm
         ).copy(widthConfirmed = wheel.widthConfirmed)
         return applyFrameClearance(applySavedPressure(base, wheel.pressureSummary, preferredSystem), bike.maxFrameClearanceMm)
     }
@@ -313,6 +336,7 @@ object MechanicCardFormatter {
         innerRimWidthMm: Int?,
         rimDepthMm: Int?,
         valveType: ValveType,
+        preferredStemLengthMm: Int? = null,
         explicitWidthRange: IntRange? = null
     ): String? {
         if (innerRimWidthMm == null && rimDepthMm == null) return null
@@ -325,7 +349,7 @@ object MechanicCardFormatter {
             }
             if (rimDepthMm != null) {
                 val stemNote = if (valveType == ValveType.PRESTA || valveType == ValveType.UNKNOWN) {
-                    " → ${TubeBuyingGuideBuilder.recommendedPrestaStemLabel(rimDepthMm)}"
+                    " → ${TubeBuyingGuideBuilder.recommendedPrestaStemLabel(rimDepthMm, preferredStemLengthMm)}"
                 } else {
                     ""
                 }
@@ -400,12 +424,15 @@ object MechanicCardFormatter {
     private fun buildShoppingQuery(
         sizeToken: String?,
         valveType: ValveType,
-        rimDepthMm: Int? = null
+        rimDepthMm: Int? = null,
+        preferredStemLengthMm: Int? = null
     ): String =
         buildList {
             sizeToken?.takeIf { it.isNotBlank() }?.let { add(it) }
             if (valveType != ValveType.UNKNOWN) add(valveType.searchTerm)
-            if (valveType == ValveType.PRESTA) add(TubeBuyingGuideBuilder.recommendedPrestaSearchStem(rimDepthMm))
+            if (valveType == ValveType.PRESTA) {
+                add(TubeBuyingGuideBuilder.recommendedPrestaSearchStem(rimDepthMm, preferredStemLengthMm))
+            }
             add("bike inner tube")
         }.joinToString(" ")
 }

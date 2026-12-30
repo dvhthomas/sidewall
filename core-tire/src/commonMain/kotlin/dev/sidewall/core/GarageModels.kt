@@ -6,7 +6,59 @@ import kotlinx.serialization.Serializable
 enum class ValveType(val displayName: String, val searchTerm: String) {
     PRESTA("Presta (SV)", "Presta valve"),
     SCHRADER("Schrader (AV)", "Schrader valve"),
+    DUNLOP("Dunlop / Woods (DV)", "Dunlop valve"),
     UNKNOWN("Check valve on rim", "check valve")
+}
+
+@Serializable
+enum class RimDepthTier(
+    val displayName: String,
+    val rimHeightLabel: String,
+    val representativeDepthMm: Int,
+    val recommendedStemMm: Int,
+    val recommendedStemLabel: String,
+    val typicalBikes: String
+) {
+    STANDARD(
+        displayName = "Standard rim",
+        rimHeightLabel = "20–25 mm tall",
+        representativeDepthMm = 22,
+        recommendedStemMm = 48,
+        recommendedStemLabel = "40–48 mm stem",
+        typicalBikes = "City, hybrid, commuter, MTB"
+    ),
+    DEEP(
+        displayName = "Deep rim",
+        rimHeightLabel = "35–45 mm tall",
+        representativeDepthMm = 40,
+        recommendedStemMm = 60,
+        recommendedStemLabel = "60 mm stem",
+        typicalBikes = "Deep road, gravel, e-bikes"
+    ),
+    VERY_TALL(
+        displayName = "Very tall rim",
+        rimHeightLabel = "55–65 mm tall",
+        representativeDepthMm = 60,
+        recommendedStemMm = 80,
+        recommendedStemLabel = "80 mm stem",
+        typicalBikes = "Racing & triathlon wheels"
+    );
+
+    companion object {
+        fun fromRimDepthMm(rimDepthMm: Int?): RimDepthTier? = when {
+            rimDepthMm == null -> null
+            rimDepthMm <= 30 -> STANDARD
+            rimDepthMm <= 48 -> DEEP
+            else -> VERY_TALL
+        }
+
+        fun fromStemLengthMm(stemLengthMm: Int?): RimDepthTier? = when {
+            stemLengthMm == null -> null
+            stemLengthMm <= 50 -> STANDARD
+            stemLengthMm <= 65 -> DEEP
+            else -> VERY_TALL
+        }
+    }
 }
 
 @Serializable
@@ -58,6 +110,7 @@ data class TireMountRecord(
  * Wheelset (rim + mounted/spare tires) belonging to a bike.
  *
  * Rim measurements ([innerRimWidthMm], [rimDepthMm]) stay null until the rider actually scans or enters them.
+ * [preferredStemLengthMm] stores an explicit valve stem length choice (e.g. 48, 60, 80 mm) when picked.
  * [tires] holds the wheelset's tire list; for legacy single-tire records where [tires] is empty,
  * [effectiveTires] and [activeTire] synthesize the single tire cleanly without breaking persisted JSON.
  */
@@ -70,6 +123,7 @@ data class WheelSpecRecord(
     val bsdMm: Int,
     val innerRimWidthMm: Int? = null,
     val rimDepthMm: Int? = null,
+    val preferredStemLengthMm: Int? = null,
     val widthConfirmed: Boolean = true,
     val sourceMarking: String,
     val valveType: ValveType = ValveType.UNKNOWN,
@@ -84,6 +138,9 @@ data class WheelSpecRecord(
 
     val hasRimDetails: Boolean
         get() = innerRimWidthMm != null || rimDepthMm != null
+
+    val effectiveRimDepthTier: RimDepthTier?
+        get() = RimDepthTier.fromRimDepthMm(rimDepthMm) ?: RimDepthTier.fromStemLengthMm(preferredStemLengthMm)
 
     val effectiveTires: List<TireMountRecord>
         get() = if (tires.isNotEmpty()) {

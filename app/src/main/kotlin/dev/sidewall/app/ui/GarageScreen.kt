@@ -98,6 +98,7 @@ fun GarageScreen(
     onRenameWheel: (BikeProfile, String, String) -> Unit = { _, _, _ -> },
     onDeleteWheel: (BikeProfile, String) -> Unit = { _, _ -> },
     onUpdateWheelValve: (BikeProfile, WheelSpecRecord, ValveType) -> Unit = { _, _, _ -> },
+    onUpdateWheelValveAndStem: ((BikeProfile, WheelSpecRecord, ValveType, Int?, Int?) -> Unit)? = null,
     onLookupSize: ((String) -> Unit)? = null
 ) {
     var valvePickerBikeId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -175,7 +176,13 @@ fun GarageScreen(
                     OutlinedTextField(
                         value = searchQuery,
                         onValueChange = { searchQuery = it },
-                        placeholder = { Text("Search bikes, tires, rims, valves, photos, sizes…") },
+                        placeholder = {
+                            Text(
+                                text = "Search bikes, sizes, valves…",
+                                maxLines = 1,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                            )
+                        },
                         leadingIcon = {
                             Icon(Icons.Rounded.Search, contentDescription = null)
                         },
@@ -346,7 +353,16 @@ fun GarageScreen(
     if (targetBikeForValve != null && targetWheelForValve != null) {
         ValvePickerSheet(
             selectedValve = targetWheelForValve.valveType,
+            selectedRimDepthMm = targetWheelForValve.rimDepthMm,
+            selectedStemLengthMm = targetWheelForValve.preferredStemLengthMm,
             onSelectValve = { picked -> onUpdateWheelValve(targetBikeForValve, targetWheelForValve, picked) },
+            onSaveValveAndStem = { valve, depthMm, stemMm ->
+                if (onUpdateWheelValveAndStem != null) {
+                    onUpdateWheelValveAndStem(targetBikeForValve, targetWheelForValve, valve, depthMm, stemMm)
+                } else {
+                    onUpdateWheelValve(targetBikeForValve, targetWheelForValve, valve)
+                }
+            },
             onPickValvePhoto = { onAddPhotoToBike(targetBikeForValve, BikePhotoKind.VALVE) },
             onDismiss = {
                 valvePickerBikeId = null
@@ -767,17 +783,12 @@ private fun BikeProfileCard(
                 }
             }
 
-            // Saved photos decoded asynchronously off the Main thread
             if (bike.photos.isNotEmpty()) {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(bike.photos, key = { it.id }) { photo ->
-                        GaragePhotoTile(
-                            photo = photo,
-                            file = photoFiles[photo.id],
-                            onExport = { onExportSample(photo) }
-                        )
-                    }
-                }
+                Text(
+                    text = if (bike.photos.size == 1) "1 saved photo" else "${bike.photos.size} saved photos",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
     }

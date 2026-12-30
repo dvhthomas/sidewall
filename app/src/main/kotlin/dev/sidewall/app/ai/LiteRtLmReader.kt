@@ -25,7 +25,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  * - Model files stay outside the APK in app storage (`filesDir/models/` `.litertlm` files).
  * - Engine is stored only after initialize() succeeds and closed at most once.
  */
-class LiteRtLmReader(private val appContext: Context) : SidewallReader {
+class LiteRtLmReader(private val appContext: Context) : SidewallReader, ValveClassifier {
 
     override val engine: ReaderEngine = ReaderEngine.LITERT_LM
 
@@ -101,6 +101,26 @@ class LiteRtLmReader(private val appContext: Context) : SidewallReader {
                 latencyMs = elapsed,
                 diagnostics = "LiteRT-LM (${modelFile.name}) in ${elapsed}ms"
             )
+        }
+
+    override suspend fun classifyValve(bitmap: Bitmap): dev.sidewall.core.ValveClassificationResult =
+        withContext(dispatcher) {
+            val modelFile = findLocalModelFile()
+                ?: error("No .litertlm model file found in ${modelsDir().absolutePath}")
+            val eng = ensureEngineLoaded(modelFile)
+            val png = bitmapToPngBytes(bitmap)
+            val conversationConfig = ConversationConfig(
+                samplerConfig = SamplerConfig(topK = 1, topP = 0.95, temperature = 0.0)
+            )
+            val reply = eng.createConversation(conversationConfig).use { conversation ->
+                conversation.sendMessage(
+                    Contents.of(
+                        Content.ImageBytes(png),
+                        Content.Text(dev.sidewall.core.ValveClassificationParser.CLASSIFY_VALVE_PROMPT.trimIndent())
+                    )
+                ).toString()
+            }
+            dev.sidewall.core.ValveClassificationParser.parse(reply)
         }
 
     private fun ensureEngineLoaded(modelFile: File): Engine {

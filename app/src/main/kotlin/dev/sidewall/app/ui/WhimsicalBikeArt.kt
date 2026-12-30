@@ -91,9 +91,9 @@ internal fun rememberBikeAccent(bikeName: String, bikeId: String = bikeName): Bi
 @Composable
 internal fun BikeAvatarMedallion(
     bikeName: String,
+    modifier: Modifier = Modifier,
     bikeId: String = bikeName,
-    size: Dp = 38.dp,
-    modifier: Modifier = Modifier
+    size: Dp = 38.dp
 ) {
     val accent = rememberBikeAccent(bikeName, bikeId)
     Box(

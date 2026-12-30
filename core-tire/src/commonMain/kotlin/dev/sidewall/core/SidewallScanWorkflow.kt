@@ -120,16 +120,23 @@ object ScanResultMapper {
         rimAnalysis: RimAnalysis?,
         position: WheelPosition,
         valveType: ValveType,
-        wheelLabel: String = ""
+        wheelLabel: String = "",
+        innerRimWidthMm: Int? = null,
+        rimDepthMm: Int? = null,
+        preferredStemLengthMm: Int? = null
     ): WheelSpecRecord? {
         val tire = analysis?.primaryTire
         val rim = rimAnalysis?.rimSpec
+        val effectiveInnerWidth = innerRimWidthMm ?: rim?.innerRimWidthMm
         return when {
             tire != null -> WheelSpecRecord(
                 label = wheelLabel.trim(),
                 position = position,
                 etrtoWidthMm = tire.widthMm,
                 bsdMm = tire.bsdMm,
+                innerRimWidthMm = effectiveInnerWidth,
+                rimDepthMm = rimDepthMm,
+                preferredStemLengthMm = preferredStemLengthMm,
                 widthConfirmed = !tire.isEstimatedWidth,
                 sourceMarking = tire.sourceMarking,
                 valveType = valveType,
@@ -140,7 +147,9 @@ object ScanResultMapper {
                 position = position,
                 etrtoWidthMm = null,
                 bsdMm = rim.beadSeatDiameterMm,
-                innerRimWidthMm = rim.innerRimWidthMm,
+                innerRimWidthMm = effectiveInnerWidth,
+                rimDepthMm = rimDepthMm,
+                preferredStemLengthMm = preferredStemLengthMm,
                 widthConfirmed = false,
                 sourceMarking = rim.sourceMarking,
                 valveType = valveType
@@ -153,14 +162,113 @@ object ScanResultMapper {
         analysis: SidewallAnalysis?,
         rimAnalysis: RimAnalysis?,
         valveType: ValveType,
-        preferredSystem: MeasurementSystem? = null
-    ): MechanicCardModel? = when {
-        analysis?.hasTireSize == true ->
-            MechanicCardFormatter.fromSidewallAnalysis(analysis, valveType = valveType, preferredSystem = preferredSystem)
-        rimAnalysis?.hasRimSize == true ->
-            MechanicCardFormatter.fromRimAnalysis(rimAnalysis, valveType = valveType)
-        analysis != null ->
-            MechanicCardFormatter.fromSidewallAnalysis(analysis, valveType = valveType, preferredSystem = preferredSystem)
-        else -> null
+        preferredSystem: MeasurementSystem? = null,
+        innerRimWidthMm: Int? = null,
+        rimDepthMm: Int? = null,
+        preferredStemLengthMm: Int? = null
+    ): MechanicCardModel? {
+        val effectiveInner = innerRimWidthMm ?: rimAnalysis?.rimSpec?.innerRimWidthMm
+        return when {
+            analysis?.hasTireSize == true ->
+                MechanicCardFormatter.fromSidewallAnalysis(
+                    analysis = analysis,
+                    valveType = valveType,
+                    preferredSystem = preferredSystem,
+                    innerRimWidthMm = effectiveInner,
+                    rimDepthMm = rimDepthMm,
+                    preferredStemLengthMm = preferredStemLengthMm
+                )
+            rimAnalysis?.hasRimSize == true ->
+                MechanicCardFormatter.fromRimAnalysis(
+                    rimAnalysis = rimAnalysis,
+                    valveType = valveType,
+                    rimDepthMm = rimDepthMm,
+                    preferredStemLengthMm = preferredStemLengthMm
+                )
+            analysis != null ->
+                MechanicCardFormatter.fromSidewallAnalysis(
+                    analysis = analysis,
+                    valveType = valveType,
+                    preferredSystem = preferredSystem,
+                    innerRimWidthMm = effectiveInner,
+                    rimDepthMm = rimDepthMm,
+                    preferredStemLengthMm = preferredStemLengthMm
+                )
+            else -> null
+        }
     }
 }
+
+/**
+ * Result of an optional on-device VLM valve-stem photo inspection.
+ * Always presented as a suggestion for the rider to confirm or override.
+ */
+data class ValveClassificationResult(
+    val valveType: ValveType,
+    val suggestedRimDepthTier: RimDepthTier? = null,
+    val rawOutput: String = ""
+)
+
+object ValveClassificationParser {
+
+    const val CLASSIFY_VALVE_PROMPT: String = """
+You are looking at a close-up photo of a bicycle wheel valve stem.
+Identify ONLY:
+1. VALVE: one of PRESTA (skinny 6mm metal stem with tiny tip nut), SCHRADER (thick 8mm rubber/metal stem like a car tire), DUNLOP (woods valve with collar nut near the top), or UNKNOWN.
+2. RIM: optional rough rim height visible behind the valve — STANDARD (shallow ~20-25mm), DEEP (medium-tall ~35-45mm), VERY_TALL (deep aero ~55mm+), or UNKNOWN.
+
+Reply in exactly two short lines:
+VALVE: <PRESTA|SCHRADER|DUNLOP|UNKNOWN>
+RIM: <STANDARD|DEEP|VERY_TALL|UNKNOWN>
+"""
+
+    fun parse(rawOutput: String): ValveClassificationResult {
+        val upper = rawOutput.uppercase()
+        val valve = when {
+            upper.contains("NO_VALVE") -> ValveType.UNKNOWN
+            upper.contains("PRESTA") || upper.contains("FRENCH") -> ValveType.PRESTA
+            upper.contains("SCHRADER") || upper.contains("AUTO") -> ValveType.SCHRADER
+            upper.contains("DUNLOP") || upper.contains("WOODS") -> ValveType.DUNLOP
+            else -> ValveType.UNKNOWN
+        }
+        val rimTier = when {
+            upper.contains("VERY_TALL") || upper.contains("VERY TALL") || upper.contains("AERO") -> RimDepthTier.VERY_TALL
+            upper.contains("DEEP") -> RimDepthTier.DEEP
+            upper.contains("STANDARD") || upper.contains("SHALLOW") -> RimDepthTier.STANDARD
+            else -> null
+        }
+        return ValveClassificationResult(
+            valveType = valve,
+            suggestedRimDepthTier = rimTier,
+            rawOutput = rawOutput.trim()
+        )
+    }
+}
+
+enum class ScanFlowStep(val stepNumber: Int, val label: String) {
+    TIRE(1, "Tire"),
+    VALVE(2, "Valve"),
+    RIM(3, "Rim"),
+    SUMMARY(4, "Summary")
+}
+
+/**
+ * Pure-Kotlin state transitions for the guided 3-phase scan flow:
+ * Step 1 (Tire Sidewall) → Step 2 (Valve & Stem) → Step 3 (Optional Rim) → Summary.
+ */
+data class ScanFlowState(
+    val step: ScanFlowStep = ScanFlowStep.TIRE
+) {
+    fun advanceFromTire(): ScanFlowState = copy(step = ScanFlowStep.VALVE)
+    fun advanceFromValve(): ScanFlowState = copy(step = ScanFlowStep.RIM)
+    fun advanceFromRim(): ScanFlowState = copy(step = ScanFlowStep.SUMMARY)
+    fun skipToSummary(): ScanFlowState = copy(step = ScanFlowStep.SUMMARY)
+
+    fun stepBack(): ScanFlowState = when (step) {
+        ScanFlowStep.SUMMARY -> copy(step = ScanFlowStep.RIM)
+        ScanFlowStep.RIM -> copy(step = ScanFlowStep.VALVE)
+        ScanFlowStep.VALVE -> copy(step = ScanFlowStep.TIRE)
+        ScanFlowStep.TIRE -> this
+    }
+}
+

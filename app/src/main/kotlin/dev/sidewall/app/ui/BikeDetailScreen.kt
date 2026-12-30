@@ -100,6 +100,7 @@ fun BikeDetailScreen(
     onExportSample: (BikePhotoRecord) -> Unit,
     onUpdateFrameClearance: (Int?) -> Unit = {},
     onUpdateWheelValve: (WheelSpecRecord, ValveType) -> Unit = { _, _ -> },
+    onUpdateWheelValveAndStem: ((WheelSpecRecord, ValveType, Int?, Int?) -> Unit)? = null,
     onSnapValvePhoto: (() -> Unit)? = null,
     onScanTire: () -> Unit = {},
     onShareWheel: ((WheelSpecRecord) -> Unit)? = null,
@@ -766,12 +767,16 @@ fun BikeDetailScreen(
                         },
                         label = {
                             Text(
-                                if (selectedUnit == ClearanceUnit.MM) "Narrowest gap (mm)" else "Narrowest gap (in)"
+                                text = if (selectedUnit == ClearanceUnit.MM) "Narrowest gap (mm)" else "Narrowest gap (in)",
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         },
                         placeholder = {
                             Text(
-                                if (selectedUnit == ClearanceUnit.MM) "e.g. 46" else "e.g. 1.75 or 1 3/4"
+                                text = if (selectedUnit == ClearanceUnit.MM) "e.g. 46" else "e.g. 1.75",
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         },
                         supportingText = {
@@ -833,7 +838,16 @@ fun BikeDetailScreen(
         if (targetWheel != null) {
             ValvePickerSheet(
                 selectedValve = targetWheel.valveType,
+                selectedRimDepthMm = targetWheel.rimDepthMm,
+                selectedStemLengthMm = targetWheel.preferredStemLengthMm,
                 onSelectValve = { picked -> onUpdateWheelValve(targetWheel, picked) },
+                onSaveValveAndStem = { valve, depthMm, stemMm ->
+                    if (onUpdateWheelValveAndStem != null) {
+                        onUpdateWheelValveAndStem(targetWheel, valve, depthMm, stemMm)
+                    } else {
+                        onUpdateWheelValve(targetWheel, valve)
+                    }
+                },
                 onSnapValvePhoto = onSnapValvePhoto,
                 onPickValvePhoto = { onAddPhoto(BikePhotoKind.VALVE) },
                 onDismiss = { valvePickerWheelKey = null }

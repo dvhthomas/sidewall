@@ -15,21 +15,32 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.PhotoLibrary
+import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -43,11 +54,12 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import dev.sidewall.core.RimDepthTier
 import dev.sidewall.core.ValveType
 
 /**
- * Clean visual comparison diagram of Presta and Schrader bicycle valves
- * so riders can spot their valve stem immediately (or tap to select it).
+ * Clean visual comparison diagram of Presta, Schrader, and Dunlop/Woods bicycle valves
+ * so riders can spot their valve stem immediately and tap to select it.
  */
 @Composable
 fun ValveVisualComparisonRow(
@@ -56,23 +68,24 @@ fun ValveVisualComparisonRow(
 ) {
     val items = listOf(
         Triple(ValveType.PRESTA, "Presta", "Thin · tip nut"),
-        Triple(ValveType.SCHRADER, "Schrader", "Like a car tire")
+        Triple(ValveType.SCHRADER, "Schrader", "Car tire style"),
+        Triple(ValveType.DUNLOP, "Dunlop", "Collar nut")
     )
 
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         items.forEach { (type, title, caption) ->
             val isSelected = selectedValve == type
             val borderColor = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
-            val bgColor = if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f) else MaterialTheme.colorScheme.surface
+            val bgColor = if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.42f) else MaterialTheme.colorScheme.surface
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .clip(RoundedCornerShape(16.dp))
+                    .clip(RoundedCornerShape(14.dp))
                     .background(bgColor)
-                    .border(if (isSelected) 2.dp else 1.dp, borderColor, RoundedCornerShape(16.dp))
+                    .border(if (isSelected) 2.dp else 1.dp, borderColor, RoundedCornerShape(14.dp))
                     .then(
                         if (onSelectValve != null) {
                             Modifier.selectable(
@@ -84,7 +97,7 @@ fun ValveVisualComparisonRow(
                             Modifier
                         }
                     )
-                    .padding(vertical = 14.dp, horizontal = 10.dp)
+                    .padding(vertical = 12.dp, horizontal = 6.dp)
             ) {
                 if (isSelected) {
                     Icon(
@@ -93,7 +106,7 @@ fun ValveVisualComparisonRow(
                         tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier
                             .align(Alignment.TopEnd)
-                            .size(18.dp)
+                            .size(16.dp)
                     )
                 }
                 Column(
@@ -101,18 +114,20 @@ fun ValveVisualComparisonRow(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     ValveSilhouette(valveType = type, highlight = isSelected)
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(6.dp))
                     Text(
                         text = title,
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1
                     )
                     Text(
                         text = caption,
-                        style = MaterialTheme.typography.bodySmall,
+                        style = MaterialTheme.typography.labelSmall,
                         textAlign = TextAlign.Center,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1
                     )
                 }
             }
@@ -121,15 +136,21 @@ fun ValveVisualComparisonRow(
 }
 
 /**
- * Guided bottom sheet for picking a bike's valve stem with two large visual choices
- * and an optional photo shortcut for the bike shop.
+ * Interactive bottom sheet for picking BOTH valve type (Presta / Schrader / Dunlop)
+ * AND Presta stem length / rim depth — without prematurely dismissing on first tap.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ValvePickerSheet(
     selectedValve: ValveType,
+    selectedRimDepthMm: Int? = null,
+    selectedStemLengthMm: Int? = null,
     valveBitmap: Bitmap? = null,
+    hasCapableVlm: Boolean = false,
+    isClassifyingValve: Boolean = false,
+    valveAiHint: String? = null,
     onSelectValve: (ValveType) -> Unit,
+    onSaveValveAndStem: ((ValveType, Int?, Int?) -> Unit)? = null,
     onSnapValvePhoto: (() -> Unit)? = null,
     onPickValvePhoto: (() -> Unit)? = null,
     onDismiss: () -> Unit
@@ -139,62 +160,172 @@ fun ValvePickerSheet(
         contentColor = MaterialTheme.colorScheme.onSurface
     )
 
+    var draftValve by remember(selectedValve) { mutableStateOf(selectedValve) }
+    var draftRimDepthMm by remember(selectedRimDepthMm) { mutableStateOf(selectedRimDepthMm) }
+    var draftStemMm by remember(selectedStemLengthMm) { mutableStateOf(selectedStemLengthMm) }
+    val activeTier = RimDepthTier.fromRimDepthMm(draftRimDepthMm) ?: RimDepthTier.fromStemLengthMm(draftStemMm)
+
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
-                    text = "Pick your valve stem",
+                    text = "Valve & stem length",
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    text = "Tap the one that matches your wheel.",
-                    style = MaterialTheme.typography.bodyMedium,
+                    text = "Match your wheel's valve. (Presta rims only fit Presta; wider Schrader/Dunlop rims can switch.)",
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
 
+            if (valveAiHint != null) {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.AutoAwesome,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Text(
+                            text = valveAiHint,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer
+                        )
+                    }
+                }
+            }
+
             ValveVisualComparisonRow(
-                selectedValve = selectedValve,
+                selectedValve = draftValve,
                 onSelectValve = { picked ->
-                    onSelectValve(picked)
-                    onDismiss()
+                    draftValve = picked
+                    if (picked != ValveType.PRESTA) {
+                        draftStemMm = null
+                    }
+                    if (onSaveValveAndStem == null && picked != ValveType.PRESTA) {
+                        onSelectValve(picked)
+                        onDismiss()
+                    }
                 }
             )
 
-            if (selectedValve == ValveType.PRESTA) {
-                Text(
-                    text = "Presta stem length by rim depth",
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                RimDepthComparisonRow()
+            if (draftValve == ValveType.PRESTA) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "Pick your rim height (sets stem length)",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    RimDepthComparisonRow(
+                        selectedTier = activeTier,
+                        onSelectTier = { tier ->
+                            draftRimDepthMm = tier.representativeDepthMm
+                            draftStemMm = tier.recommendedStemMm
+                        }
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        listOf(48, 60, 80).forEach { stemMm ->
+                            FilterChip(
+                                selected = draftStemMm == stemMm,
+                                onClick = {
+                                    draftStemMm = stemMm
+                                    if (draftRimDepthMm == null) {
+                                        draftRimDepthMm = RimDepthTier.fromStemLengthMm(stemMm)?.representativeDepthMm
+                                    }
+                                },
+                                colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                                ),
+                                label = {
+                                    Text(
+                                        text = "$stemMm mm",
+                                        textAlign = TextAlign.Center,
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
+                }
+            }
+
+            Button(
+                enabled = draftValve != ValveType.UNKNOWN,
+                onClick = {
+                    if (onSaveValveAndStem != null) {
+                        onSaveValveAndStem(draftValve, draftRimDepthMm, draftStemMm)
+                    } else {
+                        onSelectValve(draftValve)
+                    }
+                    onDismiss()
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                val saveLabel = when {
+                    draftValve == ValveType.PRESTA && draftStemMm != null -> "Save Presta (${draftStemMm} mm stem)"
+                    draftValve == ValveType.UNKNOWN -> "Pick a valve above"
+                    else -> "Save ${draftValve.displayName.substringBefore(" (")}"
+                }
+                Text(saveLabel)
             }
 
             if (onSnapValvePhoto != null || onPickValvePhoto != null) {
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
                 Text(
-                    text = "Not sure? Snap a photo for the shop",
+                    text = if (hasCapableVlm) {
+                        "Or snap a valve photo to detect on-device"
+                    } else {
+                        "Not sure? Save a valve photo for the bike shop"
+                    },
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
 
-                if (valveBitmap != null) {
+                if (isClassifyingValve) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                        Text(
+                            text = "Checking valve photo on-device…",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                } else if (valveBitmap != null) {
                     Image(
                         bitmap = valveBitmap.asImageBitmap(),
                         contentDescription = "Valve stem photo",
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(100.dp)
+                            .height(92.dp)
                             .clip(RoundedCornerShape(12.dp))
                             .background(palette.mediaBackdrop)
                     )
@@ -245,7 +376,7 @@ private fun ValveSilhouette(valveType: ValveType, highlight: Boolean) {
     val rim = palette.valveRim
     val accent = palette.valveAccent
 
-    Canvas(modifier = Modifier.size(width = 64.dp, height = 72.dp)) {
+    Canvas(modifier = Modifier.size(width = 56.dp, height = 66.dp)) {
         val cx = size.width / 2f
         val rimY = size.height * 0.80f
         // Rim cross-section bar at bottom
@@ -256,20 +387,31 @@ private fun ValveSilhouette(valveType: ValveType, highlight: Boolean) {
             cornerRadius = CornerRadius(6f, 6f)
         )
 
-        if (valveType == ValveType.PRESTA) {
-            // Rim locknut
-            drawRect(accent, Offset(cx - 12f, rimY - 7f), Size(24f, 7f))
-            // Skinny 6mm stem
-            drawRect(metal, Offset(cx - 6f, size.height * 0.28f), Size(12f, rimY - size.height * 0.28f))
-            // Narrow threaded tip + tiny locknut at top
-            drawRect(metal, Offset(cx - 3f, size.height * 0.14f), Size(6f, size.height * 0.14f))
-            drawRoundRect(accent, Offset(cx - 6f, size.height * 0.06f), Size(12f, size.height * 0.10f), CornerRadius(3f, 3f))
-        } else {
-            // Thick 8mm car-style rubber/metal stem
-            drawRoundRect(metal, Offset(cx - 11f, size.height * 0.18f), Size(22f, rimY - size.height * 0.18f), CornerRadius(4f, 4f))
-            // Recessed inner bore + center pin
-            drawRect(Color(0xFFF3F4F6), Offset(cx - 6f, size.height * 0.18f), Size(12f, size.height * 0.14f))
-            drawRect(accent, Offset(cx - 2f, size.height * 0.21f), Size(4f, size.height * 0.11f))
+        when (valveType) {
+            ValveType.PRESTA -> {
+                // Rim locknut
+                drawRect(accent, Offset(cx - 11f, rimY - 7f), Size(22f, 7f))
+                // Skinny 6mm stem
+                drawRect(metal, Offset(cx - 5f, size.height * 0.28f), Size(10f, rimY - size.height * 0.28f))
+                // Narrow threaded tip + tiny locknut at top
+                drawRect(metal, Offset(cx - 2.5f, size.height * 0.14f), Size(5f, size.height * 0.14f))
+                drawRoundRect(accent, Offset(cx - 5.5f, size.height * 0.06f), Size(11f, size.height * 0.10f), CornerRadius(3f, 3f))
+            }
+            ValveType.DUNLOP -> {
+                // Wide 8mm base stem
+                drawRect(metal, Offset(cx - 9f, size.height * 0.44f), Size(18f, rimY - size.height * 0.44f))
+                // Distinctive Dunlop knurled collar nut midway up
+                drawRoundRect(accent, Offset(cx - 12f, size.height * 0.32f), Size(24f, size.height * 0.13f), CornerRadius(3f, 3f))
+                // Narrow upper tube above collar nut
+                drawRect(metal, Offset(cx - 5f, size.height * 0.14f), Size(10f, size.height * 0.18f))
+            }
+            else -> {
+                // Thick 8mm car-style rubber/metal stem (Schrader)
+                drawRoundRect(metal, Offset(cx - 10f, size.height * 0.18f), Size(20f, rimY - size.height * 0.18f), CornerRadius(4f, 4f))
+                // Recessed inner bore + center pin
+                drawRect(Color(0xFFF3F4F6), Offset(cx - 5.5f, size.height * 0.18f), Size(11f, size.height * 0.14f))
+                drawRect(accent, Offset(cx - 2f, size.height * 0.21f), Size(4f, size.height * 0.11f))
+            }
         }
     }
 }

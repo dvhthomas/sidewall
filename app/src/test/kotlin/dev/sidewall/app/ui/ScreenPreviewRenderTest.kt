@@ -277,7 +277,7 @@ class ScreenPreviewRenderTest {
                 )
             }
         }
-        composeRule.onNodeWithText("Show Mechanic").assertIsDisplayed()
+        composeRule.onNodeWithText("Peter's bike").assertIsDisplayed()
         captureScreen("06-show-mechanic.png")
     }
 
@@ -349,6 +349,70 @@ class ScreenPreviewRenderTest {
         composeRule.onNodeWithText("No bikes saved yet").assertIsDisplayed()
         composeRule.onNodeWithText("Scan Your First Tire").assertIsDisplayed()
         captureScreen("00-welcome-first-run.png")
+    }
+
+    @Test
+    fun renderScanFlowStepsAndDarkUnifiedSummary() {
+        val analysis = SidewallParser.analyze("55-622 700x55C 29x2.15")
+        composeRule.setContent {
+            SidewallTheme(darkTheme = true) {
+                ScanFlowScreen(
+                    step = dev.sidewall.core.ScanFlowStep.VALVE,
+                    analysis = analysis,
+                    rimAnalysis = null,
+                    capturedBitmap = null,
+                    valveBitmap = null,
+                    selectedValveType = ValveType.PRESTA,
+                    selectedRimInnerWidthMm = null,
+                    selectedRimDepthMm = 40,
+                    selectedStemLengthMm = 60,
+                    hasCapableVlm = true,
+                    isScanning = false,
+                    isClassifyingValve = false,
+                    valveAiHint = null,
+                    preferredMeasurementSystem = dev.sidewall.core.MeasurementSystem.FRENCH,
+                    onBack = {},
+                    onRetakeTire = {},
+                    onEditSizeText = {},
+                    onUpdateValveAndStem = { _, _, _ -> },
+                    onSnapValvePhoto = {},
+                    onPickValvePhoto = {},
+                    onUpdateRimInfo = { _, _ -> },
+                    onScanRimPhoto = {},
+                    onAdvance = {},
+                    onSkipToSummary = {},
+                    onOpenFullSizingGuide = {}
+                )
+            }
+        }
+        composeRule.onNodeWithText("Step 2 of 3 · Valve").assertIsDisplayed()
+        captureScreen("09-scan-flow-step2-valve-dark.png")
+    }
+
+    @Test
+    fun renderUnifiedBikeToTubeDark() {
+        val bike = sampleBikes().first()
+        val wheel = bike.wheels.first().copy(rimDepthMm = 40, preferredStemLengthMm = 60, innerRimWidthMm = 19)
+        val card = MechanicCardFormatter.fromBikeWheel(bike, wheel, dev.sidewall.core.MeasurementSystem.FRENCH)
+        composeRule.setContent {
+            SidewallTheme(darkTheme = true) {
+                ShowMechanicScreen(
+                    card = card,
+                    photos = emptyList(),
+                    onBack = {},
+                    savedBike = bike,
+                    savedWheel = wheel,
+                    onSelectWheel = {},
+                    onUpdateValveAndStem = { _, _, _ -> },
+                    onUpdateWheelRim = { _, _ -> },
+                    onUpdateTireSize = {},
+                    onUpdateFrameClearance = {},
+                    onShareCard = {}
+                )
+            }
+        }
+        composeRule.onNodeWithText("INNER TUBE TO BUY").assertIsDisplayed()
+        captureScreen("10-unified-bike-to-tube-dark.png")
     }
 
     private fun sampleBikes(): List<BikeProfile> = listOf(

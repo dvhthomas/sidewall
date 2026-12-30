@@ -2,6 +2,11 @@
 
 Human-friendly summary of what changed in each release. This file is the single source of truth for GitHub Releases, Google Play "What's New", and the in-app **Settings → About → What's New** screen.
 
+## v0.9.17 — 2026-12-30
+- **Guided 3-step scan flow**: Scanning now walks you through **1. Tire → 2. Valve & Stem → 3. Rim (optional)** with clear diagrams showing where to look on your bike, plus a **Skip to Tube** shortcut if you just want the inner tube size in one photo.
+- **Working valve & Presta stem length picker**: Tap to pick **Presta**, **Schrader**, or **Dunlop / Woods** and tap your rim height picture (`48 mm`, `60 mm`, or `80 mm` stem) to save both together—both during scanning and when editing any saved bike later. Phones with Gemini Nano or a local model can also suggest the valve type from a photo.
+- **Cleaner Bike → Wheelset → Tire → Inner Tube layout**: Replaced nested cards and walls of text with a calm, scannable layout using collapsible expandos for extra tube options, shop codes, and saved photos, plus tappable **Size** links with a brief picture guide explaining the universal two-number standard.
+
 ## v0.9.16 — 2026-12-30
 - **Sunlit bike-shop look & illustrations**: Refreshed the app with a warm cream-and-emerald palette, a rolling illustrated cruiser bike on the welcome screen, color-coded bike medallions in **My Bikes**, and bike-shop ticket accents on the **Inner Tube** card.
 - **Presta stem length in online search & ETRTO help**: **Search Online** now includes Presta stem length (`48mm`, `60mm`, or `80mm`), and **Sizing Basics** clarifies tire ETRTO vs. rim width vs. rim depth.

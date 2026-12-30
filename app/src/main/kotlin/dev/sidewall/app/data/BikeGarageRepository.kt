@@ -42,6 +42,20 @@ interface BikeGarageStore {
     fun deleteBike(bikeId: String): Boolean
     fun renameWheel(bikeId: String, wheelId: String, newLabel: String): BikeProfile?
     fun updateWheelValve(bikeId: String, wheelId: String, valveType: ValveType): BikeProfile?
+    fun updateWheelValveAndStem(
+        bikeId: String,
+        wheelId: String,
+        valveType: ValveType,
+        rimDepthMm: Int?,
+        preferredStemLengthMm: Int?
+    ): BikeProfile?
+    fun updateWheelTireSize(
+        bikeId: String,
+        wheelId: String,
+        widthMm: Int,
+        bsdMm: Int,
+        sourceMarking: String
+    ): BikeProfile?
     fun updateWheelWidth(bikeId: String, wheelId: String, widthMm: Int): BikeProfile?
     fun updateWheelRim(bikeId: String, wheelId: String, innerRimWidthMm: Int?, rimDepthMm: Int?): BikeProfile?
     fun updateWheelFromRescan(
@@ -170,6 +184,50 @@ class LocalBikeGarageRepository(
     @Synchronized
     override fun updateWheelValve(bikeId: String, wheelId: String, valveType: ValveType): BikeProfile? {
         val result = GarageStateEngine.updateWheelValve(loadSnapshot(), bikeId, wheelId, valveType, clock(), idGen) ?: return null
+        persistSnapshot(result.snapshot)
+        return result.bike
+    }
+
+    @Synchronized
+    override fun updateWheelValveAndStem(
+        bikeId: String,
+        wheelId: String,
+        valveType: ValveType,
+        rimDepthMm: Int?,
+        preferredStemLengthMm: Int?
+    ): BikeProfile? {
+        val result = GarageStateEngine.updateWheelValveAndStem(
+            snapshot = loadSnapshot(),
+            bikeId = bikeId,
+            wheelId = wheelId,
+            valveType = valveType,
+            rimDepthMm = rimDepthMm,
+            preferredStemLengthMm = preferredStemLengthMm,
+            nowEpochMs = clock(),
+            idGenerator = idGen
+        ) ?: return null
+        persistSnapshot(result.snapshot)
+        return result.bike
+    }
+
+    @Synchronized
+    override fun updateWheelTireSize(
+        bikeId: String,
+        wheelId: String,
+        widthMm: Int,
+        bsdMm: Int,
+        sourceMarking: String
+    ): BikeProfile? {
+        val result = GarageStateEngine.updateWheelTireSize(
+            snapshot = loadSnapshot(),
+            bikeId = bikeId,
+            wheelId = wheelId,
+            widthMm = widthMm,
+            bsdMm = bsdMm,
+            sourceMarking = sourceMarking,
+            nowEpochMs = clock(),
+            idGenerator = idGen
+        ) ?: return null
         persistSnapshot(result.snapshot)
         return result.bike
     }
