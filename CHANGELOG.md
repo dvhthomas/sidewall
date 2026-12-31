@@ -2,6 +2,9 @@
 
 Human-friendly summary of what changed in each release. This file is the single source of truth for GitHub Releases, Google Play "What's New", and the in-app **Settings → About → What's New** screen.
 
+## v0.9.28 — 2026-12-31
+- **Known rim diameter from your tire**: When you only have a tire size saved or scanned, Sidewall now shows the wheel rim diameter inferred from your tire (such as `622 mm rim (from tire)`) instead of "Not added", along with a brief prompt to scan, photograph, or type rim details to confirm inside width and height.
+
 ## v0.9.27 — 2026-12-30
 - **Smarter camera hints & rim-sticker scanning**: Removed the misleading "hold steady" prompt when clear text doesn't contain a size—the viewfinder now tells you when it spots bike/rim text without a size or a tire size instead of a rim width, lets you tap the shutter anytime, shows rim-specific framing tips, and now reads width-first rim stickers like `29C × 622` (common on Ryde rims).
 - **Backup & Restore review picker**: After selecting a backup file or pasting backup text, Sidewall now shows a summary of the bikes, wheelsets, sizes, and existing garage matches so you can restore all bikes or pick just the ones you want.

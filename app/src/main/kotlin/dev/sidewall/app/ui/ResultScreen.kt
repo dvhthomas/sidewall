@@ -99,6 +99,7 @@ import dev.sidewall.core.TireStandards
 import dev.sidewall.core.TubeBuyingGuideBuilder
 import dev.sidewall.core.ValveType
 import dev.sidewall.core.WarningSeverity
+import dev.sidewall.core.WheelRimDisplayPolicy
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -895,6 +896,55 @@ fun ResultScreen(
                                     .clip(RoundedCornerShape(10.dp))
                                     .background(palette.mediaBackdrop)
                             )
+                        }
+                    }
+                }
+
+                if (tire != null && rim == null) {
+                    val inferredRim = remember(tire.bsdMm) {
+                        WheelRimDisplayPolicy.inferFromTire(tire.bsdMm)
+                    }
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = PartKind.WHEEL_RIM.cardContainerColor()),
+                        border = cardBorder,
+                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .graphicsLayer {
+                                alpha = detailsReveal.value
+                                translationY = (1f - detailsReveal.value) * 18.dp.toPx()
+                            }
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Text(
+                                    text = inferredRim.summaryLine,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = inferredRim.addDetailsSuggestion,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Spacer(Modifier.width(10.dp))
+                            OutlinedButton(
+                                onClick = onCheckRim,
+                                colors = neutralOutlined
+                            ) {
+                                Text("Add rim")
+                            }
                         }
                     }
                 }

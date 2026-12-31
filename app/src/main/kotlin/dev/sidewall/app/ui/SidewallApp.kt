@@ -321,6 +321,14 @@ fun SidewallApp(viewModel: SidewallViewModel = viewModel()) {
                         { innerMm, depthMm -> viewModel.updateDraftRimInfo(innerMm, depthMm) }
                     },
                     onScanRimPhoto = { viewModel.startRimStickerCapture() },
+                    onAddRimPhoto = savedBike?.let { bike ->
+                        {
+                            viewModel.setPendingPhotoTarget(bike.id, BikePhotoKind.RIM)
+                            bikePhotoPicker.launch(
+                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                            )
+                        }
+                    },
                     onUpdateWheelClearance = if (savedBike != null && savedWheelId != null) {
                         { gapMm, hasFenders ->
                             viewModel.updateWheelClearance(savedBike.id, savedWheelId, gapMm, hasFenders)

@@ -27,7 +27,22 @@ data class MechanicCardModel(
     val rimDepthMm: Int? = null,
     val preferredStemLengthMm: Int? = null,
     val maxFrameClearanceMm: Int? = null,
-    val hasFendersOrRack: Boolean = false
+    val hasFendersOrRack: Boolean = false,
+    val bsdMm: Int? = null,
+    val inferredRimInfo: InferredRimInfo? = null
+)
+
+/**
+ * Rim facts that can be reliably inferred from a tire marking alone (before scanning,
+ * photographing, or typing rim measurements), plus a suggestion to add rim details for
+ * extra certainty on inside width and rim height.
+ */
+data class InferredRimInfo(
+    val bsdMm: Int,
+    val wheelClass: String,
+    val summaryLine: String,
+    val detailLine: String,
+    val addDetailsSuggestion: String
 )
 
 /**
@@ -48,6 +63,22 @@ object WheelRimDisplayPolicy {
         hasRimPhoto -> "Rim ${wheel.bsdMm} mm"
         wheel.etrtoCode == null -> "Rim ${wheel.bsdMm} mm (inferred)"
         else -> null
+    }
+
+    /**
+     * Builds the known rim diameter and wheel class inferred from a tire's bead seat diameter
+     * (BSD), paired with a plain-English nudge to scan, photograph, or type rim details for
+     * extra certainty (inside rim width & rim height are not printed on the tire).
+     */
+    fun inferFromTire(bsdMm: Int): InferredRimInfo {
+        val wheelClass = TireStandards.byBsdMm[bsdMm]?.commonName ?: "ISO $bsdMm mm"
+        return InferredRimInfo(
+            bsdMm = bsdMm,
+            wheelClass = wheelClass,
+            summaryLine = "$bsdMm mm rim (from tire)",
+            detailLine = wheelClass,
+            addDetailsSuggestion = "Scan, photo, or type rim details to confirm"
+        )
     }
 }
 
@@ -166,7 +197,9 @@ object MechanicCardFormatter {
             rimSummary = rimSummary,
             innerRimWidthMm = innerRimWidthMm,
             rimDepthMm = rimDepthMm,
-            preferredStemLengthMm = preferredStemLengthMm
+            preferredStemLengthMm = preferredStemLengthMm,
+            bsdMm = tire.bsdMm,
+            inferredRimInfo = WheelRimDisplayPolicy.inferFromTire(tire.bsdMm)
         )
     }
 
@@ -251,7 +284,8 @@ object MechanicCardFormatter {
             rimSummary = rimSummary,
             innerRimWidthMm = rim.innerRimWidthMm,
             rimDepthMm = rimDepthMm,
-            preferredStemLengthMm = preferredStemLengthMm
+            preferredStemLengthMm = preferredStemLengthMm,
+            bsdMm = rim.beadSeatDiameterMm
         )
     }
 

@@ -4,6 +4,7 @@ import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -275,5 +276,38 @@ class GarageAndMechanicCardTest {
         )
         val validatedCard = MechanicCardFormatter.fromBikeWheel(bikeWithRimPhoto, tireOnlyWheel)
         assertTrue(validatedCard.rimValidated)
+    }
+
+    @Test
+    fun inferFromTireExposesKnownRimDiameterAndExtraCertaintySuggestionWithoutFabricatingWidth() {
+        val inferred622 = WheelRimDisplayPolicy.inferFromTire(622)
+        assertEquals(622, inferred622.bsdMm)
+        assertTrue(inferred622.wheelClass.contains("700C"))
+        assertTrue(inferred622.summaryLine.contains("622 mm"))
+        assertTrue(inferred622.summaryLine.contains("from tire", ignoreCase = true))
+        assertTrue(inferred622.detailLine.contains("700C"))
+        assertTrue(inferred622.addDetailsSuggestion.contains("scan", ignoreCase = true))
+        assertTrue(inferred622.addDetailsSuggestion.contains("photo", ignoreCase = true))
+        assertTrue(inferred622.addDetailsSuggestion.contains("type", ignoreCase = true))
+
+        val inferredUnknown = WheelRimDisplayPolicy.inferFromTire(500)
+        assertEquals(500, inferredUnknown.bsdMm)
+        assertEquals("ISO 500 mm", inferredUnknown.wheelClass)
+
+        // Tire-only analysis carries inferredRimInfo + bsdMm while keeping rimSummary null
+        val analysis = SidewallParser.analyze("47-622")
+        val tireCard = MechanicCardFormatter.fromSidewallAnalysis(analysis)
+        assertEquals(622, tireCard.bsdMm)
+        assertNotNull(tireCard.inferredRimInfo)
+        assertEquals(622, tireCard.inferredRimInfo.bsdMm)
+        assertNull(tireCard.rimSummary)
+        assertFalse(tireCard.rimValidated)
+
+        // Direct rim scan sets bsdMm and does not mark rim as merely inferred
+        val rimAnalysis = RimMarkingParser.analyze("622x19C")
+        val rimCard = MechanicCardFormatter.fromRimAnalysis(rimAnalysis)
+        assertEquals(622, rimCard.bsdMm)
+        assertNull(rimCard.inferredRimInfo)
+        assertTrue(rimCard.rimValidated)
     }
 }

@@ -73,6 +73,7 @@ import dev.sidewall.core.ScanFlowStep
 import dev.sidewall.core.SidewallAnalysis
 import dev.sidewall.core.TireDisplayFormatter
 import dev.sidewall.core.ValveType
+import dev.sidewall.core.WheelRimDisplayPolicy
 
 /**
  * Guided 3-phase capture flow for getting bike wheel info into Sidewall:
@@ -193,6 +194,7 @@ fun ScanFlowScreen(
                     )
 
                     ScanFlowStep.RIM -> RimStep(
+                        tireBsdMm = analysis.primaryTire?.bsdMm,
                         rimAnalysis = rimAnalysis,
                         selectedRimInnerWidthMm = selectedRimInnerWidthMm,
                         selectedRimDepthMm = selectedRimDepthMm,
@@ -715,6 +717,7 @@ private fun ValveStep(
 
 @Composable
 private fun RimStep(
+    tireBsdMm: Int?,
     rimAnalysis: RimAnalysis?,
     selectedRimInnerWidthMm: Int?,
     selectedRimDepthMm: Int?,
@@ -731,7 +734,11 @@ private fun RimStep(
     val innerValid = innerDraft.isBlank() || (parsedInner != null && parsedInner in 8..100)
     val depthValid = depthDraft.isBlank() || (parsedDepth != null && parsedDepth in 10..120)
 
-    // Brief visual header explaining where the rim sticker lives & why bead width helps
+    val inferredRim = remember(tireBsdMm) {
+        tireBsdMm?.let { WheelRimDisplayPolicy.inferFromTire(it) }
+    }
+
+    // Single compact header showing known rim diameter from tire + prompt to add width/height
     Surface(
         shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
@@ -745,12 +752,13 @@ private fun RimStep(
             RimStickerLocationDiagram(modifier = Modifier.size(56.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "Optional: Check your rim sticker",
+                    text = inferredRim?.let { "Known: ${it.summaryLine}" } ?: "Optional: Check your rim sticker",
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    text = "A small stamp like 622×19 tells you which replacement tire widths fit your wheel safely.",
+                    text = inferredRim?.addDetailsSuggestion
+                        ?: "A stamp like 622×19 shows safe replacement tire widths.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

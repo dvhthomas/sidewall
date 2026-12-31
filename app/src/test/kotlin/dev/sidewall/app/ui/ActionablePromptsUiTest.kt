@@ -12,7 +12,9 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import dev.sidewall.app.ai.ReaderEngine
 import dev.sidewall.core.BikeProfile
+import dev.sidewall.core.MeasurementSystem
 import dev.sidewall.core.MechanicCardFormatter
+import dev.sidewall.core.ScanFlowStep
 import dev.sidewall.core.SidewallParser
 import dev.sidewall.core.ValveType
 import dev.sidewall.core.WheelPosition
@@ -337,5 +339,125 @@ class ActionablePromptsUiTest {
         assertEquals(1, openedUrls.size)
         assertTrue(openedUrls.first().startsWith("https://www.biketiresdirect.com/search?kw2="))
         assertTrue(openedUrls.first().contains("700+tire"))
+    }
+
+    @Test
+    fun showMechanicScreenShowsInferredRimFromTireAndExtraCertaintyDialogActions() {
+        val wheel = WheelSpecRecord(
+            id = "w-koga",
+            position = WheelPosition.BOTH,
+            etrtoWidthMm = 47,
+            bsdMm = 622,
+            innerRimWidthMm = null,
+            rimDepthMm = null,
+            widthConfirmed = true,
+            sourceMarking = "47-622",
+            valveType = ValveType.PRESTA
+        )
+        val bike = BikeProfile(
+            id = "b-koga",
+            name = "Touring Bike",
+            wheels = listOf(wheel),
+            createdAtEpochMs = 1L,
+            updatedAtEpochMs = 2L
+        )
+        val card = MechanicCardFormatter.fromBikeWheel(bike, wheel)
+        var scannedRim = false
+        var addedRimPhoto = false
+
+        composeRule.setContent {
+            SidewallTheme {
+                ShowMechanicScreen(
+                    card = card,
+                    photos = emptyList(),
+                    onBack = {},
+                    savedBike = bike,
+                    savedWheel = wheel,
+                    onUpdateWheelRim = { _, _ -> },
+                    onScanRimPhoto = { scannedRim = true },
+                    onAddRimPhoto = { addedRimPhoto = true }
+                )
+            }
+        }
+
+        // Known rim diameter inferred from tire + extra-certainty suggestion are visible & clickable
+        composeRule.onNodeWithText("622 mm rim (from tire)")
+            .performScrollTo()
+            .assertIsDisplayed()
+            .assertHasClickAction()
+        composeRule.onNodeWithText("Scan, photo, or type rim details to confirm")
+            .performScrollTo()
+            .assertIsDisplayed()
+        assertEquals(false, scannedRim)
+        assertEquals(false, addedRimPhoto)
+    }
+
+    @Test
+    fun wheelRimDetailsDialogContentShowsKnownInfoFromTireAndScanPhotoActions() {
+        val inferred = dev.sidewall.core.WheelRimDisplayPolicy.inferFromTire(622)
+        var scannedRim = false
+        var addedRimPhoto = false
+
+        composeRule.setContent {
+            SidewallTheme {
+                WheelRimDetailsDialogContent(
+                    inferredRimInfo = inferred,
+                    innerDraft = "",
+                    depthDraft = "",
+                    innerValid = true,
+                    depthValid = true,
+                    parsedDepth = null,
+                    onInnerDraftChange = {},
+                    onDepthDraftChange = {},
+                    onScanRimPhoto = { scannedRim = true },
+                    onAddRimPhoto = { addedRimPhoto = true }
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Known from tire: 622 mm", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("Scan Rim Sticker").assertIsDisplayed().performClick()
+        composeRule.onNodeWithText("Add Rim Photo").assertIsDisplayed().performClick()
+        assertTrue(scannedRim)
+        assertTrue(addedRimPhoto)
+    }
+
+    @Test
+    fun scanFlowRimStepShowsKnownRimInfoInferredFromScannedTire() {
+        val analysis = SidewallParser.analyze("47-622")
+        composeRule.setContent {
+            SidewallTheme {
+                ScanFlowScreen(
+                    step = ScanFlowStep.RIM,
+                    analysis = analysis,
+                    rimAnalysis = null,
+                    capturedBitmap = null,
+                    valveBitmap = null,
+                    selectedValveType = ValveType.PRESTA,
+                    selectedRimInnerWidthMm = null,
+                    selectedRimDepthMm = null,
+                    selectedStemLengthMm = null,
+                    hasCapableVlm = false,
+                    isScanning = false,
+                    isClassifyingValve = false,
+                    valveAiHint = null,
+                    preferredMeasurementSystem = MeasurementSystem.ISO,
+                    onBack = {},
+                    onRetakeTire = {},
+                    onEditSizeText = {},
+                    onUpdateValveAndStem = { _, _, _ -> },
+                    onSnapValvePhoto = {},
+                    onPickValvePhoto = {},
+                    onUpdateRimInfo = { _, _ -> },
+                    onScanRimPhoto = {},
+                    onAdvance = {},
+                    onSkipToSummary = {},
+                    onOpenFullSizingGuide = {}
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Known: 622 mm rim (from tire)").assertIsDisplayed()
+        composeRule.onNodeWithText("Scan, photo, or type rim details to confirm").assertIsDisplayed()
     }
 }

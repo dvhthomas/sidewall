@@ -41,6 +41,7 @@ import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.AlertDialog
@@ -150,6 +151,7 @@ fun ShowMechanicScreen(
     onUpdateTireSize: ((String) -> Unit)? = null,
     onUpdateWheelRim: ((innerRimWidthMm: Int?, rimDepthMm: Int?) -> Unit)? = null,
     onScanRimPhoto: (() -> Unit)? = null,
+    onAddRimPhoto: (() -> Unit)? = null,
     onUpdateWheelClearance: ((Int?, Boolean) -> Unit)? = null,
     onUpdateFrameClearance: ((Int?) -> Unit)? = null,
     onFixSize: (() -> Unit)? = null,
@@ -402,10 +404,17 @@ fun ShowMechanicScreen(
                     else -> card.valveType.displayName.substringBefore(" (")
                 }
 
-                val rimLine = buildList {
-                    card.innerRimWidthMm?.let { add("$it mm inside width") }
-                    card.rimDepthMm?.let { add("$it mm rim height") }
-                }.joinToString(" · ").ifEmpty { "Not added" }
+                val hasMeasuredRim = card.innerRimWidthMm != null || card.rimDepthMm != null
+                val inferredRim = card.inferredRimInfo
+                val rimLine = if (hasMeasuredRim) {
+                    buildList {
+                        card.bsdMm?.let { add("$it mm diameter") }
+                        card.innerRimWidthMm?.let { add("$it mm inside width") }
+                        card.rimDepthMm?.let { add("$it mm rim height") }
+                    }.joinToString(" · ")
+                } else {
+                    inferredRim?.summaryLine ?: "Not added"
+                }
 
                 Surface(
                     shape = RoundedCornerShape(16.dp),
@@ -464,7 +473,7 @@ fun ShowMechanicScreen(
                             modifier = Modifier.padding(vertical = 6.dp)
                         )
 
-                        // Rim row — compact 1-line summary or "Not added"
+                        // Rim row — shows measured rim info, or known diameter inferred from tire + nudge
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -474,7 +483,10 @@ fun ShowMechanicScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
                                 Text(
                                     text = "Rim",
                                     style = MaterialTheme.typography.labelMedium,
@@ -486,10 +498,18 @@ fun ShowMechanicScreen(
                                     fontWeight = FontWeight.SemiBold,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
+                                if (!hasMeasuredRim && inferredRim != null) {
+                                    Text(
+                                        text = inferredRim.addDetailsSuggestion,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                }
                             }
                             if (onUpdateWheelRim != null) {
+                                Spacer(Modifier.width(8.dp))
                                 Text(
-                                    text = if (card.innerRimWidthMm == null && card.rimDepthMm == null) "Add" else "Edit",
+                                    text = if (!hasMeasuredRim) "Add" else "Edit",
                                     style = MaterialTheme.typography.labelLarge,
                                     fontWeight = FontWeight.SemiBold,
                                     color = MaterialTheme.colorScheme.primary
@@ -979,53 +999,28 @@ fun ShowMechanicScreen(
             onDismissRequest = { showRimDialog = false },
             title = { Text("Wheel Rim Details") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(
-                        text = "Optional — leave either field blank if you haven't checked it.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    if (onScanRimPhoto != null) {
-                        OutlinedButton(
-                            onClick = {
-                                showRimDialog = false
-                                onScanRimPhoto()
-                            },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Icon(Icons.Rounded.CameraAlt, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Scan Rim Sticker")
+                WheelRimDetailsDialogContent(
+                    inferredRimInfo = card.inferredRimInfo,
+                    innerDraft = innerDraft,
+                    depthDraft = depthDraft,
+                    innerValid = innerValid,
+                    depthValid = depthValid,
+                    parsedDepth = parsedDepth,
+                    onInnerDraftChange = { innerDraft = it },
+                    onDepthDraftChange = { depthDraft = it },
+                    onScanRimPhoto = onScanRimPhoto?.let { cb ->
+                        {
+                            showRimDialog = false
+                            cb()
+                        }
+                    },
+                    onAddRimPhoto = onAddRimPhoto?.let { cb ->
+                        {
+                            showRimDialog = false
+                            cb()
                         }
                     }
-                    OutlinedTextField(
-                        value = innerDraft,
-                        onValueChange = { innerDraft = it.filter { ch -> ch.isDigit() }.take(3) },
-                        label = { Text("Inside rim width (mm)", maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                        placeholder = { Text("e.g. 19", maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                        singleLine = true,
-                        isError = !innerValid,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    OutlinedTextField(
-                        value = depthDraft,
-                        onValueChange = { depthDraft = it.filter { ch -> ch.isDigit() }.take(3) },
-                        label = { Text("Rim height (mm)", maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                        placeholder = { Text("e.g. 22 standard", maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                        singleLine = true,
-                        isError = !depthValid,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    if (parsedDepth != null && parsedDepth in 10..120) {
-                        Text(
-                            text = "Presta stem: ${TubeBuyingGuideBuilder.recommendedPrestaStemLabel(parsedDepth)}",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                }
+                )
             },
             confirmButton = {
                 Button(
@@ -1437,6 +1432,101 @@ private fun MechanicPhotoTile(
                 text = item.label,
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.Medium
+            )
+        }
+    }
+}
+
+@Composable
+internal fun WheelRimDetailsDialogContent(
+    inferredRimInfo: dev.sidewall.core.InferredRimInfo?,
+    innerDraft: String,
+    depthDraft: String,
+    innerValid: Boolean,
+    depthValid: Boolean,
+    parsedDepth: Int?,
+    onInnerDraftChange: (String) -> Unit,
+    onDepthDraftChange: (String) -> Unit,
+    onScanRimPhoto: (() -> Unit)? = null,
+    onAddRimPhoto: (() -> Unit)? = null
+) {
+    Column(
+        modifier = Modifier.verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        inferredRimInfo?.let { info ->
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Text(
+                        text = "Known from tire: ${info.bsdMm} mm (${info.wheelClass})",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = info.addDetailsSuggestion,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        } ?: Text(
+            text = "Optional — leave either field blank if you haven't checked it.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        if (onScanRimPhoto != null) {
+            OutlinedButton(
+                onClick = onScanRimPhoto,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Icon(Icons.Rounded.CameraAlt, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("Scan Rim Sticker")
+            }
+        }
+        if (onAddRimPhoto != null) {
+            OutlinedButton(
+                onClick = onAddRimPhoto,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Icon(Icons.Rounded.PhotoLibrary, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("Add Rim Photo")
+            }
+        }
+        OutlinedTextField(
+            value = innerDraft,
+            onValueChange = { onInnerDraftChange(it.filter { ch -> ch.isDigit() }.take(3)) },
+            label = { Text("Inside rim width (mm)", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            placeholder = { Text("e.g. 19", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            singleLine = true,
+            isError = !innerValid,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            modifier = Modifier.fillMaxWidth()
+        )
+        OutlinedTextField(
+            value = depthDraft,
+            onValueChange = { onDepthDraftChange(it.filter { ch -> ch.isDigit() }.take(3)) },
+            label = { Text("Rim height (mm)", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            placeholder = { Text("e.g. 22 standard", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            singleLine = true,
+            isError = !depthValid,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            modifier = Modifier.fillMaxWidth()
+        )
+        if (parsedDepth != null && parsedDepth in 10..120) {
+            Text(
+                text = "Presta stem: ${TubeBuyingGuideBuilder.recommendedPrestaStemLabel(parsedDepth)}",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary
             )
         }
     }
